@@ -78,7 +78,7 @@ main.content { padding: 4px 16px calc(96px + env(safe-area-inset-bottom)); max-w
   /* Obere Zeile: Marke | Pillen-Leiste | Aktionen — klebt oben */
   .tb-row { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
     padding: calc(14px + env(safe-area-inset-top)) max(28px, calc((100% - 1240px) / 2 + 32px)) 14px;
-    background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: saturate(1.4) blur(18px); -webkit-backdrop-filter: saturate(1.4) blur(18px); }
+    background: color-mix(in srgb, var(--bg) 96%, transparent); }
 
   .brand { display: inline-flex; align-items: center; gap: 10px; justify-self: start; color: var(--ink); text-decoration: none; font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
   .brand .mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--ink); color: var(--accent-ink); flex: none; }

@@ -1,50 +1,21 @@
-/* Seitenwechsel wie in einer Keynote (nur Windows/iPad; route() in main.js startet die View Transition).
-   Alte Seite gleitet kurz weg, neue Seite schwebt mit leichter Unschärfe herein.
-   Richtung: :root[data-dir="fwd"|"back"] je nach Position in der Navigation. */
+/* Seitenwechsel: die neue Seite gleitet kurz herein und blendet auf.
+   Nur opacity + transform (läuft flüssig auf der Grafikkarte, auch auf schwächeren PCs).
+   main.js setzt .pg-in und .fwd/.back (Richtung je nach Position in der Navigation). */
 
-/* Namen der animierten Bereiche (jeder Name existiert genau einmal) */
-#view { view-transition-name: page; }
-#title { view-transition-name: title; }
-.tb-row { view-transition-name: tbrow; }
-.tabbar { view-transition-name: navbar; }
+#view.pg-in { animation: pg-in 340ms cubic-bezier(.22, .8, .24, 1) both; }
+#view.pg-in.back { animation-name: pg-in-back; }
+#title.pg-in { animation: pg-title 300ms cubic-bezier(.22, .8, .24, 1) both; }
 
-/* Grund-Überblendung kurz halten */
-::view-transition-old(root),
-::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: var(--ease); }
+@keyframes pg-in { from { opacity: 0; transform: translate3d(18px, 0, 0); } }
+@keyframes pg-in-back { from { opacity: 0; transform: translate3d(-18px, 0, 0); } }
+@keyframes pg-title { from { opacity: 0; transform: translate3d(0, 6px, 0); } }
 
-/* Leisten bleiben stehen: nur das Live-Bild zeigen, damit die Nav-Pille sichtbar mitgleitet */
-::view-transition-group(tbrow), ::view-transition-group(navbar),
-::view-transition-new(tbrow), ::view-transition-new(navbar) { animation: none; }
-::view-transition-old(tbrow), ::view-transition-old(navbar) { display: none; }
-
-/* Seite: keine Größen-/Positions-Morphe, nur Gleiten + Blenden */
-::view-transition-group(page) { animation: none; }
-::view-transition-image-pair(page) { isolation: auto; }
-::view-transition-old(page) { animation: vt-page-out-fwd 180ms ease-in both; mix-blend-mode: normal; }
-::view-transition-new(page) { animation: vt-page-in-fwd 380ms var(--ease) both; mix-blend-mode: normal; }
-:root[data-dir="back"]::view-transition-old(page) { animation-name: vt-page-out-back; }
-:root[data-dir="back"]::view-transition-new(page) { animation-name: vt-page-in-back; }
-
-@keyframes vt-page-out-fwd { to { opacity: 0; transform: translateX(-24px) scale(.985); } }
-@keyframes vt-page-out-back { to { opacity: 0; transform: translateX(24px) scale(.985); } }
-@keyframes vt-page-in-fwd { from { opacity: 0; transform: translateX(40px); filter: blur(6px); } }
-@keyframes vt-page-in-back { from { opacity: 0; transform: translateX(-40px); filter: blur(6px); } }
-
-/* Titel: Überblendung mit kleinem Aufstieg, links verankert (kein Strecken bei anderer Textbreite) */
-::view-transition-group(title) { animation: none; }
-::view-transition-old(title), ::view-transition-new(title) { width: auto; height: 100%; left: 0; right: auto; object-fit: none; object-position: left center; }
-::view-transition-old(title) { animation: vt-title-out 280ms var(--ease) both; }
-::view-transition-new(title) { animation: vt-title-in 280ms var(--ease) both; }
-@keyframes vt-title-out { to { opacity: 0; transform: translateY(-8px); } }
-@keyframes vt-title-in { from { opacity: 0; transform: translateY(8px); } }
-
-/* Fallback ohne View Transitions (ältere Browser), nur auf großen Bildschirmen */
-@media (min-width: 768px) {
-  #view.vt-fade { animation: vt-fade 160ms ease-out; }
+/* iPhone: nur sanft einblenden, kein Gleiten */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  #view.pg-in, #view.pg-in.back { animation: pg-fade 220ms ease-out both; }
 }
-@keyframes vt-fade { from { opacity: 0; } }
+@keyframes pg-fade { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  #view.vt-fade { animation: none; }
+  #view.pg-in, #title.pg-in { animation: none; }
 }

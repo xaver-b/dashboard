@@ -1,4 +1,4 @@
-import { mountFinCore } from './fin-core.js';
+// fin-core (mit Chart.js) wird erst geladen, wenn man Finanzen öffnet → App startet schneller
 import './fin.css';
 import { getDoc, putDoc, onChange } from '../lib/store.js';
 import { toast } from '../lib/ui.js';
@@ -28,7 +28,7 @@ export default {
       toast, onTheme, firstRun: false,
       onImported: () => paintBanner()
     };
-    const core = mountFinCore(host, api);
+    let core = null, alive = true;
 
     function paintBanner() {
       const has = getDoc('finanzen');
@@ -41,12 +41,18 @@ export default {
     banner.addEventListener('click', e => {
       if (!e.target.closest('[data-imp]')) return;
       const d = detectLegacy().fin;
-      if (d && core.importState(clone(d))) { toast(`Übernommen: ${d.tx.length} Buchungen`); paintBanner(); }
+      if (d && core && core.importState(clone(d))) { toast(`Übernommen: ${d.tx.length} Buchungen`); paintBanner(); }
     });
     paintBanner();
-    if (params.get('neu')) setTimeout(() => core.openNew(), 200);
+    host.innerHTML = '<p class="muted" style="padding:20px 4px">Lädt…</p>';
+    import('./fin-core.js').then(({ mountFinCore }) => {
+      if (!alive) return;
+      host.innerHTML = '';
+      core = mountFinCore(host, api);
+      if (params.get('neu')) setTimeout(() => core && core.openNew(), 200);
+    }).catch(e => { host.innerHTML = '<p class="muted">Finanzen konnten nicht geladen werden: ' + e.message + '</p>'; });
 
-    const off = onChange((t, src) => { if (t === 'docs' && src === 'remote' && !core.isBusy()) { core.reload(); paintBanner(); } });
-    return () => { off(); core.destroy(); };
+    const off = onChange((t, src) => { if (core && t === 'docs' && src === 'remote' && !core.isBusy()) { core.reload(); paintBanner(); } });
+    return () => { alive = false; off(); core && core.destroy(); };
   }
 };

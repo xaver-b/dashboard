@@ -91,7 +91,7 @@ button.item:last-child { border-bottom: 0; }
 @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.97); } }
 @keyframes fade { from { opacity: 0; } }
 @media (min-width: 768px) {
-  .sheet-bg { align-items: center; padding: 24px; }
+  .sheet-bg { align-items: center; padding: 24px; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .sheet { border-radius: var(--r-card); max-height: 88vh; padding: 20px 24px 24px; animation: pop .28s var(--ease); }
   .grab { display: none; }
 }
@@ -138,3 +138,9 @@ button.item:last-child { border-bottom: 0; }
   .card { padding: 16px; }
   .btn, .icon-btn, .tick, .item, .seg button { transition: none; }
 }
+.vc-form { display: block; margin-bottom: 12px; }
+.vc-form.hidden, .vc-ex.hidden { display: none; }
+.vc-types { display: flex; width: 100%; margin-bottom: 10px; }
+.vc-types button { flex: 1; }
+.vc-sub { margin-bottom: 2px; }
+.vc-note { margin: 4px 2px 0; }

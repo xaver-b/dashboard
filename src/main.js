@@ -107,8 +107,8 @@ function parseHash() {
 }
 // ---------- Router mit Seitenwechsel-Animation ----------
 // route() = prepare (altes Modul weg, Blätter zu, Navigation markieren) + swap (Titel, neues Modul).
-// Auf Windows/iPad läuft swap in einer View Transition (Keynote-Gleiten, siehe styles/motion.css).
-let currentId = null, vt = null, navToken = 0;
+// Danach wird die neue Seite sanft eingeblendet (siehe styles/motion.css).
+let currentId = null, navToken = 0;
 const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
 const NAV_ORDER = [...TABBAR, ...MODULES.map(m => m.id).filter(id => !TABBAR.includes(id))];
 function route() {
@@ -135,18 +135,14 @@ function route() {
     catch (e) { console.error(e); view.innerHTML = `<div class="card"><b>Fehler im Modul</b><p class="muted">${esc(e.message)}</p></div>`; }
   };
   // ---- animieren oder direkt ----
-  if (vt) { try { vt.skipTransition(); } catch {} vt = null; }
-  if (prevId === null || prevId === mod.id || sheetOpen || compactMQ.matches || reduceMQ.matches || document.hidden) return swap();
-  if (typeof document.startViewTransition !== 'function') {
-    swap();
-    const view = $('#view'); view.classList.add('vt-fade');
-    view.addEventListener('animationend', () => view.classList.remove('vt-fade'), { once: true });
-    return;
-  }
-  document.documentElement.dataset.dir = NAV_ORDER.indexOf(mod.id) >= NAV_ORDER.indexOf(prevId) ? 'fwd' : 'back';
-  const t = vt = document.startViewTransition(swap);
-  t.ready.catch(() => {});
-  t.finished.catch(() => {}).finally(() => { if (vt === t) vt = null; });
+  // Bewusst ohne View-Transition-API: die friert die Seite ein und fotografiert sie (ruckelt auf schwächeren PCs).
+  // Stattdessen: neue Seite sofort einsetzen und nur mit opacity/transform einblenden (läuft auf der Grafikkarte).
+  swap();
+  if (prevId === null || prevId === mod.id || sheetOpen || reduceMQ.matches || document.hidden) return;
+  const view = $('#view'), title = $('#title');
+  const dir = NAV_ORDER.indexOf(mod.id) >= NAV_ORDER.indexOf(prevId) ? 'fwd' : 'back';
+  for (const n of [view, title]) { n.classList.remove('pg-in', 'fwd', 'back'); void n.offsetWidth; n.classList.add('pg-in', dir); }
+  view.addEventListener('animationend', () => view.classList.remove('pg-in', 'fwd', 'back'), { once: true });
 }
 
 async function start() {
