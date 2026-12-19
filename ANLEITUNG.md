@@ -6,6 +6,14 @@ Plane dafür etwa 45 Minuten ein. Arbeite die Schritte der Reihe nach ab und hak
 > **Wichtig:** Passwörter und Tokens gibst du nur auf den Seiten von Supabase, Apple oder GitHub ein,
 > nie im Code und nie in einem Chat. Das Apple-Passwort liegt am Ende nur als „Secret“ auf dem Supabase-Server.
 
+## Stand: Was schon erledigt ist
+
+- ✅ Schritt 1, 2, 4, 7 und 8 hat Claude erledigt: Supabase-Projekt `dashboard` (Ref `byfpgweisrjnhxixupkk`),
+  Datenbank mit Row Level Security, Server-Funktionen `caldav` und `summary`, App online unter
+  **https://xaver-b.github.io/dashboard/**
+- ⬜ **Du musst noch:** Schritt 3 (Login anlegen, Registrierung sperren), Schritt 5 und 6 (Apple-Passwort, Secrets),
+  danach Schritt 9 bis 11. Überall, wo `DEINE_REF` steht, setzt du `byfpgweisrjnhxixupkk` ein.
+
 ---
 
 ## Schritt 1: Supabase-Projekt anlegen (5 Min.)
