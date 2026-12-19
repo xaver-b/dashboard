@@ -1,0 +1,153 @@
+/* Bridge: Anpassungen der generierten Module (abi.css, fin.css) an die neuen Tokens.
+   abi.css / fin.css selbst nie bearbeiten – Overrides gehören hierher.
+   fin.css/abi.css werden aus JS importiert und landen ggf. NACH app.css im Bundle,
+   darum gewinnt hier immer die höhere Spezifität (html-Präfix), nie die Reihenfolge. */
+
+/* =====================================================================
+   FINANZEN (.fin)
+   ===================================================================== */
+
+/* Variablen: (0,2,1) schlägt sowohl .fin als auch [data-theme=dark] .fin */
+html:not([data-theme]) .fin,
+html[data-theme] .fin {
+  --paper: var(--bg);
+  --sunken: var(--surface-2);
+  --bank: var(--ink);
+  --cash: var(--ink-3);
+  --in: var(--good);
+  --out: var(--bad);
+  --head: var(--accent);
+  --head-ink: var(--accent-ink);
+  --head-ink-2: var(--on-accent-muted);
+  --head-bank: var(--accent-ink);
+  --head-cash: var(--on-accent-muted);
+  --scrim: inherit;
+  --lift: inherit;
+  --sans: var(--font);
+  font-family: var(--font);
+}
+
+/* Breitenachse gibt es in Geist nicht – überall normal */
+html .fin .wide, html .fin .mark, html .fin .total, html .fin .split .v,
+html .fin .month .diff b, html .fin .amount input, html .fin .amount span,
+html .fin .donut-center .v { font-stretch: normal; }
+
+html .fin :focus-visible { outline-color: var(--ring); }
+
+/* Hero-Kopf: Akzent-Kachel */
+html .fin .head { border-radius: var(--r-card); }
+html .fin .mark { font-size: 15px; font-weight: 600; letter-spacing: .02em; color: var(--head-ink-2); }
+html .fin .iconbtn { background: color-mix(in srgb, var(--accent-ink) 10%, transparent); }
+html .fin .band .z { background: color-mix(in srgb, var(--accent-ink) 14%, transparent); }
+html .fin .v.neg, html .fin .total.neg { color: color-mix(in srgb, var(--bad) 55%, var(--accent-ink)); }
+
+/* Große Zahlen */
+html .fin .total, html .fin .month .diff b, html .fin .amount input,
+html .fin .donut-center .v, html .fin .split .v {
+  font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+}
+html .fin .total small, html .fin .total .cur { letter-spacing: 0; }
+html .fin h2 { font-weight: 700; letter-spacing: -.02em; }
+
+/* Konto-Tags: Bank = Tinte, Bar = gedämpft */
+html .fin .acc, html[data-theme] .fin .acc { background: var(--ink); color: var(--surface); border-radius: var(--r-pill); }
+html .fin .acc.cash, html[data-theme] .fin .acc.cash { background: var(--surface-2); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); }
+
+/* Auswahl-Kacheln: aktiver Zustand immer Tinte */
+html .fin .pick button { border-radius: var(--r-inner); }
+html .fin .pick button.on[data-v], html .fin .pick button.on[data-k] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+html .fin .cat { border-radius: var(--r-inner); }
+html .fin input:focus, html .fin select:focus { border-color: var(--ink); }
+html .fin .amount:focus-within + .amount-line { background: var(--ink); }
+
+/* Segmente & Tabs: Pillen, aktiv = Akzent */
+html .fin .seg, html .fin .fin-tabs { border-radius: var(--r-pill); background: var(--surface-2); }
+html .fin .seg button, html .fin .fin-tabs .t { border-radius: var(--r-pill); }
+html .fin .seg button.on, html .fin .fin-tabs .t.active {
+  background: var(--accent); color: var(--accent-ink); box-shadow: none;
+}
+
+/* Buttons wie .btn: Pillenform */
+html .fin .btn { border-radius: var(--r-pill); font-weight: 650; background: var(--accent); color: var(--accent-ink); }
+html .fin .btn.ghost { background: var(--surface-2); color: var(--ink); }
+html .fin .btn.danger { background: var(--bad); color: var(--accent-ink); }
+html .fin .btn.textonly { background: none; color: var(--bad); }
+html .fin .textbtn { color: var(--ink); }
+html .fin .add { border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink); }
+
+/* Karten */
+html .fin .panel, html .fin .fdialog { border-radius: var(--r-card); }
+html .fin .panel { box-shadow: var(--shadow); }
+html .fin .nochart { border-radius: var(--r-inner); }
+
+/* fin.css nutzt 900px – Layout ab 768px (RICH) nachziehen */
+@media (min-width: 768px) and (max-width: 899px) {
+  html .fin .add { bottom: 28px; right: 28px; }
+  html .fin .head { padding: 20px 32px 30px; }
+  html .fin .hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px 48px; align-items: end; }
+  html .fin .hero-top { grid-column: 1/-1; }
+  html .fin .total { margin: 6px 0 0; }
+  html .fin .hero .split { margin-top: 0; }
+  html .fin .more { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+  html .fin .filters { grid-template-columns: 180px 180px minmax(0, 1fr); }
+  html .fin .filters .q { grid-column: auto; }
+  html .fin .fsheet-bg { align-items: center; }
+  html .fin .fsheet { border-radius: 26px; max-height: 92vh; }
+  html .fin .fgrab { display: none; }
+}
+
+/* =====================================================================
+   ABI (.abi)
+   ===================================================================== */
+
+/* abi.css setzt --ring auf accent-ink (für den Ring im Kopf) → globaler Fokusring
+   wäre unsichtbar. --ring zurück auf Token, Ring-Bogen direkt auf accent-ink. */
+html .abi { --ring: var(--ink); --red: var(--bad); --redt: var(--bad-soft); }
+html .abi .ring .ar { stroke: var(--accent-ink); }
+html .abi :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+html .abi header :focus-visible { outline-color: var(--accent-ink); }
+
+/* Kopf-Kachel & große Zahlen */
+html .abi header { border-radius: var(--r-card); }
+html .abi .rv b, html .abi .duo .pt, html .abi .kp b, html .abi .skv b, html .abi .res {
+  font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+}
+html .abi .rv small { color: var(--on-accent-muted); opacity: 1; }
+html .abi .duo .lab { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; }
+html .abi h2, html .abi .sh h2 { font-weight: 700; letter-spacing: -.02em; }
+
+/* Navigation: Unterstrich-Tabs → Pillen */
+html .abi nav { background: transparent; border-bottom: 0; }
+html .abi nav div { gap: 4px; padding: 4px; background: var(--surface-2); border-radius: var(--r-pill); scrollbar-width: none; }
+html .abi nav div::-webkit-scrollbar { display: none; }
+html .abi nav button { border-bottom: 0; border-radius: var(--r-pill); min-height: 40px; padding: 8px 14px; }
+html .abi nav button.on { background: var(--accent); color: var(--accent-ink); }
+html .abi nav i { color: var(--accent-ink); background: var(--bad); }
+html .abi nav button.on i { background: var(--accent-ink); color: var(--accent); }
+
+/* Segmente: Pillen, aktiv = Akzent */
+html .abi .seg button { border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); }
+html .abi .seg button.on { background: var(--accent); color: var(--accent-ink); }
+html .abi .seg i { border-color: var(--line); }
+
+/* Karten & Zeilen */
+html .abi .r, html .abi .fc, html .abi .sc, html .abi .todo, html .abi .ok { border-radius: var(--r-inner); }
+html .abi .res { border-radius: var(--r-inner); }
+
+/* Buttons wie .btn */
+html .abi .btn { border-radius: var(--r-pill); }
+html .abi .btn.g { background: var(--surface-2); color: var(--ink); }
+html .abi .btn.r { background: var(--bad); color: var(--accent-ink); }
+
+/* Hartkodierte Signalfarben → Semantik-Tokens */
+html .abi .inst { background: var(--bad); color: var(--accent-ink); border-radius: var(--r-inner); }
+html .abi .inst button { background: var(--accent-ink); color: var(--bad); border-radius: var(--r-pill); }
+html .abi .dot.g { background: var(--good); }
+html .abi .dot.y { background: var(--warn); }
+html .abi .vd.g { background: var(--good-soft); color: var(--good); }
+html .abi .vd.y { background: var(--warn-soft); color: var(--warn); }
+
+/* Blatt */
+html .abi #abi-sheet .bd { background: var(--scrim); }
+html .abi #abi-sheet .pn { border-radius: var(--r-card) var(--r-card) 0 0; border-top: 0; }
+html .abi .sx { background: var(--surface-2); }

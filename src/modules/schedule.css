@@ -1,15 +1,43 @@
-.mod-stundenplan .sp-desk { display: none; overflow-x: auto; padding: 10px; }
-.sp-grid { display: grid; grid-template-columns: 58px repeat(5, minmax(110px, 1fr)); gap: 4px; }
-.sp-h { text-align: center; font-weight: 700; font-size: 13px; color: var(--ink-2); padding: 4px; }
-.sp-h.today { color: var(--accent); }
-.sp-t { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; color: var(--ink-3); }
-.sp-t b { font-size: 15px; color: var(--ink-2); }
-.sp-t.now b { color: var(--bad); }
-.sp-cell { border: 0; border-radius: 10px; padding: 6px 8px; text-align: left; display: flex; flex-direction: column; justify-content: center; background: color-mix(in srgb, var(--c) 16%, var(--surface)); border-left: 4px solid var(--c); font-size: 12px; color: var(--ink-2); }
-.sp-cell b { font-size: 14px; color: var(--ink); }
-.sp-cell.empty { background: var(--surface-2); border-left: 0; opacity: .45; }
-.sp-cell.empty:hover { opacity: 1; }
-.sp-num { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 800; flex: none; }
-.item.now { background: var(--accent-soft); border-radius: 12px; }
-.exam-dot { width: 10px; height: 10px; border-radius: 5px; flex: none; }
-@media (min-width: 900px) { .mod-stundenplan .sp-desk { display: block; } .mod-stundenplan .sp-mobile { display: none; } }
+/* ---------- Stundenplan: Raster (Windows/iPad) ---------- */
+.mod-stundenplan .sp-desk { display: none; overflow-x: auto; padding: 12px; }
+.mod-stundenplan .seg, .mod-stundenplan .seg button { border-radius: var(--r-pill); }
+.sp-grid { display: grid; grid-template-columns: 58px repeat(5, minmax(110px, 1fr)); gap: 6px; }
+.sp-h { justify-self: center; align-self: center; font-weight: 600; font-size: 13px; color: var(--ink-2); padding: 5px 14px; border-radius: var(--r-pill); }
+.sp-h.today { background: var(--accent); color: var(--accent-ink); }
+.sp-t { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.sp-t b { font-size: 15px; font-weight: 700; color: var(--ink-2); width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; }
+.sp-t.now b { background: var(--accent); color: var(--accent-ink); }
+.sp-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.sp-cell { border: 0; border-radius: var(--r-inner); padding: 8px 10px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 1px; background: var(--surface-2); font-size: 12px; color: var(--ink-2); transition: transform .2s var(--ease), background .2s var(--ease); }
+.sp-cell b { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-cell span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-cell:hover { transform: translateY(-1px); }
+.sp-cell.now { background: var(--accent); color: var(--on-accent-muted); }
+.sp-cell.now b { color: var(--accent-ink); }
+.sp-cell.empty { background: transparent; border: 1px dashed var(--line); opacity: .6; }
+.sp-cell.empty:hover { opacity: 1; background: var(--surface-2); transform: none; }
+
+/* ---------- Stundenplan: Liste ---------- */
+.sp-mobile .t { display: inline-flex; align-items: center; gap: 7px; }
+.sp-num { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--ink); font-weight: 700; font-size: 14px; flex: none; font-variant-numeric: tabular-nums; }
+.mod-stundenplan .item.now { background: var(--accent); color: var(--accent-ink); border-radius: var(--r-pill); }
+.mod-stundenplan .item.now .t { color: var(--accent-ink); }
+.mod-stundenplan .item.now .s { color: var(--on-accent-muted); }
+.mod-stundenplan .item.now .sp-num { background: var(--accent-ink); color: var(--accent); }
+
+/* ---------- Klausuren ---------- */
+.exam-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.exam-row { align-items: center; }
+.exam-cd { border-radius: var(--r-pill); padding: 4px 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.exam-cd:not(.bad):not(.warn):not(.good) { background: var(--accent); color: var(--accent-ink); }
+
+@media (min-width: 768px) { .mod-stundenplan .sp-desk { display: block; } .mod-stundenplan .sp-mobile { display: none; } }
+
+/* ---------- iPhone: ruhig, viel Luft ---------- */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  .sp-mobile .item { padding-block: 12px; }
+  .sp-cell, .sp-cell:hover { transition: none; transform: none; }
+  .exam-cd { padding: 3px 9px; }
+  .mod-stundenplan .sp-desk { display: none; }
+  .mod-stundenplan .sp-mobile { display: block; }
+}

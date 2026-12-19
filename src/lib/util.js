@@ -31,3 +31,4 @@ export const ls = {
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
 export const dayOfYear = (d = new Date()) => Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+export const compactMQ = matchMedia('(max-width: 767px), (max-height: 500px) and (pointer: coarse)');

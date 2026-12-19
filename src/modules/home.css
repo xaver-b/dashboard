@@ -1,28 +1,105 @@
-.hm-hello { margin: 4px 2px 14px; }
-.hm-hello h2 { font-size: 26px; font-weight: 800; }
-.hm-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-.hm-grid > .card + .card { margin-top: 0; }
-@media (min-width: 700px) { .hm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1200px) { .hm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.hm-grid a.item { color: inherit; text-decoration: none; }
-.hm-time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); flex: none; min-width: 54px; font-size: 14px; }
-.hm-now { display: flex; gap: 14px; align-items: center; }
-.hm-ic { font-size: 52px; line-height: 1; }
-.hm-temp { font-size: 40px; font-weight: 800; line-height: 1; }
-.hm-hours { display: flex; gap: 4px; overflow-x: auto; margin: 14px -4px 0; padding: 0 4px 4px; scrollbar-width: thin; }
-.hm-h { flex: 0 0 46px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; background: var(--surface-2); border-radius: 12px; padding: 6px 0; }
-.hm-h b { font-size: 18px; font-weight: 400; } .hm-h em { font-style: normal; font-size: 10px; color: var(--accent); min-height: 12px; }
-.hm-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
-.hm-days div { display: flex; flex-direction: column; align-items: center; font-size: 13px; }
-.hm-days b { font-size: 20px; font-weight: 400; } .hm-days i { font-style: normal; color: var(--ink-3); }
-.hm-count { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; }
-.hm-count b { font-size: 44px; font-weight: 800; line-height: 1; color: var(--accent); }
-.hm-count span { color: var(--ink-2); font-weight: 600; }
-.hm-prog { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-bottom: 4px; }
-.hm-prog i { display: block; height: 100%; background: var(--good); border-radius: 3px; transition: width .3s; }
-.hm-lessons { display: flex; flex-wrap: wrap; gap: 6px; }
-.hm-lessons .chip { font-size: 13px; padding: 5px 10px; font-weight: 600; }
-.hm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-.hm-stats a { display: flex; flex-direction: column; text-decoration: none; color: inherit; }
-.hm-stats b { font-size: 28px; font-weight: 800; }
+/* ===== Startseite „Heute“ =====
+   Standard = groß (Windows, iPad). Der Block unten mit der Compact-Abfrage macht daraus die ruhige iPhone-Ansicht. */
+.hm a.item, .hm-kpi, .hm-tl-row, .hm-line { color: inherit; text-decoration: none; }
+.hm .compact-only { display: none; }
+
+/* ---------- Kopf ---------- */
+.hm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 2px 18px; }
+.hm-greet { margin: 0; font-size: 15px; color: var(--ink-2); }
+.hm-greet > span:first-child { color: var(--ink); font-weight: 500; }
+.hm-wpill { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 7px 14px 7px 10px; border-radius: var(--r-pill); background: var(--surface); box-shadow: var(--shadow); font-size: 14px; }
+.hm-wpill-ic { font-size: 18px; line-height: 1; }
+.hm-wpill b { font-weight: 600; letter-spacing: -.01em; }
+.hm-wpill-tx { color: var(--ink-2); }
+
+/* ---------- Kennzahlen ---------- */
+.hm-kpis { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+@media (min-width: 1024px) { .hm-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.hm-kpi { display: flex; flex-direction: column; gap: 6px; min-height: 148px; padding: 18px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow); border: 0; text-align: left; font: inherit; color: inherit; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+.hm-kpi:hover { transform: translateY(-2px); box-shadow: var(--lift); }
+.hm-kpi-l { font-size: 13px; color: var(--ink-2); }
+.hm-kpi-v { margin-top: auto; font-size: clamp(36px, 3.6vw, 46px); font-weight: 700; letter-spacing: -.03em; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-kpi-v small { font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.hm-kpi-c { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--ink-3); min-height: 22px; }
+.hm-kpi-c > span:not(.hm-badge) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-kpi.hero { background: var(--accent); color: var(--accent-ink); }
+.hm-kpi.hero .hm-kpi-l, .hm-kpi.hero .hm-kpi-c { color: var(--on-accent-muted); }
+.hm-badge { display: inline-block; padding: 2px 9px; border-radius: var(--r-pill); background: var(--accent-ink); color: var(--accent); font-size: 12px; font-weight: 600; }
+[data-theme=dark] .hm-kpi { box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+[data-theme=dark] .hm-kpi.hero { box-shadow: var(--shadow); }
+
+/* ---------- Spalten ---------- */
+.hm-cols { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; }
+.hm-main, .hm-side { display: flex; flex-direction: column; gap: 12px; }
+.hm-main > .card + .card, .hm-side > .card + .card { margin-top: 0; }
+@media (max-width: 899px) { .hm-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Timeline ---------- */
+.hm-tl { display: flex; flex-direction: column; gap: 8px; }
+.hm-tl-row { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 12px; align-items: center; transition: opacity .2s; }
+.hm-tl-time { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.25; }
+.hm-tl-time i { display: block; font-style: normal; font-weight: 400; color: var(--ink-3); }
+.hm-pill { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 16px; border-radius: var(--r-inner); background: var(--accent); color: var(--accent-ink); transition: transform .2s var(--ease); }
+.hm-tl-row:hover .hm-pill { transform: translateX(2px); }
+.hm-pill .t { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-pill .s { margin-left: auto; font-size: 13px; color: var(--on-accent-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+.hm-tl-row.past .hm-pill { background: var(--surface-2); color: var(--ink-2); }
+.hm-tl-row.past .hm-pill .s { color: var(--ink-3); }
+.hm-tl-row.past .hm-tl-time { color: var(--ink-3); }
+.hm-tl-row.current .hm-pill { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--ring); }
+.hm-now-line { display: grid; grid-template-columns: 58px auto minmax(0, 1fr); gap: 0 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--ink); margin: -2px 0; }
+.hm-now-dot { justify-self: end; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); margin-right: 6px; grid-column: 1; grid-row: 1; }
+.hm-now-line > span.num { grid-column: 2; grid-row: 1; }
+.hm-now-line i { grid-column: 3; height: 1px; background: var(--ink); }
+
+/* ---------- Kleine Listen ---------- */
+.hm-time { flex: none; min-width: 58px; font-size: 13px; font-weight: 600; color: var(--ink); }
+
+/* ---------- Habits: Wochenbalken ---------- */
+.hm-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin: 2px 0 12px; }
+.hm-bar { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.hm-bar span { display: flex; align-items: flex-end; width: 100%; max-width: 26px; height: 64px; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.hm-bar span i { display: block; width: 100%; border-radius: 8px; background: var(--ink-3); opacity: .55; transition: height .4s var(--ease); }
+.hm-bar.on span i { background: var(--ink); opacity: 1; }
+.hm-bar em { font-style: normal; font-size: 11px; color: var(--ink-3); }
+.hm-bar.on em { color: var(--ink); font-weight: 600; }
 .hb-em { font-size: 20px; width: 26px; text-align: center; flex: none; }
+
+/* ---------- Wetter (kompakt in der Seitenspalte) ---------- */
+.hm-wnow { display: flex; gap: 12px; align-items: center; }
+.hm-ic { font-size: 40px; line-height: 1; }
+.hm-temp { font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+.hm-wmeta { margin-left: auto; text-align: right; line-height: 1.45; }
+.hm-hours { display: flex; gap: 2px; overflow-x: auto; margin: 14px -4px 0; padding: 8px 4px 4px; border-top: 1px solid var(--line); scrollbar-width: none; }
+.hm-hours::-webkit-scrollbar { display: none; }
+.hm-h { flex: 0 0 38px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 12px; color: var(--ink-2); }
+.hm-h b { font-size: 15px; font-weight: 400; } .hm-h span.num { color: var(--ink); font-weight: 500; }
+.hm-h em { font-style: normal; font-size: 10px; color: var(--ink-3); min-height: 12px; }
+.hm-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.hm-days div { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--ink-2); }
+.hm-days b { font-size: 17px; font-weight: 400; } .hm-days span.num { color: var(--ink); } .hm-days i { font-style: normal; color: var(--ink-3); }
+
+/* ---------- Einstiegs-Animation (nur einmal, nur groß) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .hm-intro [style*="--i:"] { animation: hm-rise 420ms var(--ease) both; animation-delay: calc(var(--i) * 45ms - var(--el, 0ms)); }
+}
+@keyframes hm-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* ===== iPhone: ruhig, minimal, keine Bewegung ===== */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  .hm .rich-only { display: none !important; }
+  .hm .compact-only { display: revert; }
+  .hm .hm-line.compact-only { display: flex; }
+  .hm-intro [style*="--i:"] { animation: none !important; }
+  .hm-kpi, .hm-pill { transition: none; }
+  .hm-head { margin: 2px 2px 20px; flex-wrap: wrap; }
+  .hm-greet { font-size: 15px; }
+  .hm-date { display: none; }
+  .hm-wpill { background: none; box-shadow: none; padding: 0; font-size: 15px; }
+  .hm-cols, .hm-main, .hm-side { gap: 16px; }
+  .hm-cols { grid-template-columns: minmax(0, 1fr); }
+  .hm-todos .list > .item:nth-child(n+6) { display: none; }
+  .hm-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 16px 20px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow); font: inherit; color: inherit; text-align: left; }
+  .hm-line b { font-weight: 600; }
+}

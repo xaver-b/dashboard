@@ -11,7 +11,7 @@ export function todoRow(t) {
     <button class="tick ${t.done ? 'on' : ''}" data-tick="${esc(t.id)}" aria-label="${t.done ? 'Als offen markieren' : 'Erledigt'}">✓</button>
     <button class="main" data-edit="${esc(t.id)}" style="border:0;background:none;text-align:left;padding:0">
       <span class="t">${esc(t.title)}</span>
-      <span class="s">${t.kind === 'ha' ? '<span class="chip accent">HA</span>' : ''}${t.subject ? `<span class="chip" style="background:color-mix(in srgb,${subjectColor(t.subject)} 18%,transparent);color:inherit">${esc(t.subject)}</span>` : ''}${t.due ? `<span class="${od ? 'chip bad' : 'chip'}">${od ? 'überfällig · ' : ''}${esc(relDay(t.due))}</span>` : ''}${t.notes ? '<span>🗒️</span>' : ''}</span>
+      <span class="s">${t.kind === 'ha' ? '<span class="chip accent">HA</span>' : ''}${t.subject ? `<span class="chip"><i class="dot" style="background:${subjectColor(t.subject)}"></i>${esc(t.subject)}</span>` : ''}${t.due ? `<span class="${od ? 'chip bad' : 'chip'}">${od ? 'überfällig · ' : ''}${esc(relDay(t.due))}</span>` : ''}${t.notes ? '<span>🗒️</span>' : ''}</span>
     </button></div>`;
 }
 export function toggleTodo(id) {

@@ -27,7 +27,9 @@ export default {
     const examsAsEvents = () => list('exams').filter(e => e.date).map(e => ({ id: 'exam-' + e.id, exam: true, title: `${e.kind || 'Klausur'}: ${e.subject}`, start: e.date, end: isoDate(addDays(parseDate(e.date), 1)), allDay: true, location: e.room || '', notes: e.topic || '' }));
     const allEvents = () => [...st.events, ...examsAsEvents()];
     const evTime = e => e.allDay ? 'ganztägig' : `${fmtTime(e.start)}–${fmtTime(e.end)}`;
-    const chip = e => `<button class="ev ${e.exam ? 'exam' : ''}" data-ev="${esc(e.id)}" style="--c:${e.exam ? 'var(--bad)' : calColor(e.calendar)}"><b>${e.allDay ? '' : fmtTime(e.start) + ' '}</b>${esc(e.title)}</button>`;
+    const evColor = e => e.exam ? 'var(--bad)' : calColor(e.calendar);
+    const isPast = e => { const en = e.allDay ? parseDate(e.end || e.start) : new Date(e.end || e.start); return en < new Date(); };
+    const chip = e => `<button class="ev ${e.exam ? 'exam' : ''} ${isPast(e) ? 'past' : ''}" data-ev="${esc(e.id)}" style="--c:${evColor(e)}"><i class="cdot"></i><span class="ev-t">${esc(e.title)}</span><span class="ev-tm num">${e.allDay ? 'ganztägig' : fmtTime(e.start)}</span></button>`;
 
     function title() {
       const d = parseDate(st.day);
@@ -42,28 +44,28 @@ export default {
       const blocks = timed.map(e => {
         const s = new Date(e.start), en = new Date(e.end), base = parseDate(st.day);
         const top = Math.max(0, (s - base) / 36e5 - H0), bot = Math.min(H1 - H0, (en - base) / 36e5 - H0);
-        return `<button class="tblock" data-ev="${esc(e.id)}" style="top:${top * PX}px;height:${Math.max(22, (bot - top) * PX - 2)}px;--c:${calColor(e.calendar)}"><b>${esc(e.title)}</b><span>${evTime(e)}${e.location ? ' · ' + esc(e.location) : ''}</span></button>`;
+        return `<button class="tblock ${isPast(e) ? 'past' : ''} ${(bot - top) * PX < 44 ? 'short' : ''}" data-ev="${esc(e.id)}" style="top:${top * PX}px;height:${Math.max(22, (bot - top) * PX - 2)}px;--c:${evColor(e)}"><b><i class="cdot"></i>${esc(e.title)}</b><span class="num">${evTime(e)}${e.location ? ' · ' + esc(e.location) : ''}</span></button>`;
       }).join('');
-      const nowLine = st.day === today() ? (() => { const n = new Date(), h = n.getHours() + n.getMinutes() / 60 - H0; return h >= 0 ? `<div class="now" style="top:${h * PX}px"></div>` : ''; })() : '';
+      const nowLine = st.day === today() ? (() => { const n = new Date(), h = n.getHours() + n.getMinutes() / 60 - H0; return h >= 0 ? `<div class="now" style="top:${h * PX}px"><span class="num">${pad(n.getHours())}:${pad(n.getMinutes())}</span></div>` : ''; })() : '';
       return `${ad.length ? `<div class="allday">${ad.map(chip).join('')}</div>` : ''}
-        <div class="timeline" style="height:${(H1 - H0) * PX}px">${Array.from({ length: H1 - H0 }, (_, i) => `<div class="hour" style="top:${i * PX}px"><span>${pad(H0 + i)}:00</span></div>`).join('')}${blocks}${nowLine}</div>
+        <div class="timeline" style="height:${(H1 - H0) * PX}px">${Array.from({ length: H1 - H0 }, (_, i) => `<div class="hour" style="top:${i * PX}px"><span class="num">${pad(H0 + i)}:00</span></div><div class="half" style="top:${(i + .5) * PX}px"></div>`).join('')}${blocks}${nowLine}</div>
         ${!evs.length ? empty('Keine Termine an diesem Tag') : ''}`;
     }
     function weekView() {
       const s = startOfWeek(parseDate(st.day));
       return `<div class="week">${Array.from({ length: 7 }, (_, i) => {
         const d = isoDate(addDays(s, i)), evs = eventsOn(allEvents(), d);
-        return `<div class="wday ${d === today() ? 'today' : ''}"><button class="wday-h" data-day="${d}"><span>${WD[i]}</span><b>${parseDate(d).getDate()}</b></button>
-          <div class="wday-evs">${evs.length ? evs.map(e => `<button class="wev" data-ev="${esc(e.id)}" style="--c:${e.exam ? 'var(--bad)' : calColor(e.calendar)}"><span class="tm">${e.allDay ? 'ganztägig' : fmtTime(e.start)}</span><span class="tt">${esc(e.title)}</span></button>`).join('') : '<span class="none">–</span>'}</div></div>`;
+        return `<div class="wday ${d === today() ? 'today' : ''}"><button class="wday-h" data-day="${d}"><span>${WD[i]}</span> <b class="num">${parseDate(d).getDate()}</b></button>
+          <div class="wday-evs">${evs.length ? evs.map(e => `<button class="wev ${isPast(e) ? 'past' : ''}" data-ev="${esc(e.id)}" style="--c:${evColor(e)}"><span class="tt"><i class="cdot"></i>${esc(e.title)}</span><span class="tm num">${e.allDay ? 'ganztägig' : fmtTime(e.start)}</span></button>`).join('') : '<span class="none">–</span>'}</div></div>`;
       }).join('')}</div>`;
     }
     function monthView() {
       const [a] = range(), m = parseDate(st.day).getMonth(), evs = allEvents();
       return `<div class="month"><div class="mhead">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="mgrid">${Array.from({ length: 42 }, (_, i) => {
         const dd = addDays(parseDate(a), i), d = isoDate(dd), on = eventsOn(evs, d);
-        return `<button class="mcell ${dd.getMonth() !== m ? 'out' : ''} ${d === today() ? 'today' : ''}" data-day="${d}"><span class="dn">${dd.getDate()}</span>
-          <span class="mevs">${on.slice(0, 3).map(e => `<i style="--c:${e.exam ? 'var(--bad)' : calColor(e.calendar)}">${esc(e.title)}</i>`).join('')}${on.length > 3 ? `<em>+${on.length - 3}</em>` : ''}</span>
-          <span class="dots">${on.slice(0, 4).map(e => `<i style="background:${e.exam ? 'var(--bad)' : calColor(e.calendar)}"></i>`).join('')}</span></button>`;
+        return `<button class="mcell ${dd.getMonth() !== m ? 'out' : ''} ${d === today() ? 'today' : ''}" data-day="${d}"><span class="dn num">${dd.getDate()}</span>
+          <span class="mevs">${on.slice(0, 3).map(e => `<i class="${isPast(e) ? 'past' : ''}" style="--c:${evColor(e)}"><u class="cdot"></u>${esc(e.title)}</i>`).join('')}${on.length > 3 ? `<em>+${on.length - 3}</em>` : ''}</span>
+          <span class="dots">${on.slice(0, 4).map(e => '<i></i>').join('')}</span></button>`;
       }).join('')}</div></div>`;
     }
 

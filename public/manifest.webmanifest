@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
-  "background_color": "#0f1115",
-  "theme_color": "#2563eb",
+  "background_color": "#e9ebe6",
+  "theme_color": "#e9ebe6",
   "lang": "de",
   "orientation": "any",
   "icons": [

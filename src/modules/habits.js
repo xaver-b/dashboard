@@ -78,7 +78,7 @@ export default {
         <div class="row tight" style="gap:8px;margin-bottom:12px"><button class="icon-btn" data-dd="-1" aria-label="Vortag">‹</button>
           <b style="flex:1;text-align:center">${day === today() ? 'Heute, ' : ''}${esc(fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' }))}</b>
           <button class="icon-btn" data-dd="1" aria-label="Nächster Tag" ${day >= today() ? 'disabled' : ''}>›</button></div>
-        <div class="grid two"><div class="card"><div class="card-h"><h2>Habits</h2><span class="small">${done} / ${H.length}</span></div>
+        <div class="grid two"><div class="card"><div class="card-h"><h2>Habits</h2><span class="small hb-count num">${done} / ${H.length}</span></div>
           <div class="list">${H.map(h => habitRow(h, day)).join('') || empty('Noch keine Habits', 'Leg unten deinen ersten an.')}</div>
           <div class="btn-row"><button class="btn ghost" data-newh>+ Habit</button>${H.length ? '<button class="btn ghost" data-manage>Bearbeiten</button>' : ''}</div></div>
           ${journalHTML()}</div>

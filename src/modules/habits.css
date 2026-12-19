@@ -1,12 +1,49 @@
+/* Habits + Tagebuch — monochrom, eine Ink-Hervorhebung */
 .hb-em { font-size: 20px; width: 26px; text-align: center; flex: none; }
-.rating { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
-.rating button { border: 0; border-radius: 10px; min-height: 40px; font-weight: 750; background: var(--surface-2); color: var(--ink-2); }
-.rating button.on { background: hsl(var(--h) 70% 48%); color: #fff; }
-.hb-chart { position: relative; height: 90px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
-.hb-bar { position: absolute; bottom: 0; width: calc(100% / 30 - 3px); border: 0; padding: 0; border-radius: 4px 4px 0 0; background: hsl(var(--h) 70% 50%); }
-.hb-bar.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
-.hb-grid { display: grid; gap: 3px; align-items: center; font-size: 12px; }
-.hb-grid i { display: block; aspect-ratio: 1; border-radius: 4px; background: var(--surface-2); }
-.hb-grid i.on { background: var(--good); }
-.hb-d { text-align: center; color: var(--ink-3); font-size: 10px; }
+.hb-count { font-size: 22px; font-weight: 750; color: var(--ink); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+/* Streak-Chip in der Habit-Zeile: groß, fett, tnum */
+.item .chip { font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+
+/* Bewertung 1–10: Pills, aktiv = Akzent */
+.rating { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+.rating button {
+  border: 0; border-radius: var(--r-pill); min-height: 40px; padding: 0;
+  font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--surface-2); color: var(--ink-2);
+  transition: background-color .2s var(--ease), color .2s var(--ease), transform .2s var(--ease);
+}
+.rating button:hover { color: var(--ink); }
+.rating button:active { transform: scale(.94); }
+.rating button.on { background: var(--accent); color: var(--accent-ink); }
+
+/* Tagebuch-Textfelder: ruhig */
+#jr-a, #jr-t { background: var(--surface-2); border: 1px solid transparent; border-radius: var(--r-inner); line-height: 1.6; resize: vertical; }
+#jr-a:focus, #jr-t:focus { background: var(--surface); border-color: var(--line); }
+
+/* 30-Tage-Chart: graue Balken, ausgewählter Tag in Ink */
+.hb-chart { position: relative; height: 96px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.hb-bar {
+  position: absolute; bottom: 0; width: calc(100% / 30 - 4px); border: 0; padding: 0;
+  border-radius: 6px 6px 2px 2px; background: var(--ink-3); opacity: .45;
+  transition: background-color .2s var(--ease), opacity .2s var(--ease);
+}
+.hb-bar:hover { opacity: .8; }
+.hb-bar.sel { background: var(--ink); opacity: 1 !important; }
+
+/* Habit-Raster: erledigt = Ink-Quadrat, offen = surface-2 */
+.hb-grid { display: grid; gap: 4px; align-items: center; font-size: 12px; }
+.hb-grid i { display: block; aspect-ratio: 1; border-radius: 6px; background: var(--surface-2); }
+.hb-grid i.on { background: var(--ink); }
+.hb-d { text-align: center; color: var(--ink-3); font-size: 10px; font-variant-numeric: tabular-nums; }
 .hb-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+
+/* iPhone: einfacher, mehr Luft */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  .rating { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .rating button { min-height: 44px; transition: none; }
+  .hb-chart { height: 72px; }
+  .hb-bar { transition: none; width: calc(100% / 30 - 2px); border-radius: 3px 3px 1px 1px; }
+  .hb-grid { gap: 3px; }
+  .hb-grid i { border-radius: 4px; }
+}

@@ -1,10 +1,11 @@
 import './app.css';
-import { $, $$, esc, ls } from './lib/util.js';
+import { $, $$, esc, ls, compactMQ } from './lib/util.js';
 import { toast, closeAllSheets } from './lib/ui.js';
 import { openVoice } from './lib/voice.js';
 import { sb, isConfigured, getConfig } from './lib/supabase.js';
 import { initStore, sync, onChange, status, clearStore } from './lib/store.js';
-import { applyTheme } from './lib/theme.js';
+import { applyTheme, isDark, setThemePref, onTheme } from './lib/theme.js';
+import { ICONS, NAV_LABELS, positionNavIndicator, wireNavIndicator } from './lib/nav.js';
 import { MODULES, TABBAR } from './modules/index.js';
 
 applyTheme();
@@ -61,22 +62,37 @@ function renderLogin() {
 // ---------- App-Hülle ----------
 let current = null;
 function renderShell() {
-  const nav = MODULES.filter(m => !m.hidden);
+  // Eine Navigation für beide Modi: oben schwebende Pillen-Leiste (Windows/iPad), unten Tab-Leiste (iPhone)
+  const link = id => { const m = MODULES.find(x => x.id === id); return `<a href="#/${m.id}" data-m="${m.id}"><span class="ic">${ICONS[m.id] || m.icon}</span><span class="lb">${esc(NAV_LABELS[m.id] || m.short || m.title)}</span></a>`; };
   app.innerHTML = `<div class="shell">
-    <nav class="sidebar" aria-label="Module"><div class="brand"><img src="./icon-192.png" alt="">Dashboard</div>
-      ${nav.map(m => `<a href="#/${m.id}" data-m="${m.id}"><span class="ic">${m.icon}</span>${esc(m.title)}</a>`).join('')}
-      <div class="grow"></div><a href="#/einstellungen" data-m="einstellungen"><span class="ic">⚙️</span>Einstellungen</a></nav>
-    <div class="page"><header class="topbar"><h1 id="title"></h1><button class="talk" id="talk" title="Sprechen oder schreiben (Taste /)" aria-label="Sprechen"><span>🎙️</span><b>Sag was</b></button><button class="sync" id="sync" title="Jetzt synchronisieren"><i></i><span></span></button></header>
-      <main class="content" id="view"></main></div>
-    <nav class="tabbar" aria-label="Navigation">${TABBAR.map(id => { const m = MODULES.find(x => x.id === id); return `<a href="#/${m.id}" data-m="${m.id}"><span class="ic">${m.icon}</span>${esc(m.short || m.title)}</a>`; }).join('')}</nav>
+    <header class="topbar">
+      <div class="tb-row">
+        <a class="brand" href="#/heute" aria-label="Dashboard – Heute"><span class="mark" aria-hidden="true"></span><b>Dashboard</b></a>
+        <nav class="tabbar" aria-label="Navigation"><span class="nav-ind" aria-hidden="true"></span>${TABBAR.map(link).join('')}</nav>
+        <div class="tb-actions">
+          <button class="sync" id="sync" title="Jetzt synchronisieren"><i></i><span></span></button>
+          <button class="talk" id="talk" title="Sprechen oder schreiben (Taste /)" aria-label="Sprechen"><span>${ICONS.mic}</span><b>Sag was</b></button>
+          <button class="icon-btn tb-theme" id="theme-tg" aria-label="Hell/Dunkel umschalten" title="Hell/Dunkel"></button>
+          <a class="icon-btn tb-set" href="#/einstellungen" data-m="einstellungen" aria-label="Einstellungen" title="Einstellungen">${ICONS.einstellungen}</a>
+        </div>
+      </div>
+      <h1 id="title"></h1>
+    </header>
+    <main class="content" id="view"></main>
   </div>`;
+  const tg = $('#theme-tg');
+  const paintTheme = () => { tg.innerHTML = isDark() ? ICONS.sun : ICONS.moon; };
+  tg.onclick = () => setThemePref(isDark() ? 'light' : 'dark');
+  onTheme(paintTheme); paintTheme();
   $('#talk').onclick = () => openVoice({ auto: true });
   document.addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) { e.preventDefault(); openVoice(); } });
   $('#sync').onclick = () => sync().then(() => toast(status.state === 'ok' ? 'Synchronisiert' : status.error || 'Offline – wird später hochgeladen'));
   onChange(t => { if (t === '_status') paintSync(); });
   paintSync();
   window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', positionNavIndicator); // läuft nach route(): Pille zum aktiven Link schieben
   route();
+  positionNavIndicator(); wireNavIndicator();
 }
 const SYNC_TXT = { idle: '', syncing: 'Sync…', ok: 'Synchron', pending: 'Ausstehend', offline: 'Offline', error: 'Sync-Fehler', local: 'Demo' };
 function paintSync() {
@@ -89,20 +105,48 @@ function parseHash() {
   const [path, qs] = h.split('?');
   return { id: path || 'heute', params: new URLSearchParams(qs || '') };
 }
+// ---------- Router mit Seitenwechsel-Animation ----------
+// route() = prepare (altes Modul weg, Blätter zu, Navigation markieren) + swap (Titel, neues Modul).
+// Auf Windows/iPad läuft swap in einer View Transition (Keynote-Gleiten, siehe styles/motion.css).
+let currentId = null, vt = null, navToken = 0;
+const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
+const NAV_ORDER = [...TABBAR, ...MODULES.map(m => m.id).filter(id => !TABBAR.includes(id))];
 function route() {
+  // ---- prepare ----
   const { id, params } = parseHash();
   const mod = MODULES.find(m => m.id === id) || MODULES[0];
+  const prevId = currentId;
+  const sheetOpen = !!document.querySelector('.sheet-bg'); // vor dem Schließen prüfen
   if (typeof current === 'function') { try { current(); } catch (e) { console.error(e); } }
   current = null;
   closeAllSheets();
   $$('[data-m]').forEach(a => a.classList.toggle('on', a.dataset.m === mod.id || (a.dataset.m === 'mehr' && a.closest('.tabbar') && !TABBAR.includes(mod.id))));
-  $('#title').textContent = mod.title;
-  document.title = mod.title + ' · Dashboard';
-  const view = $('#view'); view.innerHTML = ''; view.className = 'content mod-' + mod.id;
-  window.scrollTo(0, 0);
-  if (params.get && params.get('sag')) setTimeout(() => openVoice({ auto: true }), 300);
-  try { current = mod.mount(view, { params, setTitle: t => { $('#title').textContent = t; } }); }
-  catch (e) { console.error(e); view.innerHTML = `<div class="card"><b>Fehler im Modul</b><p class="muted">${esc(e.message)}</p></div>`; }
+  currentId = mod.id;
+  const token = ++navToken;
+  // ---- swap ----
+  const swap = () => {
+    if (token !== navToken) return; // von einem schnelleren Wechsel überholt
+    $('#title').textContent = mod.title;
+    document.title = mod.title + ' · Dashboard';
+    const view = $('#view'); view.innerHTML = ''; view.className = 'content mod-' + mod.id;
+    window.scrollTo(0, 0);
+    if (params.get && params.get('sag')) setTimeout(() => openVoice({ auto: true }), 300);
+    try { current = mod.mount(view, { params, setTitle: t => { $('#title').textContent = t; } }); }
+    catch (e) { console.error(e); view.innerHTML = `<div class="card"><b>Fehler im Modul</b><p class="muted">${esc(e.message)}</p></div>`; }
+  };
+  // ---- animieren oder direkt ----
+  if (vt) { try { vt.skipTransition(); } catch {} vt = null; }
+  if (prevId === null || prevId === mod.id || sheetOpen || compactMQ.matches || reduceMQ.matches || document.hidden) return swap();
+  if (typeof document.startViewTransition !== 'function') {
+    swap();
+    const view = $('#view'); view.classList.add('vt-fade');
+    view.addEventListener('animationend', () => view.classList.remove('vt-fade'), { once: true });
+    return;
+  }
+  document.documentElement.dataset.dir = NAV_ORDER.indexOf(mod.id) >= NAV_ORDER.indexOf(prevId) ? 'fwd' : 'back';
+  const t = vt = document.startViewTransition(swap);
+  t.ready.catch(() => {});
+  t.finished.catch(() => {}).finally(() => { if (vt === t) vt = null; });
 }
 
 async function start() {

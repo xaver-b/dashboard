@@ -12,9 +12,9 @@ export const upcomingExams = () => list('exams').filter(e => e.date && e.date >=
 export const lessonsOn = day => list('lessons').filter(l => +l.day === day).sort((a, b) => a.period - b.period);
 export function examLine(e) {
   const n = daysBetween(today(), e.date);
-  return `<button class="item" data-exam="${esc(e.id)}"><span class="exam-dot" style="background:${subjectColor(e.subject)}"></span><span class="main"><span class="t">${esc(e.kind || 'Klausur')} ${esc(e.subject)}</span>
+  return `<button class="item exam-row" data-exam="${esc(e.id)}"><span class="exam-dot" style="background:${subjectColor(e.subject)}"></span><span class="main"><span class="t">${esc(e.kind || 'Klausur')} ${esc(e.subject)}</span>
     <span class="s">${esc(fmtDate(e.date, { weekday: 'short', day: 'numeric', month: 'long' }))}${e.time ? ' · ' + esc(e.time) : ''}${e.topic ? ' · ' + esc(e.topic) : ''}</span></span>
-    ${e.date >= today() ? `<span class="chip ${n <= 3 ? 'bad' : n <= 7 ? 'warn' : ''}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' T.'}</span>` : e.grade != null && e.grade !== '' ? `<span class="chip good">${esc(e.grade)}</span>` : ''}</button>`;
+    ${e.date >= today() ? `<span class="chip exam-cd num ${n <= 3 ? 'bad' : n <= 7 ? 'warn' : ''}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' T.'}</span>` : e.grade != null && e.grade !== '' ? `<span class="chip exam-cd num good">${esc(e.grade)}</span>` : ''}</button>`;
 }
 
 export function editExam(id) {
@@ -88,13 +88,14 @@ export default {
         const l = L.find(x => +x.day === d && p >= +x.period && p < +x.period + (x.len || 1));
         if (!l) return `<button class="sp-cell empty" data-add="${d}:${p}" aria-label="Stunde hinzufügen"></button>`;
         if (p !== +l.period) return '';
-        return `<button class="sp-cell" data-lesson="${esc(l.id)}" style="--c:${subjectColor(l.subject)};grid-row:span ${l.len || 1}"><b>${esc(l.subject)}</b><span>${esc([l.room, l.teacher].filter(Boolean).join(' · '))}</span></button>`;
+        const isNow = d === wd && np >= +l.period && np < +l.period + (l.len || 1);
+        return `<button class="sp-cell ${isNow ? 'now' : ''}" data-lesson="${esc(l.id)}" style="--c:${subjectColor(l.subject)};grid-row:span ${l.len || 1}"><b><i class="sp-dot"></i>${esc(l.subject)}</b><span>${esc([l.room, l.teacher].filter(Boolean).join(' · '))}</span></button>`;
       };
       const grid = `<div class="sp-grid" style="grid-template-rows:auto repeat(${maxP},minmax(54px,auto))"><div></div>${WD.slice(0, 5).map((w, i) => `<div class="sp-h ${i === wd ? 'today' : ''}">${w}</div>`).join('')}
-        ${Array.from({ length: maxP }, (_, k) => { const p = k + 1, t = T[k] || ['', '']; return `<div class="sp-t ${wd < 5 && p === np ? 'now' : ''}"><b>${p}</b><span>${t[0]}</span></div>` + [0, 1, 2, 3, 4].map(d => cell(d, p)).join(''); }).join('')}</div>`;
+        ${Array.from({ length: maxP }, (_, k) => { const p = k + 1, t = T[k] || ['', '']; return `<div class="sp-t ${wd < 5 && p === np ? 'now' : ''}"><b>${p}</b><span class="num">${t[0]}</span></div>` + [0, 1, 2, 3, 4].map(d => cell(d, p)).join(''); }).join('')}</div>`;
       const dayL = lessonsOn(day);
       const mobile = `<div class="sp-mobile"><div class="seg" style="width:100%">${WD.slice(0, 5).map((w, i) => `<button data-day="${i}" class="${i === day ? 'on' : ''}" style="flex:1">${w}</button>`).join('')}</div>
-        <div class="card" style="margin-top:10px"><div class="list">${dayL.length ? dayL.map(l => { const t = T[l.period - 1] || ['', ''], te = T[l.period - 1 + (l.len || 1) - 1] || t; return `<button class="item ${day === wd && np >= l.period && np < l.period + (l.len || 1) ? 'now' : ''}" data-lesson="${esc(l.id)}"><span class="sp-num" style="background:${subjectColor(l.subject)}">${l.period}</span><span class="main"><span class="t">${esc(l.subject)}</span><span class="s">${t[0]}–${te[1]}${l.room ? ' · ' + esc(l.room) : ''}${l.teacher ? ' · ' + esc(l.teacher) : ''}</span></span></button>`; }).join('') : empty('Keine Stunden eingetragen')}</div>
+        <div class="card" style="margin-top:10px"><div class="list">${dayL.length ? dayL.map(l => { const t = T[l.period - 1] || ['', ''], te = T[l.period - 1 + (l.len || 1) - 1] || t; return `<button class="item ${day === wd && np >= l.period && np < l.period + (l.len || 1) ? 'now' : ''}" data-lesson="${esc(l.id)}"><span class="sp-num num">${l.period}</span><span class="main"><span class="t"><i class="sp-dot" style="--c:${subjectColor(l.subject)}"></i>${esc(l.subject)}</span><span class="s">${t[0]}–${te[1]}${l.room ? ' · ' + esc(l.room) : ''}${l.teacher ? ' · ' + esc(l.teacher) : ''}</span></span></button>`; }).join('') : empty('Keine Stunden eingetragen')}</div>
         <div class="btn-row"><button class="btn ghost" data-add="${day}:${(dayL.length ? Math.max(...dayL.map(l => l.period + (l.len || 1))) : 1)}">+ Stunde am ${WD_LONG[day]}</button></div></div></div>`;
       return `<div class="row tight" style="justify-content:flex-end;margin-bottom:8px"><button class="btn ghost small" data-times>Zeiten ändern</button></div>${mobile}<div class="sp-desk card">${grid}</div>`;
     }
