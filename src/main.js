@@ -67,7 +67,7 @@ function renderShell() {
   app.innerHTML = `<div class="shell">
     <header class="topbar">
       <div class="tb-row">
-        <a class="brand" href="#/heute" aria-label="Dashboard – Heute"><span class="mark" aria-hidden="true"></span><b>Dashboard</b></a>
+        <a class="brand" href="#/heute" aria-label="Dashboard – Heute"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="5" width="6" height="6" rx="1.6"/><rect x="5" y="13" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="13" width="6" height="6" rx="1.6" opacity=".35"/></svg></span><b>Dashboard</b></a>
         <nav class="tabbar" aria-label="Navigation"><span class="nav-ind" aria-hidden="true"></span>${TABBAR.map(link).join('')}</nav>
         <div class="tb-actions">
           <button class="sync" id="sync" title="Jetzt synchronisieren"><i></i><span></span></button>
