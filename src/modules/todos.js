@@ -1,0 +1,114 @@
+import { esc, uid, today, relDay, parseDate, addDays, isoDate, daysBetween } from '../lib/util.js';
+import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
+import { list, put, remove, get, onChange } from '../lib/store.js';
+import { subjectList, subjectColor } from '../lib/subjects.js';
+
+export const KINDS = { todo: 'Aufgabe', ha: 'Hausaufgabe' };
+
+export function todoRow(t) {
+  const od = t.due && !t.done && t.due < today();
+  return `<div class="item ${t.done ? 'done' : ''}">
+    <button class="tick ${t.done ? 'on' : ''}" data-tick="${esc(t.id)}" aria-label="${t.done ? 'Als offen markieren' : 'Erledigt'}">✓</button>
+    <button class="main" data-edit="${esc(t.id)}" style="border:0;background:none;text-align:left;padding:0">
+      <span class="t">${esc(t.title)}</span>
+      <span class="s">${t.kind === 'ha' ? '<span class="chip accent">HA</span>' : ''}${t.subject ? `<span class="chip" style="background:color-mix(in srgb,${subjectColor(t.subject)} 18%,transparent);color:inherit">${esc(t.subject)}</span>` : ''}${t.due ? `<span class="${od ? 'chip bad' : 'chip'}">${od ? 'überfällig · ' : ''}${esc(relDay(t.due))}</span>` : ''}${t.notes ? '<span>🗒️</span>' : ''}</span>
+    </button></div>`;
+}
+export function toggleTodo(id) {
+  const t = get('todos', id); if (!t) return;
+  t.done = !t.done; t.doneAt = t.done ? new Date().toISOString() : null;
+  put('todos', id, t);
+  if (t.done) toast('Erledigt ✓');
+}
+
+export function editTodo(id, preset = {}) {
+  const t = id ? get('todos', id) : { title: '', kind: 'todo', subject: '', due: '', notes: '', done: false, ...preset };
+  if (!t) return;
+  const s = sheet(id ? 'To-do bearbeiten' : 'Neues To-do', `<form id="tf">
+    <div class="seg" style="margin-bottom:4px">${Object.entries(KINDS).map(([k, n]) => `<button type="button" data-k="${k}" class="${t.kind === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <label class="f"><span>Was ist zu tun?</span><input name="title" required maxlength="300" value="${esc(t.title)}" autofocus></label>
+    <div class="row"><label class="f"><span>Fach</span><input name="subject" list="subj-dl" value="${esc(t.subject || '')}" placeholder="optional"></label>
+    <label class="f"><span>Fällig am</span><input type="date" name="due" value="${esc(t.due || '')}"></label></div>
+    <div class="row tight" style="margin-top:8px;flex-wrap:wrap">${[['Heute', 0], ['Morgen', 1], ['In 1 Woche', 7]].map(([n, d]) => `<button type="button" class="btn ghost small" data-due="${d}">${n}</button>`).join('')}<button type="button" class="btn ghost small" data-due="">Kein Datum</button></div>
+    <label class="f"><span>Notizen</span><textarea name="notes" style="min-height:70px">${esc(t.notes || '')}</textarea></label>
+    ${subjectList('subj-dl')}
+    <div class="btn-row">${id ? '<button type="button" class="btn ghost" data-del>Löschen</button>' : ''}<button class="btn">Speichern</button></div></form>`);
+  const f = s.el.querySelector('#tf');
+  let kind = t.kind || 'todo';
+  s.el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; s.el.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); });
+  s.el.querySelectorAll('[data-due]').forEach(b => b.onclick = () => { f.due.value = b.dataset.due === '' ? '' : isoDate(addDays(new Date(), +b.dataset.due)); });
+  f.onsubmit = e => {
+    e.preventDefault();
+    const nid = id || uid();
+    put('todos', nid, { ...t, title: f.title.value.trim(), kind, subject: f.subject.value.trim(), due: f.due.value || null, notes: f.notes.value.trim(), created: t.created || new Date().toISOString() });
+    s.close(); toast('Gespeichert');
+  };
+  const del = s.el.querySelector('[data-del]');
+  if (del) del.onclick = async () => { if (await confirmBox('To-do löschen?', `„${t.title}“ wird gelöscht.`)) { remove('todos', id); s.close(); toast('Gelöscht'); } };
+}
+
+export function groupOpen(items) {
+  const td = today(), end = isoDate(addDays(new Date(), 7 - ((new Date().getDay() + 6) % 7)));
+  const g = { 'Überfällig': [], 'Heute': [], 'Morgen': [], 'Diese Woche': [], 'Später': [], 'Ohne Datum': [] };
+  for (const t of items) {
+    if (!t.due) g['Ohne Datum'].push(t);
+    else if (t.due < td) g['Überfällig'].push(t);
+    else if (t.due === td) g['Heute'].push(t);
+    else if (daysBetween(td, t.due) === 1) g['Morgen'].push(t);
+    else if (t.due < end) g['Diese Woche'].push(t);
+    else g['Später'].push(t);
+  }
+  return g;
+}
+export const sortTodos = a => a.sort((x, y) => (x.due || '9999') < (y.due || '9999') ? -1 : (x.due || '9999') > (y.due || '9999') ? 1 : (x.created || '') < (y.created || '') ? -1 : 1);
+
+export default {
+  id: 'todos', title: 'To-dos & Hausaufgaben', short: 'To-dos', icon: '✅',
+  mount(root, { params }) {
+    let filter = 'offen', subj = '';
+    function paint() {
+      const all = list('todos');
+      const subs = [...new Set(all.map(t => t.subject).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+      let items = all.filter(t => !subj || t.subject === subj);
+      let body = '';
+      if (filter === 'offen') {
+        const g = groupOpen(sortTodos(items.filter(t => !t.done)));
+        body = Object.entries(g).filter(([, v]) => v.length).map(([k, v]) => `<div class="section-title">${k} · ${v.length}</div><div class="card"><div class="list">${v.map(todoRow).join('')}</div></div>`).join('') || `<div class="card">${empty('Alles erledigt 🎉', 'Tippe auf +, um etwas Neues einzutragen.')}</div>`;
+      } else if (filter === 'ha') {
+        const v = sortTodos(items.filter(t => !t.done && t.kind === 'ha'));
+        body = `<div class="card"><div class="list">${v.map(todoRow).join('') || empty('Keine offenen Hausaufgaben')}</div></div>`;
+      } else {
+        const v = items.filter(t => t.done).sort((a, b) => (b.doneAt || '') < (a.doneAt || '') ? -1 : 1).slice(0, 200);
+        body = `<div class="card"><div class="list">${v.map(todoRow).join('') || empty('Noch nichts erledigt')}</div></div>${v.length ? '<div class="btn-row"><button class="btn ghost" data-clear>Erledigte älter als 30 Tage löschen</button></div>' : ''}`;
+      }
+      root.innerHTML = `<div style="max-width:820px;margin:0 auto">
+        <form id="quick" class="row" style="margin-bottom:12px"><input name="q" placeholder="Schnell hinzufügen… (Enter)" maxlength="300" autocomplete="off"><button class="btn" style="flex:none">+</button></form>
+        <div class="row tight" style="flex-wrap:wrap;gap:8px"><div class="seg">${[['offen', 'Offen'], ['ha', 'Hausaufgaben'], ['erledigt', 'Erledigt']].map(([k, n]) => `<button data-f="${k}" class="${filter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+        ${subs.length ? `<select id="subj" style="width:auto;padding:7px 10px"><option value="">Alle Fächer</option>${subs.map(s => `<option ${s === subj ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}</div>
+        ${body}</div><button class="fab" data-new aria-label="Neues To-do">+</button>`;
+      root.querySelector('#quick').onsubmit = e => {
+        e.preventDefault(); const v = e.target.q.value.trim(); if (!v) return;
+        put('todos', uid(), { title: v, kind: 'todo', subject: subj || '', due: null, notes: '', done: false, created: new Date().toISOString() });
+        setTimeout(() => root.querySelector('#quick input')?.focus(), 0);
+      };
+      const sel = root.querySelector('#subj'); if (sel) sel.onchange = () => { subj = sel.value; paint(); };
+    }
+    root.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.f) { filter = b.dataset.f; paint(); }
+      else if (b.dataset.tick) toggleTodo(b.dataset.tick);
+      else if (b.dataset.edit) editTodo(b.dataset.edit);
+      else if (b.hasAttribute('data-new')) editTodo(null, { subject: subj });
+      else if (b.hasAttribute('data-clear')) {
+        const old = list('todos').filter(t => t.done && t.doneAt && daysBetween(t.doneAt.slice(0, 10), today()) > 30);
+        if (!old.length) return toast('Nichts zu löschen');
+        if (await confirmBox('Aufräumen?', `${old.length} erledigte To-dos löschen?`)) { old.forEach(t => remove('todos', t.id)); toast('Gelöscht'); }
+      }
+    });
+    const off = onChange(t => { if (t === 'todos') paint(); });
+    paint();
+    if (params.get('neu')) setTimeout(() => editTodo(null), 200);
+    void parseDate;
+    return off;
+  }
+};

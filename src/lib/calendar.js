@@ -1,0 +1,58 @@
+// Termine über die Edge Function "caldav" laden, mit Zwischenspeicher für offline.
+import { callFunction } from './supabase.js';
+import { ls, isoDate, parseDate, addDays } from './util.js';
+
+const CACHE = 'dash:cal:cache';
+const MAX_KEYS = 16;
+const isDemo = () => import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
+
+function cacheGet(key) { const c = ls.get(CACHE, {}) || {}; return c[key] || null; }
+function cacheSet(key, val) {
+  const c = ls.get(CACHE, {}) || {};
+  c[key] = { ...val, at: Date.now() };
+  const keys = Object.keys(c).sort((a, b) => c[b].at - c[a].at);
+  for (const k of keys.slice(MAX_KEYS)) delete c[k];
+  ls.set(CACHE, c);
+}
+export const cachedCalendars = () => ls.get('dash:cal:list', []) || [];
+
+/** Lädt Termine zwischen zwei lokalen Tagen (inklusive). onUpdate wird mit Cache und danach mit frischen Daten aufgerufen. */
+export async function loadEvents(fromDay, toDay, onUpdate) {
+  const key = fromDay + '_' + toDay;
+  const cached = cacheGet(key);
+  if (cached) onUpdate({ ...cached, fromCache: true });
+  if (isDemo()) { onUpdate({ events: demoEvents(fromDay), calendars: [{ href: 'demo', name: 'Demo', color: '#2563eb' }], fromCache: false }); return; }
+  if (!navigator.onLine) { onUpdate(cached ? { ...cached, fromCache: false, offline: true } : { events: [], calendars: cachedCalendars(), error: 'Offline – für diesen Zeitraum sind keine Termine gespeichert' }); return; }
+  try {
+    const from = parseDate(fromDay), to = addDays(parseDate(toDay), 1);
+    const r = await callFunction('caldav', { action: 'events', from: from.toISOString(), to: to.toISOString() });
+    cacheSet(key, { events: r.events, calendars: r.calendars });
+    ls.set('dash:cal:list', r.calendars);
+    onUpdate({ events: r.events, calendars: r.calendars, fromCache: false });
+  } catch (e) {
+    onUpdate({ ...(cached || { events: [], calendars: cachedCalendars() }), error: e.message, fromCache: !!cached });
+  }
+}
+export function invalidateEvents() { ls.del(CACHE); }
+
+/** An welchen lokalen Tagen findet ein Termin statt? */
+export function eventDays(e) {
+  const days = [];
+  if (e.allDay) {
+    let d = parseDate(e.start); const end = parseDate(e.end);
+    do { days.push(isoDate(d)); d = addDays(d, 1); } while (d < end && days.length < 60);
+  } else {
+    const s = new Date(e.start), en = new Date(Math.max(new Date(e.end) - 1, s));
+    let d = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+    while (d <= en && days.length < 60) { days.push(isoDate(d)); d = addDays(d, 1); }
+  }
+  return days;
+}
+export function eventsOn(events, day) {
+  return events.filter(e => eventDays(e).includes(day)).sort((a, b) => (b.allDay - a.allDay) || (a.start < b.start ? -1 : 1));
+}
+
+function demoEvents(fromDay) {
+  const d = parseDate(fromDay), mk = (off, h, dur, title) => { const s = addDays(d, off); s.setHours(h, 0, 0, 0); return { id: title + off, uid: title, href: '', calendar: 'demo', title, start: s.toISOString(), end: new Date(+s + dur * 36e5).toISOString(), allDay: false, location: '', notes: '' }; };
+  return [mk(0, 8, 1, 'Mathe-Nachhilfe'), mk(1, 15, 2, 'Training'), mk(3, 18, 1, 'Geburtstag Oma'), mk(9, 10, 1, 'Zahnarzt')];
+}

@@ -1,0 +1,40 @@
+{
+  "id": "./",
+  "name": "Dashboard",
+  "short_name": "Dashboard",
+  "description": "Mein persönliches Dashboard: Kalender, Finanzen, Abi, To-dos, Stundenplan, Notizen, Habits",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "background_color": "#0f1115",
+  "theme_color": "#2563eb",
+  "lang": "de",
+  "orientation": "any",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Neues To-do", "url": "./#/todos?neu=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Neue Buchung", "url": "./#/finanzen?neu=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Tagebuch", "url": "./#/habits", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ],
+  "widgets": [
+    {
+      "name": "Dashboard – Heute",
+      "short_name": "Heute",
+      "description": "Nächste Termine, offene To-dos, nächste Klausur und Habits von heute",
+      "tag": "heute",
+      "template": "heute",
+      "ms_ac_template": "widgets/heute-template.json",
+      "data": "widgets/heute-data.json",
+      "type": "application/json",
+      "screenshots": [{ "src": "widgets/screenshot.png", "sizes": "600x400", "label": "Tagesüberblick" }],
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }],
+      "auth": false,
+      "update": 900
+    }
+  ]
+}

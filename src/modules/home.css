@@ -1,0 +1,28 @@
+.hm-hello { margin: 4px 2px 14px; }
+.hm-hello h2 { font-size: 26px; font-weight: 800; }
+.hm-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.hm-grid > .card + .card { margin-top: 0; }
+@media (min-width: 700px) { .hm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .hm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.hm-grid a.item { color: inherit; text-decoration: none; }
+.hm-time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); flex: none; min-width: 54px; font-size: 14px; }
+.hm-now { display: flex; gap: 14px; align-items: center; }
+.hm-ic { font-size: 52px; line-height: 1; }
+.hm-temp { font-size: 40px; font-weight: 800; line-height: 1; }
+.hm-hours { display: flex; gap: 4px; overflow-x: auto; margin: 14px -4px 0; padding: 0 4px 4px; scrollbar-width: thin; }
+.hm-h { flex: 0 0 46px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; background: var(--surface-2); border-radius: 12px; padding: 6px 0; }
+.hm-h b { font-size: 18px; font-weight: 400; } .hm-h em { font-style: normal; font-size: 10px; color: var(--accent); min-height: 12px; }
+.hm-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.hm-days div { display: flex; flex-direction: column; align-items: center; font-size: 13px; }
+.hm-days b { font-size: 20px; font-weight: 400; } .hm-days i { font-style: normal; color: var(--ink-3); }
+.hm-count { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; }
+.hm-count b { font-size: 44px; font-weight: 800; line-height: 1; color: var(--accent); }
+.hm-count span { color: var(--ink-2); font-weight: 600; }
+.hm-prog { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-bottom: 4px; }
+.hm-prog i { display: block; height: 100%; background: var(--good); border-radius: 3px; transition: width .3s; }
+.hm-lessons { display: flex; flex-wrap: wrap; gap: 6px; }
+.hm-lessons .chip { font-size: 13px; padding: 5px 10px; font-weight: 600; }
+.hm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.hm-stats a { display: flex; flex-direction: column; text-decoration: none; color: inherit; }
+.hm-stats b { font-size: 28px; font-weight: 800; }
+.hb-em { font-size: 20px; width: 26px; text-align: center; flex: none; }

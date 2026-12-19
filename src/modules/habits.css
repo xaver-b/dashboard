@@ -1,0 +1,12 @@
+.hb-em { font-size: 20px; width: 26px; text-align: center; flex: none; }
+.rating { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.rating button { border: 0; border-radius: 10px; min-height: 40px; font-weight: 750; background: var(--surface-2); color: var(--ink-2); }
+.rating button.on { background: hsl(var(--h) 70% 48%); color: #fff; }
+.hb-chart { position: relative; height: 90px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.hb-bar { position: absolute; bottom: 0; width: calc(100% / 30 - 3px); border: 0; padding: 0; border-radius: 4px 4px 0 0; background: hsl(var(--h) 70% 50%); }
+.hb-bar.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+.hb-grid { display: grid; gap: 3px; align-items: center; font-size: 12px; }
+.hb-grid i { display: block; aspect-ratio: 1; border-radius: 4px; background: var(--surface-2); }
+.hb-grid i.on { background: var(--good); }
+.hb-d { text-align: center; color: var(--ink-3); font-size: 10px; }
+.hb-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }

@@ -1,0 +1,147 @@
+// Offline-fähiger Datenspeicher mit Sync zu Supabase.
+// Jede Tabelle hat dieselbe Form: (user_id, id, data jsonb, deleted, updated_at).
+// Lokal liegt eine Kopie im localStorage; Änderungen landen in einer Warteschlange (Outbox)
+// und werden hochgeladen, sobald Internet da ist. Beim Herunterladen gewinnt der Server,
+// außer ein Eintrag hat noch eine lokale, nicht hochgeladene Änderung.
+import { sb } from './supabase.js';
+import { ls, debounce } from './util.js';
+
+export const TABLES = ['docs', 'todos', 'lessons', 'exams', 'notes', 'habits', 'habit_logs', 'journal'];
+
+const rows = {};        // table -> Map(id -> {id, data, deleted, updated_at})
+let outbox = {};        // "table|id" -> Änderungszähler
+let cursors = {};       // table -> letzter updated_at vom Server
+let rev = 0;
+let localOnly = false;  // Demo-Modus ohne Server
+const listeners = new Set();
+export const status = { state: 'idle', last: null, error: null };
+
+const keyRows = t => 'dash:t:' + t;
+
+export function initStore({ demo = false } = {}) {
+  localOnly = demo;
+  for (const t of TABLES) {
+    const arr = ls.get(keyRows(t), []) || [];
+    rows[t] = new Map(arr.map(r => [r.id, r]));
+  }
+  outbox = ls.get('dash:outbox', {}) || {};
+  cursors = ls.get('dash:cursors', {}) || {};
+  status.last = ls.get('dash:lastsync', null);
+  if (!demo) {
+    window.addEventListener('online', () => sync());
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+    setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
+  }
+}
+
+export function clearStore() {
+  for (const t of TABLES) { ls.del(keyRows(t)); rows[t] = new Map(); }
+  outbox = {}; cursors = {};
+  ls.del('dash:outbox'); ls.del('dash:cursors'); ls.del('dash:lastsync');
+}
+
+const persistTables = new Set();
+const persistAll = debounce(() => { for (const t of persistTables) ls.set(keyRows(t), [...rows[t].values()]); persistTables.clear(); }, 150);
+function save(t) { persistTables.add(t); persistAll(); }
+const saveMeta = () => { ls.set('dash:outbox', outbox); ls.set('dash:cursors', cursors); };
+
+export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+const emit = (table, source) => listeners.forEach(fn => { try { fn(table, source); } catch (e) { console.error(e); } });
+
+/** Alle (nicht gelöschten) Einträge einer Tabelle als {id, ...data}. */
+export function list(table) {
+  const out = [];
+  for (const r of rows[table].values()) if (!r.deleted) out.push({ ...r.data, id: r.id, _updated: r.updated_at });
+  return out;
+}
+export function get(table, id) {
+  const r = rows[table].get(id);
+  return r && !r.deleted ? { ...r.data, id: r.id } : null;
+}
+export function put(table, id, data) {
+  const { id: _i, _updated, ...clean } = data || {};
+  rows[table].set(id, { id, data: clean, deleted: false, updated_at: new Date().toISOString() });
+  queue(table, id);
+}
+export function remove(table, id) {
+  const r = rows[table].get(id);
+  if (!r) return;
+  rows[table].set(id, { ...r, deleted: true, updated_at: new Date().toISOString() });
+  queue(table, id);
+}
+// Große Dokumente (Abi, Finanzen, Einstellungen) liegen in "docs" unter einem festen Schlüssel
+export const getDoc = (key, def = null) => { const r = rows.docs.get(key); return r && !r.deleted ? r.data.value : def; };
+export const putDoc = (key, value) => put('docs', key, { value });
+
+function queue(table, id) {
+  outbox[table + '|' + id] = ++rev;
+  save(table); saveMeta();
+  emit(table, 'local');
+  scheduleFlush();
+}
+const scheduleFlush = debounce(() => sync(), 800);
+
+export const pendingCount = () => Object.keys(outbox).length;
+
+let running = null;
+export function sync() {
+  if (localOnly) { setStatus('local'); return Promise.resolve(); }
+  if (!navigator.onLine) { setStatus('offline'); return Promise.resolve(); }
+  if (running) { running.then(() => scheduleFlush()); return running; }
+  running = (async () => {
+    setStatus('syncing');
+    try {
+      await flush();
+      await pull();
+      status.last = new Date().toISOString(); ls.set('dash:lastsync', status.last);
+      setStatus(pendingCount() ? 'pending' : 'ok');
+    } catch (e) {
+      console.warn('Sync-Fehler', e);
+      status.error = e.message || String(e);
+      setStatus(navigator.onLine ? 'error' : 'offline');
+    } finally { running = null; }
+  })();
+  return running;
+}
+function setStatus(s) { status.state = s; if (s !== 'error') status.error = null; emit('_status', 'status'); }
+
+async function flush() {
+  const snap = { ...outbox };
+  const byTable = {};
+  for (const k of Object.keys(snap)) { const [t, id] = k.split(/\|(.*)/s); (byTable[t] ||= []).push(id); }
+  for (const [t, ids] of Object.entries(byTable)) {
+    const payload = ids.map(id => rows[t].get(id)).filter(Boolean).map(r => ({ id: r.id, data: r.data, deleted: !!r.deleted }));
+    for (let i = 0; i < payload.length; i += 200) {
+      const { error } = await sb().from(t).upsert(payload.slice(i, i + 200), { onConflict: 'user_id,id' });
+      if (error) throw new Error(`${t}: ${error.message}`);
+    }
+    for (const id of ids) { const k = t + '|' + id; if (outbox[k] === snap[k]) delete outbox[k]; }
+  }
+  saveMeta();
+}
+
+async function pull() {
+  for (const t of TABLES) {
+    let changed = false;
+    for (;;) {
+      let q = sb().from(t).select('id,data,deleted,updated_at').order('updated_at', { ascending: true }).limit(1000);
+      if (cursors[t]) q = q.gt('updated_at', cursors[t]);
+      const { data, error } = await q;
+      if (error) throw new Error(`${t}: ${error.message}`);
+      for (const r of data) {
+        if (!outbox[t + '|' + r.id]) { rows[t].set(r.id, r); changed = true; }
+        cursors[t] = r.updated_at;
+      }
+      if (data.length < 1000) break;
+    }
+    if (changed) { save(t); emit(t, 'remote'); }
+  }
+  saveMeta();
+}
+
+/** Alles als JSON (für ein eigenes Backup). */
+export function exportAll() {
+  const o = { exported: new Date().toISOString() };
+  for (const t of TABLES) o[t] = [...rows[t].values()].filter(r => !r.deleted);
+  return o;
+}

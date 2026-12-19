@@ -1,0 +1,22 @@
+.nt { display: grid; gap: 12px; }
+.nt-list { padding: 10px; }
+.nt-search { margin-bottom: 6px; }
+.nt-item.sel { background: var(--accent-soft); border-radius: 12px; }
+.nt-item .s { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-main { display: none; }
+.nt.has-sel .nt-list { display: none; }
+.nt.has-sel .nt-main { display: block; }
+.nt.has-sel ~ .nt-fab { display: none; }
+.nt-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.nt-title { border: 0; background: none; font-size: 22px; font-weight: 750; padding: 6px 2px; }
+.nt-body { border: 0; background: none; min-height: 55vh; padding: 6px 2px; font: 16px/1.6 ui-monospace, "Cascadia Mono", Menlo, monospace; resize: none; }
+.nt-title:focus, .nt-body:focus { border: 0; }
+.nt-view { min-height: 40vh; padding: 6px 2px; }
+.nt-none { padding: 40px 10px; }
+@media (min-width: 900px) {
+  .nt { grid-template-columns: 320px minmax(0, 1fr); align-items: start; }
+  .nt-list, .nt.has-sel .nt-list { display: block; position: sticky; top: 76px; max-height: calc(100vh - 100px); overflow: auto; }
+  .nt-main { display: block; }
+  .nt-back { display: none; }
+  .nt.has-sel ~ .nt-fab { display: block; }
+}

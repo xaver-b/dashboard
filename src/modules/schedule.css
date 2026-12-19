@@ -1,0 +1,15 @@
+.mod-stundenplan .sp-desk { display: none; overflow-x: auto; padding: 10px; }
+.sp-grid { display: grid; grid-template-columns: 58px repeat(5, minmax(110px, 1fr)); gap: 4px; }
+.sp-h { text-align: center; font-weight: 700; font-size: 13px; color: var(--ink-2); padding: 4px; }
+.sp-h.today { color: var(--accent); }
+.sp-t { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; color: var(--ink-3); }
+.sp-t b { font-size: 15px; color: var(--ink-2); }
+.sp-t.now b { color: var(--bad); }
+.sp-cell { border: 0; border-radius: 10px; padding: 6px 8px; text-align: left; display: flex; flex-direction: column; justify-content: center; background: color-mix(in srgb, var(--c) 16%, var(--surface)); border-left: 4px solid var(--c); font-size: 12px; color: var(--ink-2); }
+.sp-cell b { font-size: 14px; color: var(--ink); }
+.sp-cell.empty { background: var(--surface-2); border-left: 0; opacity: .45; }
+.sp-cell.empty:hover { opacity: 1; }
+.sp-num { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 800; flex: none; }
+.item.now { background: var(--accent-soft); border-radius: 12px; }
+.exam-dot { width: 10px; height: 10px; border-radius: 5px; flex: none; }
+@media (min-width: 900px) { .mod-stundenplan .sp-desk { display: block; } .mod-stundenplan .sp-mobile { display: none; } }
