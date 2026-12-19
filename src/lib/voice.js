@@ -30,7 +30,7 @@ export async function runCommand(cmd) {
   else if (cmd.type === 'note') put('notes', uid(), { title: d.title, body: d.body, pinned: false, edited: new Date().toISOString() });
   else if (cmd.type === 'event') {
     if (!navigator.onLine) throw new Error('Offline – Termine gehen nur mit Internet.');
-    let cals = cachedCalendars();
+    let cals = cachedCalendars().filter(c => c.href !== 'birthdays');
     if (!cals.length) { cals = (await callFunction('caldav', { action: 'calendars' })).calendars || []; ls.set('dash:cal:list', cals); }
     const last = ls.get('dash:cal:lastcal', ''), cal = cals.find(c => c.href === last) || cals[0];
     if (!cal) throw new Error('Kein iCloud-Kalender gefunden');

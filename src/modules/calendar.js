@@ -102,7 +102,7 @@ export default {
     }
 
     function openNew() {
-      const cals = st.calendars;
+      const cals = st.calendars.filter(c => c.href !== 'birthdays');
       if (!cals.length) { toast(st.error ? 'Kalender nicht erreichbar' : 'Kalender werden noch geladen…'); return; }
       const last = ls.get('dash:cal:lastcal', cals[0].href);
       const now = new Date(), h = Math.min(22, now.getHours() + 1);

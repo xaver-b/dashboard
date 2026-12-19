@@ -1,6 +1,8 @@
 // CalDAV-Client für iCloud (läuft nur auf dem Server, als Supabase Edge Function).
 // Zugangsdaten kommen ausschließlich aus den Secrets ICLOUD_USERNAME und ICLOUD_APP_PASSWORD.
 
+import { BIRTHDAY_CAL, birthdayEvents, birthdaysFromVcards, type Birthday } from './carddav.ts';
+
 const ROOT = 'https://caldav.icloud.com/';
 export const DEFAULT_TZ = Deno.env.get('TIMEZONE') || 'Europe/Berlin';
 
@@ -236,7 +238,72 @@ export function eventsFromIcs(ics: string, cal: string, href: string, fromMs: nu
 
 const icalUtc = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
+// ---------- Geburtstage über CardDAV (iClouds Geburtstagskalender gibt es per CalDAV nicht) ----------
+const CARD_ROOT = 'https://contacts.icloud.com/';
+const CARD_NS = 'urn:ietf:params:xml:ns:carddav';
+let bdayCache: { list: Birthday[]; at: number } | null = null;
+
+async function addressBooks(): Promise<string[]> {
+  const r1 = await dav('PROPFIND', CARD_ROOT, '<d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>', '0');
+  const cup = tag(r1.text, 'current-user-principal');
+  const principal = cup && hrefOf(cup);
+  if (!principal) throw new Error('iCloud-Kontakte: Benutzer nicht gefunden (Status ' + r1.status + ')');
+  const pUrl = new URL(principal, r1.url).toString();
+  const r2 = await dav('PROPFIND', pUrl, `<d:propfind xmlns:d="DAV:" xmlns:card="${CARD_NS}"><d:prop><card:addressbook-home-set/></d:prop></d:propfind>`, '0');
+  const hs = tag(r2.text, 'addressbook-home-set');
+  const homeHref = hs && hrefOf(hs);
+  if (!homeHref) throw new Error('iCloud-Kontakte: Adressbuch-Ordner nicht gefunden');
+  const home = new URL(homeHref, r2.url).toString();
+  const r3 = await dav('PROPFIND', home, '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>', '1');
+  const books: string[] = [];
+  for (const block of responses(r3.text)) {
+    if (!/<(?:[\w-]+:)?addressbook\b/i.test(tag(block, 'resourcetype') || '')) continue;
+    const href = hrefOf(block); if (href) books.push(new URL(href, r3.url).toString());
+  }
+  return books;
+}
+
+function cardsFrom(xml: string): Birthday[] {
+  const out: Birthday[] = [];
+  for (const block of responses(xml)) { const data = tag(block, 'address-data'); if (data) out.push(...birthdaysFromVcards(decode(data))); }
+  return out;
+}
+
+async function birthdaysOfBook(book: string): Promise<Birthday[]> {
+  const q = (filter: string) => `<card:addressbook-query xmlns:d="DAV:" xmlns:card="${CARD_NS}"><d:prop><d:getetag/><card:address-data/></d:prop>${filter}</card:addressbook-query>`;
+  let r = await dav('REPORT', book, q('<card:filter><card:prop-filter name="BDAY"/></card:filter>'), '1');
+  if (r.status === 207) return cardsFrom(r.text);
+  r = await dav('REPORT', book, q(''), '1');
+  if (r.status === 207) return cardsFrom(r.text);
+  // Letzter Ausweg: alle Karten auflisten und per multiget holen
+  const ls = await dav('PROPFIND', book, '<d:propfind xmlns:d="DAV:"><d:prop><d:getetag/></d:prop></d:propfind>', '1');
+  const bookPath = new URL(book).pathname;
+  const hrefs = responses(ls.text).map(hrefOf).filter((h): h is string => !!h && new URL(h, book).pathname !== bookPath);
+  const out: Birthday[] = [];
+  for (let i = 0; i < hrefs.length; i += 200) {
+    const hx = hrefs.slice(i, i + 200).map(h => `<d:href>${h.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</d:href>`).join('');
+    const m = await dav('REPORT', book, `<card:addressbook-multiget xmlns:d="DAV:" xmlns:card="${CARD_NS}"><d:prop><d:getetag/><card:address-data/></d:prop>${hx}</card:addressbook-multiget>`, '1');
+    if (m.status === 207) out.push(...cardsFrom(m.text));
+  }
+  return out;
+}
+
+/** Alle Geburtstage aus den iCloud-Kontakten (6 Stunden zwischengespeichert). */
+export async function listBirthdays(): Promise<Birthday[]> {
+  if (bdayCache && Date.now() - bdayCache.at < 6 * 3600e3) return bdayCache.list;
+  const books = await addressBooks();
+  const all = (await Promise.all(books.map(b => birthdaysOfBook(b).catch(e => { console.error('Adressbuch', b, e); return [] as Birthday[]; })))).flat();
+  const seen = new Set<string>();
+  const list = all.filter(b => { const k = b.uid || b.name + b.month + b.day; if (seen.has(k)) return false; seen.add(k); return true; });
+  bdayCache = { list, at: Date.now() };
+  return list;
+}
+
 export async function listEvents(fromMs: number, toMs: number, only?: string[]): Promise<{ calendars: Calendar[]; events: CalEvent[] }> {
+  const wantBdays = !(only && only.length) || only.includes(BIRTHDAY_CAL.href);
+  const bdayPromise: Promise<CalEvent[]> = wantBdays
+    ? listBirthdays().then(l => birthdayEvents(l, fromMs, toMs)).catch(e => { console.error('Geburtstage', e); return []; })
+    : Promise.resolve([]);
   const calendars = await listCalendars();
   const use = only && only.length ? calendars.filter(c => only.includes(c.href)) : calendars;
   const body = `<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
@@ -255,6 +322,7 @@ export async function listEvents(fromMs: number, toMs: number, only?: string[]):
       return evs;
     } catch (e) { console.error('Kalender', cal.name, e); return []; }
   }));
+  if (wantBdays) { results.push(await bdayPromise); calendars.push({ ...BIRTHDAY_CAL }); }
   const seen = new Set<string>();
   const events = results.flat().filter(e => {
     const s = e.allDay ? Date.parse(e.start + 'T00:00:00Z') : Date.parse(e.start);
@@ -284,6 +352,7 @@ function fold(line: string): string {
 export interface NewEvent { calendar: string; title: string; start: string; end: string; allDay: boolean; location?: string; notes?: string; }
 export async function createEvent(ev: NewEvent): Promise<{ uid: string; href: string }> {
   if (!ev.title || !ev.start || !ev.end || !ev.calendar) throw new Error('Titel, Beginn, Ende und Kalender sind nötig');
+  if (ev.calendar === BIRTHDAY_CAL.href) throw new Error('Im Geburtstagskalender kann man keine Termine anlegen (Geburtstage kommen aus den Kontakten)');
   const cals = await listCalendars();
   const cal = cals.find(c => c.href === ev.calendar);
   if (!cal) throw new Error('Kalender nicht gefunden');
@@ -310,6 +379,7 @@ export async function createEvent(ev: NewEvent): Promise<{ uid: string; href: st
 }
 
 export async function deleteEvent(href: string): Promise<void> {
+  if (!href || !/^https:\/\//i.test(href)) throw new Error('Dieser Termin kann nicht gelöscht werden (z. B. Geburtstag aus den Kontakten)');
   const home = await calendarHome();
   if (new URL(href).host !== new URL(home).host || !new URL(href).pathname.startsWith(new URL(home).pathname)) throw new Error('Ungültiger Termin');
   const r = await dav('DELETE', href);

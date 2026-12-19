@@ -1,6 +1,6 @@
-import { esc, today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween, WD } from '../lib/util.js';
+import { esc, today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween, WD, compactMQ } from '../lib/util.js';
 import { empty, toast } from '../lib/ui.js';
-import { list, getDoc, onChange } from '../lib/store.js';
+import { list, getDoc, putDoc, onChange } from '../lib/store.js';
 import { loadEvents, eventsOn } from '../lib/calendar.js';
 import { loadWeather, getPlace, setPlace, searchPlace, locate, wmo } from '../lib/weather.js';
 import { publishWidgetData } from '../lib/summary.js';
@@ -19,11 +19,44 @@ const examIn = n => n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} Tagen`;
 // Einstiegs-Animation nur beim allerersten Aufbau der Seite (nicht bei jedem Daten-Update)
 let introDone = false;
 
+/* ---------- Widgets: Reihenfolge und Sichtbarkeit (pro Gerätetyp, wird synchronisiert) ---------- */
+export const WIDGETS = {
+  kpis: { name: 'Kennzahlen', span: 'full' },
+  timeline: { name: 'Zeitleiste heute', span: 2 },
+  events: { name: 'Termine heute' },
+  todos: { name: 'Fällige To-dos' },
+  exam: { name: 'Nächste Klausur' },
+  habits: { name: 'Habits & Tagebuch' },
+  tomorrow: { name: 'Morgen' },
+  weather: { name: 'Wetter' },
+};
+const DEFAULTS = {
+  rich: { order: ['kpis', 'timeline', 'todos', 'habits', 'tomorrow', 'weather'], hidden: ['events', 'exam'] },
+  compact: { order: ['events', 'todos', 'exam', 'weather'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow'] },
+};
+const mode = () => compactMQ.matches ? 'compact' : 'rich';
+function getLayout(m) {
+  const saved = (getDoc('home_layout') || {})[m] || DEFAULTS[m];
+  const ids = Object.keys(WIDGETS);
+  const order = (saved.order || []).filter(id => ids.includes(id));
+  const hidden = ids.filter(id => !order.includes(id));
+  return { order, hidden };
+}
+function saveLayout(m, order) {
+  const all = { ...(getDoc('home_layout') || {}) };
+  all[m] = { order, hidden: Object.keys(WIDGETS).filter(id => !order.includes(id)) };
+  putDoc('home_layout', all);
+}
+function resetLayout(m) {
+  const all = { ...(getDoc('home_layout') || {}) }; delete all[m];
+  putDoc('home_layout', all);
+}
+
 export default {
   id: 'heute', title: 'Heute', icon: '🏠',
   mount(root) {
     let events = [], calColors = {}, evErr = null, evLoading = true, weather = null, wErr = null, alive = true;
-    let introStart = 0, introTimer = 0;
+    let introStart = 0, introTimer = 0, editing = false, dragging = null;
     const td = today(), tomorrow = isoDate(addDays(new Date(), 1));
 
     /* ---------- Kopf: Begrüßung + Wetter-Pille ---------- */
@@ -34,8 +67,12 @@ export default {
       const c = weather.current, [ic, tx] = wmo(c.weather_code, !c.is_day);
       return `<span class="hm-wpill" title="${esc(p.name)}"><span class="hm-wpill-ic">${ic}</span><b class="num">${Math.round(c.temperature_2m)}°</b><span class="hm-wpill-tx">${esc(tx)}</span></span>`;
     }
+    const DOTS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
     function head() {
-      return `<div class="hm-head"><p class="hm-greet"><span>${greet()}</span><span class="hm-date"> · ${esc(fmtDate(td, { weekday: 'long', day: 'numeric', month: 'long' }))}</span></p>${weatherPill()}</div>`;
+      if (editing) return `<div class="hm-head hm-edit-bar"><div><p class="hm-greet"><span>Startseite anpassen</span></p><p class="small">Ziehen zum Verschieben, − zum Entfernen</p></div>
+        <div class="hm-edit-acts"><button class="btn ghost small" data-wreset>Zurücksetzen</button><button class="btn small" data-wdone>Fertig</button></div></div>`;
+      return `<div class="hm-head"><p class="hm-greet"><span>${greet()}</span><span class="hm-date"> · ${esc(fmtDate(td, { weekday: 'long', day: 'numeric', month: 'long' }))}</span></p>
+        <div class="hm-head-r">${mode() === 'rich' ? weatherPill() : ''}<button class="icon-btn hm-more" data-wedit aria-label="Startseite anpassen" title="Startseite anpassen">${DOTS}</button></div></div>`;
     }
 
     /* ---------- Kennzahlen (nur groß) ---------- */
@@ -45,11 +82,11 @@ export default {
       const ex = upcomingExams()[0], n = ex ? daysBetween(td, ex.date) : null;
       const abi = getDoc('abi_summary'), bal = finBalance(getDoc('finanzen'));
       const abiNote = abi?.note != null ? String(abi.note.toFixed ? abi.note.toFixed(1) : abi.note).replace('.', ',') : null;
-      const tile = (i, href, label, value, cap, extra = '') => `<a class="hm-kpi${extra}" href="${href}" style="--i:${i}"><span class="hm-kpi-l">${label}</span><b class="hm-kpi-v num">${value}</b><span class="hm-kpi-c">${cap}</span></a>`;
-      return `<section class="hm-kpis rich-only" aria-label="Überblick">
+      const tile = (i, href, label, value, cap, extra = '') => `<a class="hm-kpi${extra}" href="${href}"><span class="hm-kpi-l">${label}</span><b class="hm-kpi-v num">${value}</b><span class="hm-kpi-c">${cap}</span></a>`;
+      return `<section class="hm-kpis" aria-label="Überblick">
         ${tile(1, '#/todos', 'Heute fällig', due, `${over ? `<span class="hm-badge">${over} überfällig</span>` : ''}<span>${tm ? `morgen ${tm} weitere` : due ? 'offene To-dos' : 'alles erledigt'}</span>`, ' hero')}
         ${ex ? tile(2, '#/stundenplan?tab=klausuren', 'Nächste Klausur', n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${n}<small> Tage</small>`, `${esc(ex.subject || ex.kind || 'Klausur')} · ${esc(fmtDate(ex.date))}`)
-          : `<button class="hm-kpi" data-newexam style="--i:2"><span class="hm-kpi-l">Nächste Klausur</span><b class="hm-kpi-v">–</b><span class="hm-kpi-c">Klausur eintragen</span></button>`}
+          : `<button class="hm-kpi" data-newexam><span class="hm-kpi-l">Nächste Klausur</span><b class="hm-kpi-v">–</b><span class="hm-kpi-c">Klausur eintragen</span></button>`}
         ${tile(3, '#/abi', 'Abi-Schnitt', abiNote ?? '–', abi?.punkte != null ? `${abi.punkte} Punkte` : 'noch keine Noten')}
         ${tile(4, '#/finanzen', 'Kontostand', bal != null ? esc(eur(bal)) : '–', bal != null ? 'Bank und bar' : 'nicht eingerichtet')}
       </section>`;
@@ -81,7 +118,7 @@ export default {
         return `${pre}<a class="hm-tl-row${st}" href="${x.href}"><span class="hm-tl-time num">${x.allDay ? 'ganztägig' : `${fmtTime(x.s)}<i>${fmtTime(x.e)}</i>`}</span>
           <span class="hm-pill">${x.color ? `<i class="hm-dot" style="background:${esc(x.color)}"></i>` : ''}<span class="t">${esc(x.title)}</span>${x.sub ? `<span class="s">${esc(x.sub)}</span>` : ''}</span></a>`;
       }).join('') + (nowDone ? '' : nowLine);
-      return `<div class="card hm-timeline rich-only" style="--i:5"><div class="card-h"><h2>Heute</h2><a href="#/kalender?v=tag&d=${td}">Kalender</a></div>
+      return `<div class="card hm-timeline"><div class="card-h"><h2>Heute</h2><a href="#/kalender?v=tag&d=${td}">Kalender</a></div>
         ${evErr && !events.length ? `<p class="small">${esc(evErr)}</p>` : ''}
         <div class="hm-tl">${items.length ? rows : evLoading && !events.length ? '<p class="small">Lädt…</p>' : empty('Heute keine Termine und kein Unterricht')}</div></div>`;
     }
@@ -90,21 +127,21 @@ export default {
     function eventsCompact() {
       const now = Date.now(), tdE = eventsOn(events, td), rest = tdE.filter(e => e.allDay || Date.parse(e.end) > now);
       const row = e => `<a class="item" href="#/kalender?v=tag&d=${td}"><span class="hm-time num">${e.allDay ? 'ganztägig' : fmtTime(e.start)}</span><span class="main"><span class="t">${esc(e.title)}</span>${e.location ? `<span class="s">${esc(e.location)}</span>` : ''}</span></a>`;
-      return `<div class="card hm-events compact-only"><div class="card-h"><h2>Termine heute</h2><a href="#/kalender">Kalender</a></div>
+      return `<div class="card hm-events"><div class="card-h"><h2>Termine heute</h2><a href="#/kalender">Kalender</a></div>
         ${evErr && !events.length ? `<p class="small">${esc(evErr)}</p>` : ''}
         <div class="list">${rest.slice(0, 3).map(row).join('') || (evLoading && !events.length ? '<p class="small">Lädt…</p>' : empty(tdE.length ? 'Für heute ist nichts mehr geplant' : 'Heute keine Termine'))}</div></div>`;
     }
     function examLineCompact() {
       const e = upcomingExams()[0];
-      if (!e) return `<button class="hm-line compact-only" data-newexam><span class="muted">Nächste Klausur</span><span>Keine eingetragen</span></button>`;
-      return `<a class="hm-line compact-only" href="#/stundenplan?tab=klausuren"><span class="muted">Nächste Klausur</span><span><b>${esc(e.subject || e.kind || 'Klausur')}</b> ${examIn(daysBetween(td, e.date))}</span></a>`;
+      if (!e) return `<button class="hm-line" data-newexam><span class="muted">Nächste Klausur</span><span>Keine eingetragen</span></button>`;
+      return `<a class="hm-line" href="#/stundenplan?tab=klausuren"><span class="muted">Nächste Klausur</span><span><b>${esc(e.subject || e.kind || 'Klausur')}</b> ${examIn(daysBetween(td, e.date))}</span></a>`;
     }
 
     /* ---------- Rechte Spalte ---------- */
     function todosCard() {
       const open = sortTodos(list('todos').filter(t => !t.done && t.due && t.due <= tomorrow));
       const noDate = list('todos').filter(t => !t.done && !t.due).length;
-      return `<div class="card hm-todos" style="--i:6"><div class="card-h"><h2>Fällige To-dos</h2><a href="#/todos">Alle</a></div>
+      return `<div class="card hm-todos"><div class="card-h"><h2>Fällige To-dos</h2><a href="#/todos">Alle</a></div>
         <div class="list">${open.slice(0, 8).map(todoRow).join('') || empty('Nichts fällig', noDate ? `${noDate} offene ohne Datum` : '')}</div>
         <div class="btn-row"><button class="btn ghost" data-newtodo>+ To-do</button></div></div>`;
     }
@@ -115,7 +152,7 @@ export default {
         const day = isoDate(d), c = H.filter(h => isDone(h.id, day)).length, pct = H.length ? Math.round(c / H.length * 100) : 0;
         return `<div class="hm-bar${i === 6 ? ' on' : ''}" title="${esc(fmtDate(day))}: ${c} / ${H.length}"><span><i style="height:${Math.max(pct, 4)}%"></i></span><em>${WD[wdIndex(d)]}</em></div>`;
       }).join('');
-      return `<div class="card hm-habits rich-only" style="--i:7"><div class="card-h"><h2>Habits</h2><span class="small num">${done} / ${H.length} heute</span></div>
+      return `<div class="card hm-habits"><div class="card-h"><h2>Habits</h2><span class="small num">${done} / ${H.length} heute</span></div>
         ${H.length ? `<div class="hm-bars" aria-hidden="true">${bars}</div>` : ''}
         <div class="list">${H.map(h => habitRow(h, td)).join('') || empty('Noch keine Habits', '')}</div>
         <a class="item" href="#/habits"><span class="hb-em">📔</span><span class="main"><span class="t">${j && (j.rating || j.text || j.answer) ? `Tagebuch${j.rating ? ' · ' + j.rating + '/10' : ''}` : 'Tagebuch schreiben'}</span><span class="s">${esc(questionFor(td))}</span></span><span>›</span></a></div>`;
@@ -123,22 +160,24 @@ export default {
     function tomorrowCard() {
       const tmE = eventsOn(events, tomorrow);
       if (!tmE.length) return '';
-      return `<div class="card hm-tomorrow rich-only" style="--i:8"><div class="card-h"><h2>Morgen</h2><a href="#/kalender?v=tag&d=${tomorrow}">Ansehen</a></div>
+      return `<div class="card hm-tomorrow"><div class="card-h"><h2>Morgen</h2><a href="#/kalender?v=tag&d=${tomorrow}">Ansehen</a></div>
         <div class="list">${tmE.slice(0, 4).map(e => `<a class="item" href="#/kalender?v=tag&d=${tomorrow}"><span class="hm-time num">${e.allDay ? 'ganztägig' : fmtTime(e.start)}</span><span class="main"><span class="t">${esc(e.title)}</span></span></a>`).join('')}</div></div>`;
     }
     function weatherCard() {
       const p = getPlace();
       // Ohne Ort auch auf dem iPhone zeigen, damit man ihn einrichten kann
-      if (!p) return `<div class="card hm-weather" style="--i:9"><div class="card-h"><h2>Wetter</h2></div><p class="muted">Für welchen Ort soll ich das Wetter zeigen?</p>
+      if (!p) return `<div class="card hm-weather"><div class="card-h"><h2>Wetter</h2></div><p class="muted">Für welchen Ort soll ich das Wetter zeigen?</p>
         <div class="row"><input id="w-q" placeholder="Ort suchen, z. B. München"><button class="btn" style="flex:none" data-wsearch>Suchen</button></div>
         <div id="w-res" class="list"></div><div class="btn-row"><button class="btn ghost" data-wloc>Meinen Standort verwenden</button></div></div>`;
-      if (!weather) return `<div class="card hm-weather rich-only" style="--i:9"><div class="card-h"><h2>Wetter</h2><span class="small">${esc(p.name)}</span></div><p class="muted">${wErr ? esc(wErr) : 'Lädt…'}</p></div>`;
+      if (!weather) return `<div class="card hm-weather"><div class="card-h"><h2>Wetter</h2><span class="small">${esc(p.name)}</span></div><p class="muted">${wErr ? esc(wErr) : 'Lädt…'}</p></div>`;
       const c = weather.current, [ic, tx] = wmo(c.weather_code, !c.is_day), d = weather.daily;
+      // iPhone: nur eine ruhige Zeile
+      if (mode() === 'compact') return `<div class="hm-line"><span class="muted">Wetter · ${esc(p.name)}</span><span>${ic} <b class="num">${Math.round(c.temperature_2m)}°</b> ${esc(tx)}</span></div>`;
       // aktuelle Stunde am Ort (aus Gerätezeit + Zeitzonen-Versatz des Ortes)
       const placeNow = new Date(Date.now() + (weather.utc_offset_seconds || 0) * 1000).toISOString().slice(0, 13);
       const nowH = Math.max(0, weather.hourly.time.findIndex(t => t.slice(0, 13) >= placeNow));
       const hours = weather.hourly.time.slice(nowH, nowH + 12).map((t, i) => { const k = nowH + i, pp = weather.hourly.precipitation_probability[k]; return `<div class="hm-h"><span>${t.slice(11, 13)}</span><b>${wmo(weather.hourly.weather_code[k], !weather.hourly.is_day[k])[0]}</b><span class="num">${Math.round(weather.hourly.temperature_2m[k])}°</span><em>${pp >= 20 ? pp + '%' : ''}</em></div>`; }).join('');
-      return `<div class="card hm-weather rich-only" style="--i:9"><div class="card-h"><h2>Wetter</h2><button class="link" data-wchange>${esc(p.name)} ändern</button></div>
+      return `<div class="card hm-weather"><div class="card-h"><h2>Wetter</h2><button class="link" data-wchange>${esc(p.name)} ändern</button></div>
         <div class="hm-wnow"><span class="hm-ic">${ic}</span><div><div class="hm-temp num">${Math.round(c.temperature_2m)}°</div><div class="small">${esc(tx)} · gefühlt ${Math.round(c.apparent_temperature)}°</div></div>
         <div class="hm-wmeta small num">${Math.round(d.temperature_2m_min[0])}° / ${Math.round(d.temperature_2m_max[0])}°<br>Regen ${d.precipitation_probability_max[0] ?? 0}%<br>Wind ${Math.round(c.wind_speed_10m)} km/h</div></div>
         <div class="hm-hours">${hours}</div>
@@ -154,14 +193,105 @@ export default {
       }
       // Neu-Aufbau während der Animation: negative Verzögerung, damit sie nicht von vorn beginnt
       const el = intro ? Math.round(performance.now() - introStart) : 0;
-      root.innerHTML = `<div class="hm${intro ? ' hm-intro' : ''}" style="--el:${el}ms">
+      const m = mode(), L = getLayout(m);
+      const blocks = L.order.map((id, k) => {
+        let html = RENDER[id]();
+        if (!html && editing) html = `<div class="card hm-ph"><div class="card-h"><h2>${esc(WIDGETS[id].name)}</h2></div><p class="small">Gerade nichts anzuzeigen</p></div>`;
+        if (!html) return '';
+        const ctl = editing ? `<button class="hm-w-rm" data-wrm="${id}" aria-label="${esc(WIDGETS[id].name)} entfernen">−</button>
+          <button class="hm-w-grip" data-wgrip="${id}" aria-label="${esc(WIDGETS[id].name)} verschieben (Pfeiltasten)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button>` : '';
+        return `<div class="hm-w" data-w="${id}" data-span="${WIDGETS[id].span || 1}" style="--i:${k + 1}">${ctl}<div class="hm-w-in">${html}</div></div>`;
+      }).join('');
+      const tray = editing ? `<div class="hm-tray"><p class="section-title">Weitere Widgets</p><div class="hm-tray-list">${L.hidden.map(id => `<button class="chip" data-wadd="${id}">+ ${esc(WIDGETS[id].name)}</button>`).join('') || '<span class="small">Alle Widgets sind schon auf der Startseite.</span>'}</div></div>` : '';
+      root.innerHTML = `<div class="hm${intro && !editing ? ' hm-intro' : ''}${editing ? ' hm-editing' : ''}" style="--el:${el}ms">
         <div style="--i:0">${head()}</div>
-        ${kpis()}
-        <div class="hm-cols">
-          <div class="hm-main">${timelineCard()}${eventsCompact()}</div>
-          <div class="hm-side">${todosCard()}${examLineCompact()}${habitsCard()}${tomorrowCard()}${weatherCard()}</div>
-        </div></div>`;
+        <div class="hm-grid">${blocks || (editing ? '' : empty('Keine Widgets', 'Tippe oben auf ⋯, um welche hinzuzufügen'))}</div>${tray}</div>`;
     }
+    const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
+
+    /* ---------- Bearbeiten: lange drücken oder ⋯ ---------- */
+    const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function setEditing(on) { editing = on; paint(); if (on) navigator.vibrate?.(8); }
+    const domOrder = () => [...root.querySelectorAll('.hm-grid > .hm-w')].map(w => w.dataset.w);
+    function moveBy(id, dir) {
+      const order = getLayout(mode()).order, i = order.indexOf(id), j = i + dir;
+      if (i < 0 || j < 0 || j >= order.length) return;
+      [order[i], order[j]] = [order[j], order[i]];
+      saveLayout(mode(), order);
+      requestAnimationFrame(() => root.querySelector(`[data-wgrip="${id}"]`)?.focus());
+    }
+    // Andere Widgets weich an ihren neuen Platz gleiten lassen (FLIP)
+    function flip(mutate, skip) {
+      const ws = [...root.querySelectorAll('.hm-grid > .hm-w')].filter(w => w !== skip);
+      const before = new Map(ws.map(w => [w, w.getBoundingClientRect()]));
+      mutate();
+      if (reduce()) return;
+      for (const w of ws) {
+        const a = before.get(w), b = w.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+        if (!dx && !dy) continue;
+        w.style.transition = 'none'; w.style.transform = `translate(${dx}px,${dy}px)`;
+        requestAnimationFrame(() => { w.style.transition = 'transform 260ms var(--ease)'; w.style.transform = ''; });
+      }
+    }
+
+    let press = null, swallowClick = false;
+    root.addEventListener('pointerdown', e => {
+      const w = e.target.closest('.hm-w'); if (!w || e.button > 0) return;
+      if (!editing) {
+        // Langes Drücken (0,5 s) startet den Bearbeiten-Modus
+        press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; swallowClick = true; setEditing(true); }, 500) };
+        return;
+      }
+      if (e.target.closest('.hm-w-rm')) return;
+      // Mit dem Finger nur am Griff ziehen, damit man die Seite weiter scrollen kann
+      if (e.pointerType !== 'mouse' && !e.target.closest('.hm-w-grip')) return;
+      e.preventDefault();
+      const r = w.getBoundingClientRect();
+      dragging = { w, id: w.dataset.w, gx: e.clientX - r.left, gy: e.clientY - r.top, pid: e.pointerId, moved: false };
+      w.setPointerCapture(e.pointerId);
+      w.classList.add('drag');
+    });
+    root.addEventListener('pointermove', e => {
+      if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.t); press = null; }
+      if (!dragging || e.pointerId !== dragging.pid) return;
+      const { w } = dragging; dragging.moved = true;
+      w.style.transform = 'none';
+      const r = w.getBoundingClientRect();
+      w.style.transform = `translate(${e.clientX - dragging.gx - r.left}px, ${e.clientY - dragging.gy - r.top}px) scale(1.02)`;
+      w.style.pointerEvents = 'none';
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.hm-grid > .hm-w');
+      w.style.pointerEvents = '';
+      if (!over || over === w) return;
+      const ws = [...root.querySelectorAll('.hm-grid > .hm-w')], from = ws.indexOf(w), to = ws.indexOf(over);
+      flip(() => over.parentNode.insertBefore(w, from < to ? over.nextSibling : over), w);
+      w.style.transform = 'none';
+      const r2 = w.getBoundingClientRect();
+      w.style.transform = `translate(${e.clientX - dragging.gx - r2.left}px, ${e.clientY - dragging.gy - r2.top}px) scale(1.02)`;
+    });
+    const endPress = () => { if (press) { clearTimeout(press.t); press = null; } };
+    function endDrag(e) {
+      endPress();
+      if (!dragging || (e && e.pointerId !== dragging.pid)) return;
+      const { w, moved } = dragging; dragging = null;
+      w.classList.remove('drag'); w.style.transform = '';
+      if (moved) saveLayout(mode(), domOrder());
+    }
+    root.addEventListener('pointerup', endDrag);
+    root.addEventListener('pointercancel', endDrag);
+    root.addEventListener('contextmenu', e => { if (swallowClick || editing) e.preventDefault(); });
+    root.addEventListener('scroll', endPress, { passive: true, capture: true });
+    // Nach dem langen Drücken nicht auch noch den Link/Knopf auslösen; im Bearbeiten-Modus sind Inhalte gesperrt
+    root.addEventListener('click', e => {
+      if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (editing && e.target.closest('.hm-w-in')) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+    root.addEventListener('keydown', e => {
+      const g = e.target.closest?.('[data-wgrip]'); if (!g) return;
+      const dir = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+      if (dir) { e.preventDefault(); moveBy(g.dataset.wgrip, dir); }
+    });
+    const onMode = () => { editing = false; paint(); };
+    compactMQ.addEventListener?.('change', onMode);
     async function wSearch() {
       const q = root.querySelector('#w-q')?.value.trim(); if (!q) return;
       try {
@@ -177,7 +307,12 @@ export default {
     }
     root.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.tick) toggleTodo(b.dataset.tick);
+      if (b.hasAttribute('data-wedit')) setEditing(true);
+      else if (b.hasAttribute('data-wdone')) setEditing(false);
+      else if (b.hasAttribute('data-wreset')) { resetLayout(mode()); toast('Startseite zurückgesetzt'); }
+      else if (b.dataset.wrm) { const id = b.dataset.wrm, w = b.closest('.hm-w'); const done = () => saveLayout(mode(), getLayout(mode()).order.filter(x => x !== id)); if (w && !reduce()) { w.classList.add('out'); setTimeout(done, 180); } else done(); }
+      else if (b.dataset.wadd) saveLayout(mode(), [...getLayout(mode()).order, b.dataset.wadd]);
+      else if (b.dataset.tick) toggleTodo(b.dataset.tick);
       else if (b.dataset.edit) editTodo(b.dataset.edit);
       else if (b.dataset.habit) toggleHabit(b.dataset.habit, b.dataset.hday);
       else if (b.dataset.exam) editExam(b.dataset.exam);
@@ -197,9 +332,9 @@ export default {
       calColors = Object.fromEntries((r.calendars || []).map(c => [c.href, c.color]));
       paint(); publishWidgetData(events);
     });
-    const off = onChange(t => { if (t !== '_status' && !root.querySelector('#w-q:focus')) { paint(); publishWidgetData(events); } });
+    const off = onChange(t => { if (t !== '_status' && !dragging && !root.querySelector('#w-q:focus')) { paint(); publishWidgetData(events); } });
     // „Jetzt“-Linie und vergangene Einträge jede Minute nachziehen
-    const tick = setInterval(() => { if (!root.querySelector('input:focus')) paint(); }, 60000);
-    return () => { alive = false; off(); clearInterval(tick); clearTimeout(introTimer); if (introStart) introDone = true; };
+    const tick = setInterval(() => { if (!dragging && !root.querySelector('input:focus')) paint(); }, 60000);
+    return () => { alive = false; off(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
   }
 };
