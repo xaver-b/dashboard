@@ -11,13 +11,25 @@
 .warnbox { background: var(--warn-soft); border-color: transparent; margin-bottom: 12px; }
 
 /* ---------- Termin-Pille (gemeinsam) ---------- */
-.cdot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--accent-ink)); }
+.cal-les { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.cal-les input { accent-color: var(--ink); }
+.hol { font-size: 12px; font-weight: 500; color: var(--ink-3); background: var(--surface-2); border-radius: var(--r-pill); padding: 3px 10px; margin-bottom: 8px; width: fit-content; max-width: 100%; }
+.wday-evs .hol { margin-bottom: 0; }
+/* To-do-Eintrag: Umriss in Fachfarbe, Häkchen-Kreis */
+.td-item { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; border: 1.5px solid var(--c, var(--ink-3)); border-radius: var(--r-pill); padding: 4px 12px 4px 6px; font-size: 14px; color: var(--ink); background: var(--surface); }
+.td-item .tk, .mtd .tk { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--c, var(--ink-3)); background: none; padding: 0; }
+.td-item .tk:hover { background: var(--c); opacity: .35; }
+.td-item .tt { border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-item .tm { font-size: 11px; color: var(--ink-3); flex: none; }
+.td-item.wev-td { display: flex; border-radius: 12px; align-items: flex-start; flex-wrap: wrap; }
+.td-item.wev-td .tk { margin-top: 1px; }
+.td-item.wev-td .tt { flex: 1 1 auto; min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; text-align: left; line-height: 1.3; }
+.td-item.wev-td .tm { max-width: 100%; }
 .allday { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.ev { border: 0; text-align: left; display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: var(--accent-ink); border-radius: var(--r-pill); padding: 7px 14px 7px 12px; font-size: 14px; max-width: 100%; transition: transform .2s var(--ease); }
+.ev { border: 0; text-align: left; display: inline-flex; align-items: center; gap: 8px; background: var(--c, var(--accent)); color: var(--on, var(--accent-ink)); border-radius: var(--r-pill); padding: 7px 14px; font-size: 14px; max-width: 100%; transition: transform .2s var(--ease); }
 .ev .ev-t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ev .ev-tm { color: var(--on-accent-muted); font-size: 12px; flex: none; }
-.ev.past { background: var(--surface-2); color: var(--ink-2); }
-.ev.past .ev-tm { color: var(--ink-3); }
+.ev .ev-tm { opacity: .75; font-size: 12px; flex: none; }
+.ev.past, .wev.past, .tblock.past, .mevs i.past { opacity: .7; }
 .ev:hover { transform: translateY(-1px); }
 
 /* ---------- Tag: Zeitleiste ---------- */
@@ -25,12 +37,10 @@
 .hour { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
 .half { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); opacity: .7; }
 .hour span { position: absolute; left: -52px; top: -9px; font-size: 12px; color: var(--ink-3); width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
-.tblock { position: absolute; left: 6px; right: 4px; border: 0; text-align: left; overflow: hidden; border-radius: 12px; padding: 6px 12px; background: var(--accent); color: var(--accent-ink); display: flex; flex-direction: column; gap: 1px; font-size: 12px; transition: transform .2s var(--ease); }
+.tblock { position: absolute; left: 6px; right: 4px; border: 0; text-align: left; overflow: hidden; border-radius: 12px; padding: 6px 12px; background: var(--c, var(--accent)); color: var(--on, var(--accent-ink)); display: flex; flex-direction: column; gap: 1px; font-size: 12px; transition: transform .2s var(--ease); }
 .tblock b { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tblock span { color: var(--on-accent-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tblock span { opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tblock.short { flex-direction: row; align-items: center; gap: 8px; padding-block: 2px; border-radius: var(--r-pill); }
-.tblock.past { background: var(--surface-2); color: var(--ink-2); }
-.tblock.past span { color: var(--ink-3); }
 .tblock:hover { transform: translateX(2px); }
 .timeline .now { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px solid var(--ink); z-index: 2; pointer-events: none; }
 .timeline .now span { position: absolute; left: -52px; top: -11px; padding: 2px 7px; border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 600; line-height: 16px; }
@@ -43,11 +53,9 @@
 .wday.today .wday-h { background: var(--accent); color: var(--on-accent-muted); }
 .wday.today .wday-h b { color: var(--accent-ink); }
 .wday-evs { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
-.wev { border: 0; text-align: left; background: var(--accent); color: var(--accent-ink); border-radius: var(--r-pill); padding: 7px 14px 7px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; transition: transform .2s var(--ease); }
+.wev { border: 0; text-align: left; background: var(--c, var(--accent)); color: var(--on, var(--accent-ink)); border-radius: var(--r-pill); padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; transition: transform .2s var(--ease); }
 .wev .tt { display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.wev .tm { color: var(--on-accent-muted); font-variant-numeric: tabular-nums; flex: none; font-size: 12px; }
-.wev.past { background: var(--surface-2); color: var(--ink-2); }
-.wev.past .tm { color: var(--ink-3); }
+.wev .tm { opacity: .75; font-variant-numeric: tabular-nums; flex: none; font-size: 12px; }
 .wev:hover { transform: translateY(-1px); }
 .none { color: var(--ink-3); font-size: 14px; padding: 4px; }
 @media (min-width: 768px) {
@@ -57,7 +65,6 @@
   .wday-evs { justify-content: flex-start; }
   .wev { flex-direction: column; align-items: flex-start; gap: 1px; border-radius: 12px; padding: 8px 10px; }
   .wev .tt { white-space: normal; align-items: baseline; }
-  .wev .tt .cdot { transform: translateY(-1px); }
 }
 
 /* ---------- Monat ---------- */
@@ -72,15 +79,17 @@
 .mevs { display: none; }
 .dots { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; padding: 0 3px; }
 .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); }
-.mcell.out .dots i { background: var(--ink-3); }
+.mcell.out .dots { opacity: .5; }
+.mcell.holi { background: var(--surface-2); }
 @media (min-width: 768px) {
   .mcell { min-height: 108px; align-items: stretch; }
   .mcell .dn { align-self: flex-start; }
   .dots { display: none; }
   .mevs { display: flex; flex-direction: column; gap: 3px; }
-  .mevs i { display: flex; align-items: center; gap: 5px; font-style: normal; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; padding: 2px 8px 2px 6px; border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink); }
-  .mevs i .cdot { width: 6px; height: 6px; text-decoration: none; }
-  .mevs i.past { background: var(--surface-2); color: var(--ink-2); }
+  .mevs i { display: flex; align-items: center; gap: 5px; font-style: normal; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; padding: 2px 8px 2px 6px; border-radius: var(--r-pill); background: var(--c, var(--accent)); color: var(--on, var(--accent-ink)); text-overflow: ellipsis; }
+  .mevs i.mtd { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--c, var(--ink-3)); }
+  .mevs i .tk { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--c, var(--ink-3)); text-decoration: none; }
+  .mevs .mhol { font-size: 11px; color: var(--ink-3); padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mevs em { font-style: normal; font-size: 11px; color: var(--ink-3); padding-left: 6px; }
 }
 

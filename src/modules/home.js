@@ -1,7 +1,8 @@
 import { esc, today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween, WD, compactMQ } from '../lib/util.js';
 import { empty, toast } from '../lib/ui.js';
 import { list, getDoc, putDoc, onChange } from '../lib/store.js';
-import { loadEvents, eventsOn } from '../lib/calendar.js';
+import { loadEvents, eventsOn, colorVars } from '../lib/calendar.js';
+import { isSchoolFree, ensureHolidays, onHolidaysChange } from '../lib/holidays.js';
 import { loadWeather, getPlace, setPlace, searchPlace, locate, wmo } from '../lib/weather.js';
 import { publishWidgetData } from '../lib/summary.js';
 import { subjectColor } from '../lib/subjects.js';
@@ -55,7 +56,7 @@ function resetLayout(m) {
 export default {
   id: 'heute', title: 'Heute', icon: '🏠',
   mount(root) {
-    let events = [], calColors = {}, evErr = null, evLoading = true, weather = null, wErr = null, alive = true;
+    let events = [], calColors = {}, calNames = {}, evErr = null, evLoading = true, weather = null, wErr = null, alive = true;
     let introStart = 0, introTimer = 0, editing = false, dragging = null;
     const td = today(), tomorrow = isoDate(addDays(new Date(), 1));
 
@@ -94,12 +95,13 @@ export default {
 
     /* ---------- Timeline: Termine + Unterricht heute (nur groß) ---------- */
     function timelineItems() {
-      const items = eventsOn(events, td).map(e => ({
+      const isSchool = e => (calNames[e.calendar] || '').match(/schule/i) && String(e.title || '').trim().toLowerCase() === 'schule';
+      const items = eventsOn(events, td).filter(e => !(getDoc('cal_show_lessons', true) !== false && isSchool(e))).map(e => ({
         allDay: !!e.allDay, s: e.allDay ? null : new Date(e.start), e: e.allDay ? null : new Date(e.end),
         title: e.title, sub: e.location || '', color: e.color || calColors[e.calendar] || '', href: `#/kalender?v=tag&d=${td}`
       }));
       const wd = wdIndex(new Date()), T = periodTimes();
-      if (wd < 5) for (const l of lessonsOn(wd)) {
+      if (wd < 5 && !isSchoolFree(td)) for (const l of lessonsOn(wd)) {
         const a = T[l.period - 1], b = T[l.period - 1 + (l.len || 1) - 1] || a;
         if (!a) continue;
         items.push({ allDay: false, s: atTime(td, a[0]), e: atTime(td, b[1]), title: l.subject || 'Unterricht', sub: [`${l.period}. Stunde`, l.room].filter(Boolean).join(' · '), color: subjectColor(l.subject), href: '#/stundenplan' });
@@ -116,7 +118,7 @@ export default {
         if (!nowDone && !x.allDay && x.s > now) { pre = nowLine; nowDone = true; }
         const st = x.allDay ? '' : x.e <= now ? ' past' : x.s <= now ? ' current' : '';
         return `${pre}<a class="hm-tl-row${st}" href="${x.href}"><span class="hm-tl-time num">${x.allDay ? 'ganztägig' : `${fmtTime(x.s)}<i>${fmtTime(x.e)}</i>`}</span>
-          <span class="hm-pill">${x.color ? `<i class="hm-dot" style="background:${esc(x.color)}"></i>` : ''}<span class="t">${esc(x.title)}</span>${x.sub ? `<span class="s">${esc(x.sub)}</span>` : ''}</span></a>`;
+          <span class="hm-pill"${x.color ? ` style="${esc(colorVars(x.color))}"` : ''}><span class="t">${esc(x.title)}</span>${x.sub ? `<span class="s">${esc(x.sub)}</span>` : ''}</span></a>`;
       }).join('') + (nowDone ? '' : nowLine);
       return `<div class="card hm-timeline"><div class="card-h"><h2>Heute</h2><a href="#/kalender?v=tag&d=${td}">Kalender</a></div>
         ${evErr && !events.length ? `<p class="small">${esc(evErr)}</p>` : ''}
@@ -326,15 +328,18 @@ export default {
 
     paint();
     getWeather();
+    const offHol = onHolidaysChange(() => paint());
+    ensureHolidays();
     loadEvents(td, isoDate(addDays(new Date(), 7)), r => {
       if (!alive) return;
       events = r.events || []; evErr = r.error || null; evLoading = !!r.fromCache;
       calColors = Object.fromEntries((r.calendars || []).map(c => [c.href, c.color]));
+      calNames = Object.fromEntries((r.calendars || []).map(c => [c.href, c.name]));
       paint(); publishWidgetData(events);
     });
     const off = onChange(t => { if (t !== '_status' && !dragging && !root.querySelector('#w-q:focus')) { paint(); publishWidgetData(events); } });
     // „Jetzt“-Linie und vergangene Einträge jede Minute nachziehen
     const tick = setInterval(() => { if (!dragging && !root.querySelector('input:focus')) paint(); }, 60000);
-    return () => { alive = false; off(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
+    return () => { alive = false; off(); offHol(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
   }
 };

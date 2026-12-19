@@ -1,7 +1,7 @@
 // Edge Function "caldav": iCloud-Kalender lesen und Termine anlegen.
 // Aufruf nur mit gültigem Login. Das Apple-Passwort liegt nur als Secret auf dem Server.
 import { cors, json, requireUser } from '../_shared/http.ts';
-import { listCalendars, listEvents, createEvent, deleteEvent } from '../_shared/caldav.ts';
+import { listCalendars, listEvents, createEvent, updateEvent, deleteEvent } from '../_shared/caldav.ts';
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -19,6 +19,8 @@ Deno.serve(async req => {
       }
       case 'create':
         return json(await createEvent(body.event || {}));
+      case 'update':
+        return json(await updateEvent(String(body.href || ''), body.event || {}));
       case 'delete':
         await deleteEvent(String(body.href || ''));
         return json({ ok: true });

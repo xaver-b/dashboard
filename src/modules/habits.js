@@ -1,6 +1,6 @@
-import { esc, uid, today, isoDate, addDays, parseDate, fmtDate, dayOfYear, debounce } from '../lib/util.js';
+import { esc, uid, today, isoDate, addDays, parseDate, fmtDate, dayOfYear, debounce, daysBetween } from '../lib/util.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
-import { list, put, remove, get, onChange } from '../lib/store.js';
+import { list, put, remove, get, onChange, getDoc } from '../lib/store.js';
 import './habits.css';
 
 export const QUESTIONS = [
@@ -36,6 +36,55 @@ export function habitRow(h, day = today()) {
     <span class="hb-em">${esc(h.emoji || '✅')}</span><span class="main"><span class="t">${esc(h.name)}</span></span>${s ? `<span class="chip ${s >= 7 ? 'good' : ''}">🔥 ${s}</span>` : ''}</div>`;
 }
 
+/* ---- Verlauf: Habits (Balken) + Schlaf (Linie) in 30-Tage-Zyklen ---- */
+const CYCLE_LEN = 30, SLEEP_MAX = 12;
+const cycleAnchor = () => getDoc('habits_cycle_start') || '2026-12-19';
+const currentCycle = () => Math.max(0, Math.floor(daysBetween(cycleAnchor(), today()) / CYCLE_LEN));
+const fmtShort = d => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
+const fmtH = n => String(Math.round(n * 10) / 10).replace('.', ',');
+function chartHTML(cyc, sel) {
+  const anchor = parseDate(cycleAnchor()), t = today(), cur = currentCycle();
+  const H = habitsActive(), ids = new Set(H.map(h => h.id)), nH = Math.max(H.length, 1);
+  const counts = {};
+  for (const l of list('habit_logs')) if (l.done && ids.has(l.habit)) counts[l.date] = (counts[l.date] || 0) + 1;
+  const start = addDays(anchor, cyc * CYCLE_LEN), days = Array.from({ length: CYCLE_LEN }, (_, i) => isoDate(addDays(start, i)));
+  const W = 640, Ht = 260, L = 34, R = 34, T = 16, B = 28, pw = W - L - R, ph = Ht - T - B, sw = pw / CYCLE_LEN;
+  const hy = v => T + ph - (v / nH) * ph, sy = v => T + ph - (Math.min(v, SLEEP_MAX) / SLEEP_MAX) * ph, cx = i => L + sw * (i + .5);
+  let bars = '', pts = [], hs = 0, hn = 0, ss = 0, sn = 0, hit = '', xl = '';
+  days.forEach((d, i) => {
+    const future = d > t, c = counts[d] || 0, sl = get('journal', d)?.sleep, hasS = typeof sl === 'number' && !isNaN(sl);
+    if (!future) { hn++; hs += c; }
+    if (d === sel) bars += `<rect class="hc-sel" x="${(L + sw * i).toFixed(1)}" y="${T}" width="${sw.toFixed(1)}" height="${ph}"/>`;
+    if (d === t) bars += `<rect class="hc-today" x="${(L + sw * i).toFixed(1)}" y="${T}" width="${sw.toFixed(1)}" height="${ph}"/>`;
+    if (!future && c) bars += `<rect class="hc-bar ${d === t ? 'today' : ''}" x="${(L + sw * i + sw * .18).toFixed(1)}" y="${hy(c).toFixed(1)}" width="${(sw * .64).toFixed(1)}" height="${(T + ph - hy(c)).toFixed(1)}" rx="2"/>`;
+    if (!future && hasS) { sn++; ss += sl; pts.push([cx(i), sy(sl)]); }
+    const tip = `${fmtDate(d)}: ${future ? 'noch offen' : `${c} / ${H.length} Habits${hasS ? ', Schlaf ' + fmtH(sl) + ' h' : ''}`}`;
+    hit += `<rect class="hc-hit" data-cd="${d}" data-future="${future ? 1 : 0}" data-tip="${esc(tip)}" x="${(L + sw * i).toFixed(1)}" y="${T}" width="${sw.toFixed(1)}" height="${ph}"><title>${esc(tip)}</title></rect>`;
+    if (i % 5 === 0 || i === CYCLE_LEN - 1 || d === t) xl += `<text class="hc-tx" x="${cx(i).toFixed(1)}" y="${Ht - 10}" text-anchor="middle">${parseDate(d).getDate()}</text>`;
+  });
+  let grid = '', yl = '';
+  for (let k = 0; k <= 4; k++) {
+    const y = T + ph - (k / 4) * ph;
+    grid += `<line class="hc-grid" x1="${L}" x2="${W - R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+    yl += `<text class="hc-ty sl" x="${W - R + 6}" y="${(y + 3.5).toFixed(1)}">${SLEEP_MAX * k / 4}</text>`;
+  }
+  const step = Math.max(1, Math.ceil(nH / 5)), ticks = [];
+  for (let v = 0; v <= nH; v += step) ticks.push(v);
+  if (nH - ticks[ticks.length - 1] >= step / 2) ticks.push(nH); else ticks[ticks.length - 1] = nH;
+  for (const v of ticks) yl += `<text class="hc-ty" x="${L - 6}" y="${(hy(v) + 3.5).toFixed(1)}" text-anchor="end">${v}</text>`;
+  const line = pts.length > 1 ? `<polyline class="hc-line" points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/>` : '';
+  const dots = pts.map(p => `<circle class="hc-dot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.4"/>`).join('');
+  const end = addDays(start, CYCLE_LEN - 1);
+  return `<div class="card"><div class="card-h"><h2>Verlauf</h2>
+      <div class="hc-nav"><button class="icon-btn" data-cyc="-1" aria-label="Voriger Zyklus" ${cyc <= 0 ? 'disabled' : ''}>‹</button>
+      <button class="icon-btn" data-cyc="1" aria-label="Nächster Zyklus" ${cyc >= cur ? 'disabled' : ''}>›</button></div></div>
+    <div class="hc-head"><b>Zyklus ${cyc + 1} · ${fmtShort(start)}–${fmtShort(end)}</b>
+      <span class="small">Ø Habits/Tag <b class="num">${hn ? fmtH(hs / hn) : '–'}</b> · Ø Schlaf <b class="num">${sn ? fmtH(ss / sn) + ' h' : '–'}</b></span></div>
+    <div class="hc-legend small"><span><i class="hc-sw bar"></i>Habits</span><span><i class="hc-sw sl"></i>Schlaf</span></div>
+    <svg class="hc-svg" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Habits pro Tag und Schlafstunden">${grid}${bars}${line}${dots}${yl}${xl}${hit}</svg>
+    <div class="small hc-info" id="hc-info">Tag antippen: Details und Wechsel zu diesem Tag</div></div>`;
+}
+
 function editHabit(id) {
   const h = id ? get('habits', id) : { name: '', emoji: '✅', archived: false };
   const s = sheet(id ? 'Habit bearbeiten' : 'Neuer Habit', `<form id="hf">
@@ -55,6 +104,7 @@ export default {
   mount(root, { params }) {
     let day = params.get('d') || today();
     let typing = false;
+    let cyc = currentCycle();
     function journalHTML() {
       const j = get('journal', day) || {};
       const q = j.question || questionFor(day);
@@ -66,9 +116,8 @@ export default {
     }
     function historyHTML() {
       const days = Array.from({ length: 30 }, (_, i) => isoDate(addDays(new Date(), i - 29)));
-      const bars = days.map((d, i) => { const r = get('journal', d)?.rating; return `<button class="hb-bar ${d === day ? 'sel' : ''}" data-goto="${d}" title="${esc(fmtDate(d))}${r ? ': ' + r : ''}" style="left:${(i / 30) * 100}%;height:${r ? r * 10 : 3}%;--h:${r ? (r - 1) * 12 : 0};${r ? '' : 'opacity:.25'}"></button>`; }).join('');
-      const H = habitsActive(), d14 = days.slice(-14);
-      return `<div class="card"><div class="card-h"><h2>Letzte 30 Tage</h2></div><div class="hb-chart">${bars}</div>
+            const H = habitsActive(), d14 = days.slice(-14);
+      return `<div class="card"><div class="card-h"><h2>Letzte 14 Tage</h2></div>
         ${H.length ? `<div class="hb-grid" style="grid-template-columns:minmax(80px,1fr) repeat(14,minmax(14px,22px))"><span></span>${d14.map(d => `<span class="hb-d">${parseDate(d).getDate()}</span>`).join('')}
         ${H.map(h => `<span class="hb-n">${esc(h.emoji || '')} ${esc(h.name)}</span>${d14.map(d => `<i class="${isDone(h.id, d) ? 'on' : ''}"></i>`).join('')}`).join('')}</div>` : ''}</div>`;
     }
@@ -80,12 +129,25 @@ export default {
           <button class="icon-btn" data-dd="1" aria-label="Nächster Tag" ${day >= today() ? 'disabled' : ''}>›</button></div>
         <div class="grid two"><div class="card"><div class="card-h"><h2>Habits</h2><span class="small hb-count num">${done} / ${H.length}</span></div>
           <div class="list">${H.map(h => habitRow(h, day)).join('') || empty('Noch keine Habits', 'Leg unten deinen ersten an.')}</div>
-          <div class="btn-row"><button class="btn ghost" data-newh>+ Habit</button>${H.length ? '<button class="btn ghost" data-manage>Bearbeiten</button>' : ''}</div></div>
+          <div class="btn-row"><button class="btn ghost" data-newh>+ Habit</button>${H.length ? '<button class="btn ghost" data-manage>Bearbeiten</button>' : ''}</div>
+          <label class="f hb-sleep"><span>Schlaf (Stunden)</span><input id="hb-sleep" type="text" inputmode="decimal" placeholder="z. B. 7,5" value="${typeof (get('journal', day) || {}).sleep === 'number' ? fmtH(get('journal', day).sleep) : ''}"></label></div>
           ${journalHTML()}</div>
+        <div style="margin-top:12px">${chartHTML(cyc, day)}</div>
         <div style="margin-top:12px">${historyHTML()}</div></div>`;
       const a = root.querySelector('#jr-a'), t = root.querySelector('#jr-t');
       const onType = () => { typing = true; saveSoon(); };
       a.oninput = onType; t.oninput = onType;
+      const sl = root.querySelector('#hb-sleep');
+      const saveSleep = () => {
+        const raw = sl.value.trim().replace(',', '.'), { sleep: old, ...rest } = get('journal', day) || {};
+        const n = raw === '' ? null : Number(raw);
+        if (n !== null && isNaN(n)) { sl.value = typeof old === 'number' ? fmtH(old) : ''; return; }
+        const v = n === null ? null : Math.min(16, Math.max(0, Math.round(n * 2) / 2));
+        if (v === null && typeof old !== 'number') return;
+        if (v === old) { sl.value = fmtH(v); return; }
+        put('journal', day, v === null ? { ...rest, date: day } : { ...rest, date: day, sleep: v });
+      };
+      sl.onchange = saveSleep; sl.onkeydown = e => { if (e.key === 'Enter') sl.blur(); };
     }
     const saveJournal = () => {
       const a = root.querySelector('#jr-a'), t = root.querySelector('#jr-t'); if (!a) return;
@@ -94,9 +156,18 @@ export default {
       typing = false; const s = root.querySelector('#jr-saved'); if (s) s.textContent = 'gespeichert';
     };
     const saveSoon = debounce(saveJournal, 700);
+    const showTip = e => { const r = e.target.closest?.('[data-cd]'), i = root.querySelector('#hc-info'); if (r && i) i.textContent = r.dataset.tip; };
+    root.addEventListener('mouseover', showTip);
+    root.addEventListener('click', e => {
+      const r = e.target.closest?.('[data-cd]'); if (!r) return;
+      if (r.dataset.future === '1' || r.dataset.cd === day) { showTip(e); return; }
+      if (typing) saveJournal(); day = r.dataset.cd; paint();
+      const i = root.querySelector('#hc-info'), n = root.querySelector(`[data-cd="${day}"]`); if (i && n) i.textContent = n.dataset.tip;
+    });
     root.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.habit) toggleHabit(b.dataset.habit, b.dataset.hday);
+      else if (b.dataset.cyc) { const n = cyc + +b.dataset.cyc; if (n >= 0 && n <= currentCycle()) { cyc = n; paint(); } }
       else if (b.dataset.rate) { if (typing) saveJournal(); const j = get('journal', day) || {}; const r = +b.dataset.rate; put('journal', day, { ...j, date: day, question: j.question || questionFor(day), rating: j.rating === r ? null : r }); }
       else if (b.dataset.dd) { if (typing) saveJournal(); const n = isoDate(addDays(parseDate(day), +b.dataset.dd)); if (n <= today()) { day = n; paint(); } }
       else if (b.dataset.goto) { if (typing) saveJournal(); day = b.dataset.goto; paint(); }

@@ -2,6 +2,7 @@ import './app.css';
 import { $, $$, esc, ls, compactMQ } from './lib/util.js';
 import { toast, closeAllSheets } from './lib/ui.js';
 import { openVoice } from './lib/voice.js';
+import { syncPendingExams } from './lib/examcal.js';
 import { sb, isConfigured, getConfig } from './lib/supabase.js';
 import { initStore, sync, onChange, status, clearStore } from './lib/store.js';
 import { applyTheme, isDark, setThemePref, onTheme } from './lib/theme.js';
@@ -148,7 +149,7 @@ function route() {
 async function start() {
   initStore({ demo: DEMO });
   renderShell();
-  sync();
+  sync().then(() => setTimeout(syncPendingExams, 3000));
 }
 
 async function boot() {

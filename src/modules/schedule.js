@@ -2,6 +2,7 @@ import { esc, uid, today, relDay, fmtDate, daysBetween, WD, WD_LONG, wdIndex, pa
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { list, put, remove, get, getDoc, putDoc, onChange } from '../lib/store.js';
 import { subjectList, subjectColor } from '../lib/subjects.js';
+import { syncExam, unsyncExam, syncPendingExams } from '../lib/examcal.js';
 import './schedule.css';
 
 export const EXAM_KINDS = ['Schulaufgabe', 'Klausur', 'Kurzarbeit', 'Test', 'Ex', 'Referat', 'Abiturprüfung'];
@@ -31,11 +32,13 @@ export function editExam(id) {
   const f = s.el.querySelector('#ef');
   f.onsubmit = ev => {
     ev.preventDefault();
-    put('exams', id || uid(), { kind: f.kind.value, subject: f.subject.value.trim(), date: f.date.value, time: f.time.value, room: f.room.value.trim(), topic: f.topic.value.trim(), grade: f.grade.value.trim() });
+    const nid = id || uid();
+    put('exams', nid, { ...(id ? get('exams', id) : {}), kind: f.kind.value, subject: f.subject.value.trim(), date: f.date.value, time: f.time.value, room: f.room.value.trim(), topic: f.topic.value.trim(), grade: f.grade.value.trim() });
     s.close(); toast('Gespeichert');
+    syncExam(nid);
   };
   const d = s.el.querySelector('[data-del]');
-  if (d) d.onclick = async () => { if (await confirmBox('Klausur löschen?', `${e.kind} ${e.subject} wird gelöscht.`)) { remove('exams', id); s.close(); } };
+  if (d) d.onclick = async () => { if (await confirmBox('Klausur löschen?', `${e.kind} ${e.subject} wird gelöscht.`)) { const old = get('exams', id); remove('exams', id); s.close(); unsyncExam(old); } };
 }
 
 function editLesson(id, preset = {}) {
@@ -79,6 +82,7 @@ const nowPeriod = () => { const d = new Date(), hm = pad(d.getHours()) + ':' + p
 export default {
   id: 'stundenplan', title: 'Stundenplan & Klausuren', short: 'Plan', icon: '🗓️',
   mount(root, { params }) {
+    syncPendingExams();
     let tab = params.get('tab') || 'plan';
     let day = Math.min(4, wdIndex(new Date()));
     function planHTML() {

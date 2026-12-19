@@ -56,3 +56,33 @@ function demoEvents(fromDay) {
   const d = parseDate(fromDay), mk = (off, h, dur, title) => { const s = addDays(d, off); s.setHours(h, 0, 0, 0); return { id: title + off, uid: title, href: '', calendar: 'demo', title, start: s.toISOString(), end: new Date(+s + dur * 36e5).toISOString(), allDay: false, location: '', notes: '' }; };
   return [mk(0, 8, 1, 'Mathe-Nachhilfe'), mk(1, 15, 2, 'Training'), mk(3, 18, 1, 'Geburtstag Oma'), mk(9, 10, 1, 'Zahnarzt')];
 }
+
+/** Lesbare Textfarbe (Weiß oder fast Schwarz) für einen farbigen Hintergrund (#hex, rgb(), hsl()). null = unbekannt. */
+export function onColor(c) {
+  const rgb = parseColor(c); if (!rgb) return null;
+  const lin = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
+  const L = .2126 * lin(rgb[0]) + .7152 * lin(rgb[1]) + .0722 * lin(rgb[2]);
+  return L > .4 ? '#111111' : '#ffffff';
+}
+function parseColor(c) {
+  const s = String(c || '').trim().toLowerCase();
+  let m = s.match(/^#([0-9a-f]{3,8})$/);
+  if (m) {
+    let h = m[1]; if (h.length === 3 || h.length === 4) h = h.split('').map(x => x + x).join('');
+    if (h.length < 6) return null;
+    return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+  }
+  m = s.match(/^rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/);
+  if (m) return [+m[1], +m[2], +m[3]];
+  m = s.match(/^hsla?\(\s*([\d.]+)(?:deg)?[ ,]+([\d.]+)%[ ,]+([\d.]+)%/);
+  if (m) {
+    const h = (+m[1] % 360) / 360, sa = +m[2] / 100, l = +m[3] / 100, q = l < .5 ? l * (1 + sa) : l + sa - l * sa, p = 2 * l - q;
+    const f = t => { t = (t + 1) % 1; return Math.round(255 * (t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p)); };
+    return [f(h + 1 / 3), f(h), f(h - 1 / 3)];
+  }
+  return null;
+}
+/** CSS-Variablen für einen vollfarbigen Termin-Block: --c Hintergrund, --on Textfarbe */
+export function colorVars(c) { const on = onColor(c); return `--c:${c || 'var(--accent)'}${on ? `;--on:${on}` : ''}`; }
+/** Farbe des Kalenders „Schule“ (Name enthält „schule“), sonst Rot */
+export function schoolColor(calendars) { return ((calendars || []).find(c => c.href !== 'birthdays' && /schule/i.test(c.name || '')) || {}).color || '#e5484d'; }

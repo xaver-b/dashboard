@@ -350,13 +350,8 @@ function fold(line: string): string {
 }
 
 export interface NewEvent { calendar: string; title: string; start: string; end: string; allDay: boolean; location?: string; notes?: string; }
-export async function createEvent(ev: NewEvent): Promise<{ uid: string; href: string }> {
+function buildIcs(ev: NewEvent, uid: string): string {
   if (!ev.title || !ev.start || !ev.end || !ev.calendar) throw new Error('Titel, Beginn, Ende und Kalender sind nötig');
-  if (ev.calendar === BIRTHDAY_CAL.href) throw new Error('Im Geburtstagskalender kann man keine Termine anlegen (Geburtstage kommen aus den Kontakten)');
-  const cals = await listCalendars();
-  const cal = cals.find(c => c.href === ev.calendar);
-  if (!cal) throw new Error('Kalender nicht gefunden');
-  const uid = crypto.randomUUID().toUpperCase();
   const d = (s: string) => s.slice(0, 10).replace(/-/g, '');
   let dt: string[];
   if (ev.allDay) {
@@ -372,16 +367,42 @@ export async function createEvent(ev: NewEvent): Promise<{ uid: string; href: st
     `UID:${uid}`, `DTSTAMP:${icalUtc(Date.now())}`, ...dt, `SUMMARY:${icsText(ev.title)}`,
     ...(ev.location ? [`LOCATION:${icsText(ev.location)}`] : []), ...(ev.notes ? [`DESCRIPTION:${icsText(ev.notes)}`] : []),
     'END:VEVENT', 'END:VCALENDAR'];
+  return lines.map(fold).join('\r\n') + '\r\n';
+}
+
+export async function createEvent(ev: NewEvent): Promise<{ uid: string; href: string }> {
+  if (ev.calendar === BIRTHDAY_CAL.href) throw new Error('Im Geburtstagskalender kann man keine Termine anlegen (Geburtstage kommen aus den Kontakten)');
+  const cals = await listCalendars();
+  const cal = cals.find(c => c.href === ev.calendar);
+  if (!cal) throw new Error('Kalender nicht gefunden');
+  const uid = crypto.randomUUID().toUpperCase();
+  const body = buildIcs(ev, uid);
   const href = new URL(uid + '.ics', cal.href.endsWith('/') ? cal.href : cal.href + '/').toString();
-  const r = await dav('PUT', href, lines.map(fold).join('\r\n') + '\r\n', undefined, { 'Content-Type': 'text/calendar; charset=utf-8', 'If-None-Match': '*' });
+  const r = await dav('PUT', href, body, undefined, { 'Content-Type': 'text/calendar; charset=utf-8', 'If-None-Match': '*' });
   if (r.status >= 300) throw new Error('iCloud hat den Termin abgelehnt (Status ' + r.status + ')');
   return { uid, href };
 }
 
-export async function deleteEvent(href: string): Promise<void> {
-  if (!href || !/^https:\/\//i.test(href)) throw new Error('Dieser Termin kann nicht gelöscht werden (z. B. Geburtstag aus den Kontakten)');
+/** Bestehenden Termin (vom Dashboard angelegt) überschreiben. UID bleibt gleich. */
+export async function updateEvent(href: string, ev: NewEvent): Promise<{ uid: string; href: string }> {
+  await assertOwnHref(href);
+  const m = new URL(href).pathname.match(/\/([^/]+)\.ics$/i);
+  if (!m) throw new Error('Ungültiger Termin');
+  const uid = decodeURIComponent(m[1]);
+  const r = await dav('PUT', href, buildIcs(ev, uid), undefined, { 'Content-Type': 'text/calendar; charset=utf-8', 'If-Match': '*' });
+  if (r.status === 404 || r.status === 412) throw Object.assign(new Error('Termin nicht gefunden'), { status: 404 });
+  if (r.status >= 300) throw new Error('iCloud hat die Änderung abgelehnt (Status ' + r.status + ')');
+  return { uid, href };
+}
+
+async function assertOwnHref(href: string) {
+  if (!href || !/^https:\/\//i.test(href)) throw new Error('Dieser Termin kann nicht geändert werden (z. B. Geburtstag aus den Kontakten)');
   const home = await calendarHome();
   if (new URL(href).host !== new URL(home).host || !new URL(href).pathname.startsWith(new URL(home).pathname)) throw new Error('Ungültiger Termin');
+}
+
+export async function deleteEvent(href: string): Promise<void> {
+  await assertOwnHref(href);
   const r = await dav('DELETE', href);
   if (r.status >= 300 && r.status !== 404) throw new Error('Löschen fehlgeschlagen (Status ' + r.status + ')');
 }

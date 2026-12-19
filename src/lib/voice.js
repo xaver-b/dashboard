@@ -6,6 +6,7 @@ import { list, put } from './store.js';
 import { subjects } from './subjects.js';
 import { callFunction } from './supabase.js';
 import { loadEvents, eventsOn, cachedCalendars, invalidateEvents } from './calendar.js';
+import { syncExam } from './examcal.js';
 
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 const ICON = { todo: '✅', exam: '📝', note: '🗒️', event: '📅', query: '💬' };
@@ -26,7 +27,7 @@ function speak(text) {
 export async function runCommand(cmd) {
   const d = cmd.data;
   if (cmd.type === 'todo') put('todos', uid(), d);
-  else if (cmd.type === 'exam') put('exams', uid(), d);
+  else if (cmd.type === 'exam') { const id = uid(); put('exams', id, d); syncExam(id); }
   else if (cmd.type === 'note') put('notes', uid(), { title: d.title, body: d.body, pinned: false, edited: new Date().toISOString() });
   else if (cmd.type === 'event') {
     if (!navigator.onLine) throw new Error('Offline – Termine gehen nur mit Internet.');
@@ -103,8 +104,10 @@ async function saveDraft(type, v) {
   }
   if (type === 'exam') {
     need((v.subject || '').trim(), 'Welches Fach?'); need(v.date, 'Trag noch das Datum ein.');
-    put('exams', uid(), { kind: v.examKind || 'Schulaufgabe', subject: v.subject.trim(), date: v.date, time: v.time || '', room: '', topic: (v.topic || '').trim(), grade: '' });
-    return (v.examKind || 'Schulaufgabe') + ' gespeichert';
+    const eid = uid();
+    put('exams', eid, { kind: v.examKind || 'Schulaufgabe', subject: v.subject.trim(), date: v.date, time: v.time || '', room: '', topic: (v.topic || '').trim(), grade: '' });
+    syncExam(eid);
+    return (v.examKind || 'Schulaufgabe') + ' gespeichert (auch im Kalender)';
   }
   if (type === 'note') {
     need((v.title || v.body || '').trim(), 'Die Notiz ist noch leer.');
