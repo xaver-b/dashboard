@@ -1,6 +1,7 @@
 import './app.css';
 import { $, $$, esc, ls } from './lib/util.js';
 import { toast, closeAllSheets } from './lib/ui.js';
+import { openVoice } from './lib/voice.js';
 import { sb, isConfigured, getConfig } from './lib/supabase.js';
 import { initStore, sync, onChange, status, clearStore } from './lib/store.js';
 import { applyTheme } from './lib/theme.js';
@@ -65,10 +66,12 @@ function renderShell() {
     <nav class="sidebar" aria-label="Module"><div class="brand"><img src="./icon-192.png" alt="">Dashboard</div>
       ${nav.map(m => `<a href="#/${m.id}" data-m="${m.id}"><span class="ic">${m.icon}</span>${esc(m.title)}</a>`).join('')}
       <div class="grow"></div><a href="#/einstellungen" data-m="einstellungen"><span class="ic">⚙️</span>Einstellungen</a></nav>
-    <div class="page"><header class="topbar"><h1 id="title"></h1><button class="sync" id="sync" title="Jetzt synchronisieren"><i></i><span></span></button></header>
+    <div class="page"><header class="topbar"><h1 id="title"></h1><button class="talk" id="talk" title="Sprechen oder schreiben (Taste /)" aria-label="Sprechen"><span>🎙️</span><b>Sag was</b></button><button class="sync" id="sync" title="Jetzt synchronisieren"><i></i><span></span></button></header>
       <main class="content" id="view"></main></div>
     <nav class="tabbar" aria-label="Navigation">${TABBAR.map(id => { const m = MODULES.find(x => x.id === id); return `<a href="#/${m.id}" data-m="${m.id}"><span class="ic">${m.icon}</span>${esc(m.short || m.title)}</a>`; }).join('')}</nav>
   </div>`;
+  $('#talk').onclick = () => openVoice({ auto: true });
+  document.addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) { e.preventDefault(); openVoice(); } });
   $('#sync').onclick = () => sync().then(() => toast(status.state === 'ok' ? 'Synchronisiert' : status.error || 'Offline – wird später hochgeladen'));
   onChange(t => { if (t === '_status') paintSync(); });
   paintSync();
@@ -97,6 +100,7 @@ function route() {
   document.title = mod.title + ' · Dashboard';
   const view = $('#view'); view.innerHTML = ''; view.className = 'content mod-' + mod.id;
   window.scrollTo(0, 0);
+  if (params.get && params.get('sag')) setTimeout(() => openVoice({ auto: true }), 300);
   try { current = mod.mount(view, { params, setTitle: t => { $('#title').textContent = t; } }); }
   catch (e) { console.error(e); view.innerHTML = `<div class="card"><b>Fehler im Modul</b><p class="muted">${esc(e.message)}</p></div>`; }
 }

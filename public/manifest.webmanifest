@@ -17,6 +17,7 @@
     { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
+    { "name": "Sprechen", "url": "./#/heute?sag=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Neues To-do", "url": "./#/todos?neu=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Neue Buchung", "url": "./#/finanzen?neu=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Tagebuch", "url": "./#/habits", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }

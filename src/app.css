@@ -156,3 +156,21 @@ button.item { width: 100%; border: 0; background: none; text-align: left; border
 .md img { max-width: 100%; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- Spracheingabe ---------- */
+.talk { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 7px 13px 7px 10px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px; }
+.talk span { font-size: 16px; }
+@media (max-width: 420px) { .talk b { display: none; } .talk { padding: 7px 10px; } }
+.vc-in { position: relative; }
+.vc-in textarea { min-height: 84px; padding-right: 64px; font-size: 18px; }
+.vc-mic { position: absolute; right: 10px; bottom: 12px; width: 46px; height: 46px; border-radius: 23px; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 20px; box-shadow: var(--lift); }
+.vc-mic.on { background: var(--bad); animation: vcpulse 1.2s infinite; }
+@keyframes vcpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 55%, transparent); } 100% { box-shadow: 0 0 0 16px transparent; } }
+.vc-hint { margin: 8px 2px 12px; }
+.vc-prev, .vc-ans { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); margin-bottom: 12px; }
+.vc-ans { display: block; background: var(--accent-soft); line-height: 1.5; }
+.vc-ans.hidden, .vc-prev.hidden { display: none; }
+.vc-ic { font-size: 26px; }
+.vc #vc-go { width: 100%; }
+.vc-ex { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.vc-ex .chip { border: 0; cursor: pointer; font-weight: 600; font-size: 12.5px; padding: 6px 10px; border-radius: 10px; }

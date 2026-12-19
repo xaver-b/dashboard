@@ -202,6 +202,39 @@ Damit das Widget aktuelle Daten vom Server holt (statt nur den Stand vom letzten
 im Dashboard **Einstellungen → Widgets** den Widget-Token eintragen (nur auf diesem PC gespeichert).
 Ich konnte das Widget nicht selbst im Widgets-Board testen. Wenn Variante 1 bei dir nicht klappt, sag Bescheid.
 
+## Schritt 12: Sprechen – Mikrofon in der App und „Hey Siri, Dashboard“
+
+### In der App
+Oben rechts ist der Knopf **🎙️ Sag was** (am PC auch die Taste **/**). Beispiele:
+
+| Du sagst | Das passiert |
+|---|---|
+| „Mathe Hausaufgabe Seite 42 bis morgen“ | Hausaufgabe in Mathematik, fällig morgen |
+| „Bio Ex am Dienstag“ | Ex in Biologie (erscheint bei Klausuren und auf der Startseite) |
+| „Schulaufgabe Deutsch 20.1. über Faust“ | Schulaufgabe mit Datum und Thema |
+| „Termin Freitag um 15 Uhr Zahnarzt“ | Termin im Apple-Kalender |
+| „Notiz: Geschenkidee für Lisa“ | neue Notiz |
+| „Müll rausbringen“ | normales To-do |
+| „Was steht heute an?“ / „Was hab ich morgen?“ / „Welche Klausuren kommen?“ | Antwort, wird vorgelesen |
+
+Am iPhone kann es sein, dass das App-Mikrofon nicht geht. Dann tippst du ins Feld und nutzt das 🎙️ der Tastatur.
+
+### Siri-Kurzbefehl (einmal einrichten, ca. 5 Min.)
+1. **Neuen Schlüssel erzeugen** (wie in Schritt 6.1, mit dem PowerShell-Befehl) und in Supabase als Secret anlegen:
+   Name **`VOICE_TOKEN`**, Wert = der neue Schlüssel. **Nicht** denselben wie `WIDGET_TOKEN` nehmen: Dieser darf schreiben.
+   Optional: Secret `VOICE_CALENDAR` = Name des Apple-Kalenders für neue Termine (sonst der erste).
+2. Am iPhone die App **Kurzbefehle** öffnen → **+** (neuer Kurzbefehl) → oben auf den Namen tippen → **Dashboard** nennen.
+3. **Aktion hinzufügen** → suchen: **Text diktieren**. (Optional: auf den Pfeil tippen → „Zuhören beenden: Nach Pause“.)
+4. **Aktion hinzufügen** → **Inhalte von URL abrufen**:
+   - URL: `https://byfpgweisrjnhxixupkk.supabase.co/functions/v1/voice?format=text`
+   - Auf den Pfeil **›** tippen → **Methode: POST**
+   - **Header** → „Neuer Header“: Schlüssel `Authorization`, Text `Bearer ` + dein VOICE_TOKEN (mit Leerzeichen nach Bearer)
+   - **Anfragetext: JSON** → „Neues Feld“ → **Text**: Schlüssel `text`, als Wert die Variable **Diktierter Text** auswählen
+5. **Aktion hinzufügen** → **Text sprechen** → als Text **Inhalte der URL** wählen.
+6. Fertig. Jetzt: **„Hey Siri, Dashboard“** → Siri hört zu → du sagst z. B. „Mathe Hausaufgabe Seite 42 bis morgen“ → Siri antwortet „Hausaufgabe Mathematik … eingetragen“.
+
+Tipp: Den Kurzbefehl kannst du auch auf den Home-Bildschirm legen, auf die **Aktionstaste** (iPhone 15 Pro und neuer) oder als **Rückseiten-Tippen** (Einstellungen → Bedienungshilfen → Tippen → Auf Rückseite tippen).
+
 ---
 
 ## Fertig-Checkliste
