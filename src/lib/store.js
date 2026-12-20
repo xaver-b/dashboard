@@ -28,9 +28,15 @@ export function initStore({ demo = false } = {}) {
   cursors = ls.get('dash:cursors', {}) || {};
   status.last = ls.get('dash:lastsync', null);
   if (!demo) {
-    window.addEventListener('online', () => sync());
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
-    setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
+    // Automatisch nur alle 2 Stunden herunterladen; Hochladen passiert nach Änderungen (3 s Pause) und beim Verlassen.
+    window.addEventListener('online', () => { if (pendingCount()) upload(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') syncIfDue();
+      else if (pendingCount()) upload();
+    });
+    window.addEventListener('pagehide', () => { if (pendingCount()) upload(); });
+    setInterval(() => { if (document.visibilityState === 'visible') syncIfDue(); }, 60000);
+    document.addEventListener('focusout', () => setTimeout(flushDeferred, 60));
   }
 }
 
@@ -46,7 +52,27 @@ function save(t) { persistTables.add(t); persistAll(); }
 const saveMeta = () => { ls.set('dash:outbox', outbox); ls.set('dash:cursors', cursors); };
 
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-const emit = (table, source) => listeners.forEach(fn => { try { fn(table, source); } catch (e) { console.error(e); } });
+const rawEmit = (table, source) => listeners.forEach(fn => { try { fn(table, source); } catch (e) { console.error(e); } });
+
+// Fokus-Schutz: Server-Änderungen zeichnen Module neu und würden ein Eingabefeld unter dem Cursor wegnehmen.
+// Solange getippt wird, werden sie zurückgestellt und nach dem Verlassen des Feldes nachgeholt.
+const deferred = new Set();
+function isEditing() {
+  const el = document.activeElement;
+  if (!el || el === document.body || !el.matches) return false;
+  if (el.matches('input')) return !/^(checkbox|radio|button|submit|reset|range|color|file|image)$/i.test(el.type);
+  return el.matches('textarea, select, [contenteditable]:not([contenteditable="false"])');
+}
+function flushDeferred() {
+  if (!deferred.size || isEditing()) return;
+  const ts = [...deferred]; deferred.clear();
+  for (const t of ts) rawEmit(t, 'remote');
+}
+const emit = (table, source) => {
+  if (source === 'remote' && isEditing()) { deferred.add(table); return; }
+  if (source === 'remote') deferred.delete(table);
+  rawEmit(table, source);
+};
 
 /** Alle (nicht gelöschten) Einträge einer Tabelle als {id, ...data}. */
 export function list(table) {
@@ -77,23 +103,39 @@ function queue(table, id) {
   outbox[table + '|' + id] = ++rev;
   save(table); saveMeta();
   emit(table, 'local');
+  if (!localOnly && !running && status.state !== 'pending' && status.state !== 'offline') setStatus('pending');
   scheduleFlush();
 }
-const scheduleFlush = debounce(() => sync(), 800);
+const scheduleFlush = debounce(() => upload(), 3000);
+
+const SYNC_EVERY = 2 * 60 * 60 * 1000;
+const isDue = () => !status.last || Date.now() - new Date(status.last).getTime() > SYNC_EVERY;
+/** Vollständiger Sync nur, wenn der letzte länger als 2 Stunden her ist; sonst nur Ausstehendes hochladen. */
+export function syncIfDue() {
+  if (localOnly) return Promise.resolve();
+  if (isDue()) return sync();
+  return pendingCount() ? upload() : Promise.resolve();
+}
 
 export const pendingCount = () => Object.keys(outbox).length;
 
 let running = null;
-export function sync() {
+/** Nur hochladen (kein Herunterladen). */
+export function upload() { return run(false); }
+/** Hochladen + Herunterladen (Sync-Knopf, alle 2 Stunden). */
+export function sync() { return run(true); }
+function run(full) {
   if (localOnly) { setStatus('local'); return Promise.resolve(); }
   if (!navigator.onLine) { setStatus('offline'); return Promise.resolve(); }
-  if (running) { running.then(() => scheduleFlush()); return running; }
+  if (running) return running.then(() => full ? run(true) : (pendingCount() ? scheduleFlush() : undefined));
   running = (async () => {
     setStatus('syncing');
     try {
       await flush();
-      await pull();
-      status.last = new Date().toISOString(); ls.set('dash:lastsync', status.last);
+      if (full) {
+        await pull();
+        status.last = new Date().toISOString(); ls.set('dash:lastsync', status.last);
+      }
       setStatus(pendingCount() ? 'pending' : 'ok');
     } catch (e) {
       console.warn('Sync-Fehler', e);
@@ -120,6 +162,9 @@ async function flush() {
   saveMeta();
 }
 
+const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map(key => [key, x[key]])) : x);
+
 async function pull() {
   for (const t of TABLES) {
     let changed = false;
@@ -129,12 +174,17 @@ async function pull() {
       const { data, error } = await q;
       if (error) throw new Error(`${t}: ${error.message}`);
       for (const r of data) {
-        if (!outbox[t + '|' + r.id]) { rows[t].set(r.id, r); changed = true; }
+        if (!outbox[t + '|' + r.id]) {
+          const loc = rows[t].get(r.id);
+          if (loc && !!loc.deleted === !!r.deleted && stable(loc.data) === stable(r.data)) rows[t].set(r.id, { ...loc, updated_at: r.updated_at }); // gleicher Inhalt: kein Neuzeichnen
+          else { rows[t].set(r.id, r); changed = true; }
+        }
         cursors[t] = r.updated_at;
       }
       if (data.length < 1000) break;
     }
-    if (changed) { save(t); emit(t, 'remote'); }
+    save(t);
+    if (changed) emit(t, 'remote');
   }
   saveMeta();
 }

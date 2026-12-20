@@ -4,7 +4,7 @@ import { toast, closeAllSheets } from './lib/ui.js';
 import { openVoice } from './lib/voice.js';
 import { syncPendingExams } from './lib/examcal.js';
 import { sb, isConfigured, getConfig } from './lib/supabase.js';
-import { initStore, sync, onChange, status, clearStore } from './lib/store.js';
+import { initStore, sync, syncIfDue, onChange, status, clearStore } from './lib/store.js';
 import { applyTheme, currentTheme, isDark, setThemePref, onTheme } from './lib/theme.js';
 import { ICONS, NAV_LABELS, positionNavIndicator, wireNavIndicator } from './lib/nav.js';
 import { MODULES, TABBAR } from './modules/index.js';
@@ -71,7 +71,7 @@ function renderShell() {
         <a class="brand" href="#/heute" aria-label="Dashboard – Heute"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="5" width="6" height="6" rx="1.6"/><rect x="5" y="13" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="13" width="6" height="6" rx="1.6" opacity=".35"/></svg></span><b>Dashboard</b></a>
         <nav class="tabbar" aria-label="Navigation"><span class="nav-ind" aria-hidden="true"></span>${TABBAR.map(link).join('')}</nav>
         <div class="tb-actions">
-          <button class="sync" id="sync" title="Jetzt synchronisieren"><i></i><span></span></button>
+          <button class="sync" id="sync" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.5L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.5l1.7-2M20 20v-4.5h-4.5"/></svg><span></span></button>
           <button class="talk" id="talk" title="Sprechen oder schreiben (Taste /)" aria-label="Sprechen"><span>${ICONS.mic}</span><b>Sag was</b></button>
           <button class="icon-btn tb-theme" id="theme-tg" aria-label="Hell/Dunkel umschalten" title="Hell/Dunkel"></button>
           <a class="icon-btn tb-set" href="#/einstellungen" data-m="einstellungen" aria-label="Einstellungen" title="Einstellungen">${ICONS.einstellungen}</a>
@@ -105,7 +105,8 @@ const SYNC_TXT = { idle: '', syncing: 'Sync…', ok: 'Synchron', pending: 'Ausst
 function paintSync() {
   const b = $('#sync'); if (!b) return;
   b.className = 'sync ' + status.state; b.querySelector('span').textContent = SYNC_TXT[status.state] || '';
-  b.title = status.error || (status.last ? 'Zuletzt: ' + new Date(status.last).toLocaleString('de-DE') : '');
+  const last = status.last ? 'Zuletzt: ' + new Date(status.last).toLocaleString('de-DE') : 'Noch nicht synchronisiert';
+  b.title = (status.error ? status.error + ' – ' : '') + last + ' (Klick: jetzt synchronisieren)';
 }
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -155,7 +156,7 @@ function route() {
 async function start() {
   initStore({ demo: DEMO });
   renderShell();
-  sync().then(() => setTimeout(syncPendingExams, 3000));
+  syncIfDue().then(() => setTimeout(syncPendingExams, 3000));
 }
 
 async function boot() {

@@ -25,12 +25,14 @@
 .tb-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 .tb-theme, .tb-set { display: none !important; }
 
-/* Sync-Anzeige */
-.sync { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ink-3); border: 0; background: none; padding: 6px 8px; border-radius: var(--r-pill); }
-.sync i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
-.sync.ok i { background: var(--good); } .sync.syncing i { background: var(--accent); animation: pulse 1s infinite; }
-.sync.error i { background: var(--bad); } .sync.offline i, .sync.pending i { background: var(--warn); }
-.sync.ok span, .sync.idle span, .sync.syncing span { display: none; } /* iPhone: nur Punkt, Text nur bei Problemen */
+/* Sync-Knopf: Kreispfeil + Text, dreht sich beim Synchronisieren */
+.sync { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-3); border: 1px solid var(--line); background: var(--surface); cursor: pointer; padding: 6px 10px; border-radius: var(--r-pill); }
+.sync svg { width: 16px; height: 16px; flex: none; }
+.sync.ok { color: var(--good); } .sync.syncing { color: var(--accent); } .sync.syncing svg { animation: sync-spin 1s linear infinite; }
+.sync.error { color: var(--bad); } .sync.offline, .sync.pending { color: var(--warn); }
+.sync.ok span, .sync.idle span, .sync.syncing span { display: none; } /* iPhone: nur Icon, Text nur bei Problemen */
+@media (hover: hover) { .sync:hover { background: var(--surface-2); } }
+@keyframes sync-spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { opacity: .3; } }
 
 /* Sprechen-Knopf: auf dem iPhone ein kleiner runder Knopf */
