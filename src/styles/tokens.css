@@ -12,10 +12,10 @@
    theme.js setzt immer data-theme="light" | "dark" auf <html> (auch bei "Auto").
    Der prefers-color-scheme-Block greift nur, bevor JS gelaufen ist (kein data-theme). */
 :root, [data-theme=light] {
-  --bg: #e9ebe6; --surface: #fbfbf9; --surface-2: #f0f1ed;
-  --ink: #111311; --ink-2: #5c615b; --ink-3: #959a93;
-  --line: #dfe1db;
-  --accent: #111311; --accent-ink: #ffffff; --accent-soft: #e4e6e0;
+  --bg: #d9dcd5; --surface: #e9ebe5; --surface-2: #dfe2db;
+  --ink: #111311; --ink-2: #545952; --ink-3: #868b84;
+  --line: #cdd0c8;
+  --accent: #111311; --accent-ink: #ffffff; --accent-soft: #d3d6ce;
   --good: #3f7a52; --good-soft: #dfeadf; --warn: #a06a1f; --warn-soft: #f2e8d6; --bad: #b3473b; --bad-soft: #f3e0dc;
   --shadow: 0 1px 2px rgba(17, 19, 17, .04), 0 12px 32px -16px rgba(17, 19, 17, .16);
   --lift: 0 2px 6px rgba(17, 19, 17, .06), 0 22px 48px -20px rgba(17, 19, 17, .32);

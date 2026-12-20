@@ -4,7 +4,7 @@ const listeners = new Set();
 export const getThemePref = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
 export const isDark = () => document.documentElement.dataset.theme === 'dark' || document.documentElement.dataset.theme === 'warm';
 export const currentTheme = () => document.documentElement.dataset.theme || 'light';
-const META_BG = { light: '#e9ebe6', warm: '#1c1510', dark: '#0d0e0d' };
+const META_BG = { light: '#d9dcd5', warm: '#1c1510', dark: '#0d0e0d' };
 export function applyTheme() {
   const p = getThemePref();
   const dark = p === 'dark' || (p === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
