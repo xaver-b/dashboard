@@ -1,6 +1,6 @@
 /* ---------- Bausteine ---------- */
 .card { background: var(--surface); border-radius: var(--r-card); padding: 20px; box-shadow: var(--shadow); border: 0; }
-[data-theme=dark] .card { box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+[data-theme=dark] .card, [data-theme=warm] .card { box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) .card { box-shadow: var(--shadow), 0 0 0 1px var(--line); } }
 .card + .card { margin-top: 12px; }
 .card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }

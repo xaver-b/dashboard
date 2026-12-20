@@ -87,7 +87,7 @@ main.content { padding: 4px 16px calc(96px + env(safe-area-inset-bottom)); max-w
   /* Pillen-Leiste */
   .tabbar { position: relative; left: auto; right: auto; bottom: auto; z-index: auto; display: flex; gap: 2px; padding: 6px;
     background: var(--surface); border: 0; border-radius: var(--r-pill); box-shadow: var(--shadow); }
-  [data-theme=dark] .tabbar { box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+  [data-theme=dark] .tabbar, [data-theme=warm] .tabbar { box-shadow: var(--shadow), 0 0 0 1px var(--line); }
   .tabbar .nav-ind { display: block; position: absolute; top: 6px; bottom: 6px; left: 0; width: 0; border-radius: var(--r-pill); background: var(--accent);
     opacity: 0; pointer-events: none; z-index: 0; will-change: transform, width; }
   .tabbar .nav-ind.anim { transition: transform 380ms var(--ease), width 380ms var(--ease), opacity .2s var(--ease); }
