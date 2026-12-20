@@ -1,7 +1,7 @@
 import { esc, isoDate, today, parseDate, addDays, startOfWeek, wdIndex, WD, MONTHS, fmtTime, fmtDate, ls, pad } from '../lib/util.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { loadEvents, eventsOn, invalidateEvents, cachedCalendars, colorVars, LESSON_VARS, LESSON_DOT, examTitle, examColor } from '../lib/calendar.js';
-import { ensureHolidays, onHolidaysChange, dayInfo, isSchoolFree } from '../lib/holidays.js';
+import { ensureHolidays, onHolidaysChange, isSchoolFree } from '../lib/holidays.js';
 import { pendingExamDeletes } from '../lib/examcal.js';
 import { periodTimes, lessonsOn } from './schedule.js';
 import { toggleTodo, editTodo } from './todos.js';
@@ -61,7 +61,6 @@ export default {
       const timed = [...ev.filter(e => !e.allDay), ...les].sort((a, b) => new Date(a.start) - new Date(b.start));
       return [...ad, ...timed];
     }
-    const holidayHtml = day => { const i = dayInfo(day), n = [i.holiday, i.publicHoliday].filter(Boolean); return n.length ? `<div class="hol">${esc(n.join(' · '))}</div>` : ''; };
     const todoItem = (e, cls = '') => `<span class="td-item ${cls}" style="--c:${e.color}"><button class="tk" data-tick="${esc(e.todoId)}" aria-label="Erledigt"></button><button class="tt" data-todo="${esc(e.todoId)}">${esc(e.title)}</button>${e.ha ? '<span class="tm">HA</span>' : e.subject ? `<span class="tm">${esc(e.subject)}</span>` : ''}</span>`;
     const evAttr = e => e.kind === 'lesson' ? `data-lesson="1"` : `data-ev="${esc(e.id)}"`;
     const chip = e => e.kind === 'todo' ? todoItem(e) : `<button class="ev ${isPast(e) ? 'past' : ''}" ${evAttr(e)} style="${sty(e)}"><span class="ev-t">${esc(e.title)}</span><span class="ev-tm num">${e.allDay ? 'ganztägig' : fmtTime(e.start)}</span></button>`;
@@ -95,28 +94,27 @@ export default {
         return `<button class="tblock ${isPast(e) ? 'past' : ''} ${(bot - top) * PX < 44 || n > 2 ? 'short' : ''}" ${evAttr(e)} style="top:${top * PX}px;height:${Math.max(22, (bot - top) * PX - 2)}px;${pos}${sty(e)}"><b>${esc(e.title)}</b><span class="num">${evTime(e)}${e.location ? ' · ' + esc(e.location) : ''}</span></button>`;
       }).join('');
       const nowLine = st.day === today() ? (() => { const n = new Date(), h = n.getHours() + n.getMinutes() / 60 - H0; return h >= 0 ? `<div class="now" style="top:${h * PX}px"><span class="num">${pad(n.getHours())}:${pad(n.getMinutes())}</span></div>` : ''; })() : '';
-      return `${holidayHtml(st.day)}${ad.length ? `<div class="allday">${ad.map(chip).join('')}</div>` : ''}
+      return `${ad.length ?`<div class="allday">${ad.map(chip).join('')}</div>` : ''}
         <div class="timeline" style="height:${(H1 - H0) * PX}px">${Array.from({ length: H1 - H0 }, (_, i) => `<div class="hour" style="top:${i * PX}px"><span class="num">${pad(H0 + i)}:00</span></div><div class="half" style="top:${(i + .5) * PX}px"></div>`).join('')}${blocks}${nowLine}</div>
-        ${!evs.length && !holidayHtml(st.day) ? empty('Keine Termine an diesem Tag') : ''}`;
+        ${!evs.length ? empty('Keine Termine an diesem Tag') : ''}`;
     }
     function weekView() {
       const s = startOfWeek(parseDate(st.day));
       return `<div class="week">${Array.from({ length: 7 }, (_, i) => {
-        const d = isoDate(addDays(s, i)), evs = dayItems(d), hol = holidayHtml(d);
+        const d = isoDate(addDays(s, i)), evs = dayItems(d);
         return `<div class="wday ${d === today() ? 'today' : ''}"><button class="wday-h" data-day="${d}"><span>${WD[i]}</span> <b class="num">${parseDate(d).getDate()}</b></button>
-          <div class="wday-evs">${hol}${evs.length ? evs.map(e => e.kind === 'todo' ? todoItem(e, 'wev-td') : `<button class="wev ${isPast(e) ? 'past' : ''}" ${evAttr(e)} style="${sty(e)}"><span class="tt">${esc(e.title)}</span><span class="tm num">${e.allDay ? 'ganztägig' : e.kind === 'lesson' ? `${fmtTime(e.start)}–${fmtTime(e.end)}` : fmtTime(e.start)}</span></button>`).join('') : hol ? '' : '<span class="none">–</span>'}</div></div>`;
+          <div class="wday-evs">${evs.length ?evs.map(e => e.kind === 'todo' ? todoItem(e, 'wev-td') : `<button class="wev ${isPast(e) ? 'past' : ''}" ${evAttr(e)} style="${sty(e)}"><span class="tt">${esc(e.title)}</span><span class="tm num">${e.allDay ? 'ganztägig' : e.kind === 'lesson' ? `${fmtTime(e.start)}–${fmtTime(e.end)}` : fmtTime(e.start)}</span></button>`).join('') : '<span class="none">–</span>'}</div></div>`;
       }).join('')}</div>`;
     }
     function monthView() {
       const [a] = range(), m = parseDate(st.day).getMonth();
       return `<div class="month"><div class="mhead">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="mgrid">${Array.from({ length: 42 }, (_, i) => {
-        const dd = addDays(parseDate(a), i), d = isoDate(dd), all = dayItems(d), hi = dayInfo(d);
+        const dd = addDays(parseDate(a), i), d = isoDate(dd), all = dayItems(d);
         // Im Monat Unterricht zu einer Zeile „Schule“ zusammenfassen
         const les = all.filter(e => e.kind === 'lesson'), rest = all.filter(e => e.kind !== 'lesson');
         const on = les.length ? [...rest.filter(e => e.allDay), { kind: 'lesson', title: 'Schule', start: les[0].start, end: les.at(-1).end, allDay: false }, ...rest.filter(e => !e.allDay)] : rest;
-        const holName = [hi.holiday, hi.publicHoliday].filter(Boolean).join(' · ');
-        return `<button class="mcell ${dd.getMonth() !== m ? 'out' : ''} ${d === today() ? 'today' : ''} ${holName ? 'holi' : ''}" data-day="${d}"><span class="dn num">${dd.getDate()}</span>
-          <span class="mevs">${holName ? `<em class="mhol">${esc(holName)}</em>` : ''}${on.slice(0, 3).map(e => e.kind === 'todo' ? `<i class="mtd" style="--c:${e.color}"><u class="tk"></u>${esc(e.title)}</i>` : `<i class="${isPast(e) ? 'past' : ''}" style="${sty(e)}">${esc(e.title)}</i>`).join('')}${on.length > 3 ? `<em>+${on.length - 3}</em>` : ''}</span>
+        return `<button class="mcell ${dd.getMonth() !== m ? 'out' : ''} ${d === today() ? 'today' : ''}" data-day="${d}"><span class="dn num">${dd.getDate()}</span>
+          <span class="mevs">${on.slice(0, 3).map(e => e.kind === 'todo' ? `<i class="mtd" style="--c:${e.color}"><u class="tk"></u>${esc(e.title)}</i>` : `<i class="${isPast(e) ? 'past' : ''}" style="${sty(e)}">${esc(e.title)}</i>`).join('')}${on.length > 3 ? `<em>+${on.length - 3}</em>` : ''}</span>
           <span class="dots">${on.slice(0, 4).map(e => `<i style="background:${e.kind === 'todo' || e.kind === 'lesson' ? LESSON_DOT : evColor(e)}"></i>`).join('')}</span></button>`;
       }).join('')}</div></div>`;
     }
