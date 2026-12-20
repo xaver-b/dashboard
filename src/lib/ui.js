@@ -2,6 +2,12 @@ import { $, esc } from './util.js';
 
 let toastTimer;
 const openSheets = new Set();
+// Klick-Sperre direkt nach Öffnen/Schließen eines Blatts: verhindert, dass der 2. Klick eines Doppelklicks durchrutscht.
+let clickGuardUntil = 0;
+const guardClicks = () => { clickGuardUntil = performance.now() + 350; };
+document.addEventListener('click', e => {
+  if (performance.now() < clickGuardUntil && e.isTrusted) { e.stopPropagation(); e.preventDefault(); }
+}, true);
 /** Schließt alle offenen Blätter (z. B. beim Wechsel des Moduls) */
 export function closeAllSheets() { [...openSheets].forEach(c => c()); }
 export function toast(msg) {
@@ -20,10 +26,12 @@ export function sheet(title, html, { onClose, wide = false } = {}) {
     <div class="sheet-head"><h2>${esc(title)}</h2><button class="icon-btn" data-x aria-label="Schließen">✕</button></div>
     <div class="sheet-body">${html}</div></div>`;
   document.body.appendChild(bg);
+  guardClicks();
   document.body.classList.add('noscroll');
   const close = () => {
     if (!openSheets.delete(close)) return;
     bg.remove();
+    guardClicks();
     if (!document.querySelector('.sheet-bg')) document.body.classList.remove('noscroll');
     document.removeEventListener('keydown', key);
     onClose && onClose();
