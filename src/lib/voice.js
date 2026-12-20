@@ -13,15 +13,8 @@ const ICON = { todo: '✅', exam: '📝', note: '🗒️', event: '📅', query:
 const KIND = { todo: 'To-do', exam: 'Klausur', note: 'Notiz', event: 'Termin', query: 'Frage' };
 const EXAMPLES = ['Mathe Hausaufgabe Seite 42 bis morgen', 'Bio Ex am Dienstag', 'Termin Freitag um 15 Uhr Zahnarzt', 'Notiz: Geschenkidee für Lisa', 'Was steht heute an?'];
 
-/** Vorlesen (nur wenn mit dem Mikrofon gesprochen wurde) */
-function speak(text) {
-  try {
-    if (!window.speechSynthesis) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.rate = 1.05;
-    speechSynthesis.speak(u);
-  } catch { /* egal */ }
-}
+/** Vorlesen ist auf Wunsch abgeschaltet: Antworten erscheinen nur als Text. */
+function speak() {}
 
 /** Führt einen erkannten Befehl aus. Gibt die Antwort als Text zurück. */
 export async function runCommand(cmd) {
