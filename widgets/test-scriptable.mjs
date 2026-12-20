@@ -22,8 +22,7 @@ const sample = {
     { title: 'Referat Vorbereitung für Geschichte', subject: 'Geschichte', due: plus(-1), overdue: true },
     { title: 'Vokabeln', subject: 'Englisch', due: plus(2), overdue: false }
   ] },
-  nextExam: { subject: 'Mathe', cat: 'klausur', kind: 'Schulaufgabe', date: plus(4), time: null, inDays: 4 },
-  nextSchoolEvent: { title: 'Notenschluss', date: plus(9), time: null, inDays: 9 },
+  nextExam: { title: 'Notenschluss', subject: 'Notenschluss', kind: 'Klausur', cat: 'termin', date: plus(2), time: null, topic: null, inDays: 2 },
   habits: { done: 1, total: 3, items: [{ name: 'Lesen', emoji: '📖', done: true }, { name: 'Sport', emoji: '🏃', done: false }, { name: 'Wasser', emoji: '💧', done: false }] },
   grades: null, finance: null
 };

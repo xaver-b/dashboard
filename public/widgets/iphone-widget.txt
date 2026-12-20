@@ -71,7 +71,9 @@ function eventWhen(e, today) {
 }
 const clip = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const inDaysText = (n) => (n <= 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' Tagen');
-const examLabel = (x) => (x.kind || 'Klausur') + ' ' + (x.subject || '') + ' ' + inDaysText(x.inDays);
+const examTitle = (x) => x.title || ((x.kind || 'Klausur') + ' ' + (x.subject || '')).trim();
+const examLabel = (x) => examTitle(x) + ' ' + inDaysText(x.inDays);
+const inDaysShort = (n) => (n <= 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' T');
 
 function upcomingEvents(d) {
   return (d.events || []).filter((e) => !e.allDay ? Date.parse(e.end) > Date.now() : true);
@@ -106,7 +108,7 @@ function buildSmall(w, d, today) {
   txt(w, todoCountText(d), 12, od ? C.pink : C.fg, false, 1);
   if (d.nextExam) {
     w.addSpacer(2);
-    txt(w, (d.nextExam.kind || 'Klausur') + ' ' + inDaysText(d.nextExam.inDays), 11, C.pink, true, 1);
+    txt(w, clip(examLabel(d.nextExam), 30), 11, C.pink, true, 2);
   }
 }
 
@@ -134,6 +136,7 @@ function buildTodoCol(col, d, max) {
   });
   if (d.nextExam) {
     col.addSpacer(2);
+    txt(col, 'Nächster Schultermin', 9, C.dim, false, 1);
     txt(col, clip(examLabel(d.nextExam), 30), 11, C.pink, true, 1);
   }
 }
@@ -152,10 +155,6 @@ function buildMedium(w, d, today, large) {
     txt(w, 'Gewohnheiten ' + h.done + '/' + h.total, 11, C.dim, true);
     w.addSpacer(3);
     txt(w, (h.items || []).map((i) => (i.done ? '' : '○ ') + i.emoji).join('  ') || '–', 15, C.fg, false, 2);
-    if (d.nextSchoolEvent) {
-      w.addSpacer(6);
-      txt(w, 'Schule: ' + clip(d.nextSchoolEvent.title, 30) + ' ' + inDaysText(d.nextSchoolEvent.inDays), 10, C.dim, false, 1);
-    }
   }
 }
 
@@ -163,12 +162,12 @@ function buildLock(w, d, family) {
   const n = (d.todos && d.todos.open) || 0;
   const x = d.nextExam;
   if (family === 'accessoryInline') {
-    txt(w, n + ' To-dos' + (x ? ' · ' + clip(x.subject, 8) + ' in ' + x.inDays + ' T' : ''), 12);
+    txt(w, n + ' To-dos' + (x ? ' · ' + clip(examTitle(x), 12) + ' ' + inDaysShort(x.inDays) : ''), 12);
   } else if (family === 'accessoryCircular') {
     txt(w, String(n), 20, C.fg, true);
     txt(w, 'To-dos', 8, C.fg);
   } else {
-    txt(w, n + ' To-dos' + (x ? ' · ' + clip(x.subject, 10) + ' in ' + x.inDays + ' T' : ''), 13, C.fg, true, 1);
+    txt(w, n + ' To-dos' + (x ? ' · ' + clip(examTitle(x), 14) + ' ' + inDaysShort(x.inDays) : ''), 13, C.fg, true, 1);
     const ev = upcomingEvents(d)[0];
     txt(w, ev ? eventWhen(ev, d.date) + ' ' + clip(ev.title, 20) : 'Keine Termine', 11, C.fg, false, 1);
   }
