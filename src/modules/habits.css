@@ -72,3 +72,6 @@
   .hc-tx, .hc-ty { font-size: 13px; }
   .hb-grid i { border-radius: 4px; }
 }
+
+.jr-box { margin-bottom: 12px; }
+.jr-q { margin-bottom: 6px; font-weight: 600; text-overflow: ellipsis; }

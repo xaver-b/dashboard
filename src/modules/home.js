@@ -8,7 +8,7 @@ import { publishWidgetData } from '../lib/summary.js';
 import { subjectColor } from '../lib/subjects.js';
 import { todoRow, toggleTodo, editTodo, sortTodos } from './todos.js';
 import { upcomingExams, editExam, lessonsOn, periodTimes } from './schedule.js';
-import { habitsActive, habitRow, toggleHabit, isDone, questionFor } from './habits.js';
+import { habitsActive, habitRow, toggleHabit, isDone, journalQs } from './habits.js';
 import { finBalance } from './finanzen.js';
 import './home.css';
 
@@ -157,7 +157,7 @@ export default {
       return `<div class="card hm-habits"><div class="card-h"><h2>Habits</h2><span class="small num">${done} / ${H.length} heute</span></div>
         ${H.length ? `<div class="hm-bars" aria-hidden="true">${bars}</div>` : ''}
         <div class="list">${H.map(h => habitRow(h, td)).join('') || empty('Noch keine Habits', '')}</div>
-        <a class="item" href="#/habits"><span class="hb-em">📔</span><span class="main"><span class="t">${j && (j.rating || j.text || j.answer) ? `Tagebuch${j.rating ? ' · ' + j.rating + '/10' : ''}` : 'Tagebuch schreiben'}</span><span class="s">${esc(questionFor(td))}</span></span><span>›</span></a></div>`;
+        <a class="item" href="#/habits"><span class="hb-em">📔</span><span class="main"><span class="t">${j && (j.rating || j.text || j.answer || j.answer2) ? `Tagebuch${j.rating ? ' · ' + j.rating + '/10' : ''}` : 'Tagebuch schreiben'}</span><span class="s">${esc(journalQs(td, j || {})[0])}</span></span><span>›</span></a></div>`;
     }
     function tomorrowCard() {
       const tmE = eventsOn(events, tomorrow);

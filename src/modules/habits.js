@@ -1,6 +1,6 @@
 import { esc, uid, today, isoDate, addDays, parseDate, fmtDate, dayOfYear, debounce, daysBetween } from '../lib/util.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
-import { list, put, remove, get, onChange, getDoc } from '../lib/store.js';
+import { list, put, remove, get, onChange, getDoc, putDoc } from '../lib/store.js';
 import './habits.css';
 
 export const QUESTIONS = [
@@ -15,9 +15,20 @@ export const QUESTIONS = [
   'Wem solltest du mal wieder schreiben?', 'Was ist dein Ziel für diese Woche?', 'Was hat dich heute genervt – und warum?',
   'Wann warst du heute richtig konzentriert?', 'Was würde dein Tag-in-einem-Satz sein?', 'Was hättest du heute gern mehr gemacht?',
   'Welche Entscheidung von heute war gut?', 'Wo warst du heute mutig?', 'Was nimmst du dir für morgen vor?', 'Was hat dich heute ruhig gemacht?',
-  'Was war heute dein bester Gedanke?', 'Wie hast du heute jemandem eine Freude gemacht?', 'Was möchtest du nicht vergessen?'
+  'Was war heute los?', 'Was war heute dein bester Gedanke?', 'Wie hast du heute jemandem eine Freude gemacht?', 'Was möchtest du nicht vergessen?'
 ];
 export const questionFor = day => QUESTIONS[dayOfYear(parseDate(day)) % QUESTIONS.length];
+export const LOS = 'Was war heute los?';
+/* Die zwei Tagebuch-Fragen eines Tages: gespeicherte Wahl, sonst zuletzt genutzter Standard, sonst Tagesfrage + "Was war heute los?" */
+export function journalQs(day, j = get('journal', day) || {}) {
+  const def = getDoc('journal_questions');
+  const d1 = Array.isArray(def) && def[0] ? def[0] : questionFor(day);
+  const d2 = Array.isArray(def) && def[1] ? def[1] : LOS;
+  const q1 = j.question || d1;
+  let q2 = j.question2 || (j.text ? LOS : d2);
+  if (q2 === q1) q2 = [LOS, ...QUESTIONS].find(x => x !== q1);
+  return [q1, q2];
+}
 export const habitsActive = () => list('habits').filter(h => !h.archived).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 export const isDone = (hid, day) => !!get('habit_logs', hid + '|' + day)?.done;
 export function toggleHabit(hid, day = today()) {
@@ -107,12 +118,13 @@ export default {
     let cyc = currentCycle();
     function journalHTML() {
       const j = get('journal', day) || {};
-      const q = j.question || questionFor(day);
+      const [q1, q2] = journalQs(day, j), a2 = j.answer2 ?? (j.question2 ? '' : j.text) ?? '';
+      const sel = (id, cur, other) => `<select id="${id}" class="jr-q" aria-label="Frage wählen">${(QUESTIONS.includes(cur) ? QUESTIONS : [cur, ...QUESTIONS]).filter(x => x === cur || x !== other).map(x => `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
       return `<div class="card"><div class="card-h"><h2>Tagebuch</h2><span class="small" id="jr-saved"></span></div>
         <div class="small" style="margin-bottom:6px">Wie war dein Tag? (1–10)</div>
         <div class="rating">${Array.from({ length: 10 }, (_, i) => `<button data-rate="${i + 1}" class="${j.rating === i + 1 ? 'on' : ''}" style="--h:${(i) * 12}">${i + 1}</button>`).join('')}</div>
-        <label class="f"><span>❓ ${esc(q)}</span><textarea id="jr-a" style="min-height:70px" placeholder="Deine Antwort">${esc(j.answer || '')}</textarea></label>
-        <label class="f"><span>Was war heute los?</span><textarea id="jr-t" placeholder="Ein paar Sätze reichen">${esc(j.text || '')}</textarea></label></div>`;
+        <div class="jr-box">${sel('jr-q1', q1, q2)}<textarea id="jr-a" style="min-height:70px" placeholder="Deine Antwort" aria-label="Antwort 1">${esc(j.answer || '')}</textarea></div>
+        <div class="jr-box">${sel('jr-q2', q2, q1)}<textarea id="jr-t" style="min-height:70px" placeholder="Deine Antwort" aria-label="Antwort 2">${esc(a2)}</textarea></div></div>`;
     }
     function historyHTML() {
       const days = Array.from({ length: 30 }, (_, i) => isoDate(addDays(new Date(), i - 29)));
@@ -137,6 +149,7 @@ export default {
       const a = root.querySelector('#jr-a'), t = root.querySelector('#jr-t');
       const onType = () => { typing = true; saveSoon(); };
       a.oninput = onType; t.oninput = onType;
+      root.querySelectorAll('.jr-q').forEach(q => q.onchange = () => { saveJournal(); paint(); });
       const sl = root.querySelector('#hb-sleep');
       const saveSleep = () => {
         const raw = sl.value.trim().replace(',', '.'), { sleep: old, ...rest } = get('journal', day) || {};
@@ -150,9 +163,10 @@ export default {
       sl.onchange = saveSleep; sl.onkeydown = e => { if (e.key === 'Enter') sl.blur(); };
     }
     const saveJournal = () => {
-      const a = root.querySelector('#jr-a'), t = root.querySelector('#jr-t'); if (!a) return;
-      const j = get('journal', day) || {};
-      put('journal', day, { ...j, date: day, question: j.question || questionFor(day), answer: a.value, text: t.value });
+      const a = root.querySelector('#jr-a'), t = root.querySelector('#jr-t'), q1 = root.querySelector('#jr-q1'), q2 = root.querySelector('#jr-q2'); if (!a) return;
+      const j = get('journal', day) || {}, old = getDoc('journal_questions');
+      put('journal', day, { ...j, date: day, question: q1.value, answer: a.value, question2: q2.value, answer2: t.value });
+      if (!Array.isArray(old) || old[0] !== q1.value || old[1] !== q2.value) putDoc('journal_questions', [q1.value, q2.value]);
       typing = false; const s = root.querySelector('#jr-saved'); if (s) s.textContent = 'gespeichert';
     };
     const saveSoon = debounce(saveJournal, 700);
@@ -168,7 +182,7 @@ export default {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.habit) toggleHabit(b.dataset.habit, b.dataset.hday);
       else if (b.dataset.cyc) { const n = cyc + +b.dataset.cyc; if (n >= 0 && n <= currentCycle()) { cyc = n; paint(); } }
-      else if (b.dataset.rate) { if (typing) saveJournal(); const j = get('journal', day) || {}; const r = +b.dataset.rate; put('journal', day, { ...j, date: day, question: j.question || questionFor(day), rating: j.rating === r ? null : r }); }
+      else if (b.dataset.rate) { if (typing) saveJournal(); const j = get('journal', day) || {}; const r = +b.dataset.rate; put('journal', day, { ...j, date: day, rating: j.rating === r ? null : r }); }
       else if (b.dataset.dd) { if (typing) saveJournal(); const n = isoDate(addDays(parseDate(day), +b.dataset.dd)); if (n <= today()) { day = n; paint(); } }
       else if (b.dataset.goto) { if (typing) saveJournal(); day = b.dataset.goto; paint(); }
       else if (b.hasAttribute('data-newh')) editHabit(null);
