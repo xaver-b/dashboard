@@ -41,20 +41,23 @@ export default {
 
     /* Stundenplan als virtuelle Termine (nur Anzeige, nichts wird in iCloud geschrieben) */
     function lessonsFor(day) {
-      if (!showLessons()) return [];
       const wd = wdIndex(parseDate(day)); if (wd > 4 || isSchoolFree(day)) return [];
       const T = periodTimes();
-      return lessonsOn(wd).map(l => {
+      const all = lessonsOn(wd).map(l => {
         const a = T[l.period - 1], b = T[l.period - 1 + (l.len || 1) - 1] || a; if (!a) return null;
         return { id: `lesson-${day}-${l.period}`, kind: 'lesson', color: schoolCol(), title: (l.subject || 'Unterricht') + (l.room ? ` (${l.room})` : ''), start: atTime(day, a[0]).toISOString(), end: atTime(day, b[1]).toISOString(), allDay: false, location: '', notes: l.teacher || '' };
       }).filter(Boolean);
+      if (showLessons() || !all.length) return all;
+      // Haken aus: ein Block „Schule“ von der ersten bis zur letzten Stunde
+      const s0 = all.reduce((m, x) => x.start < m ? x.start : m, all[0].start), e0 = all.reduce((m, x) => x.end > m ? x.end : m, all[0].end);
+      return [{ id: `school-${day}`, kind: 'lesson', color: schoolCol(), title: 'Schule', start: s0, end: e0, allDay: false, location: '', notes: '' }];
     }
     const todosOn = day => list('todos').filter(t => t.due === day && !t.done).map(t => ({ id: 'todo-' + t.id, todoId: t.id, kind: 'todo', title: t.title, subject: t.subject, ha: t.kind === 'ha', color: t.subject ? subjectColor(t.subject) : 'var(--ink-3)', start: day, end: isoDate(addDays(parseDate(day), 1)), allDay: true }));
     const isSchoolTitle = e => e.calendar && (st.calendars.find(c => c.href === e.calendar)?.name || '').match(/schule/i) && String(e.title || '').trim().toLowerCase() === 'schule';
     /** Alles, was an einem Tag im Kalender steht: ganztägig zuerst (Termine, To-dos), dann nach Uhrzeit */
     function dayItems(day) {
       const les = lessonsFor(day);
-      const ev = eventsOn(allEvents(), day).filter(e => !(showLessons() && isSchoolTitle(e)));
+      const ev = eventsOn(allEvents(), day).filter(e => !isSchoolTitle(e));
       const ad = [...ev.filter(e => e.allDay), ...todosOn(day)];
       const timed = [...ev.filter(e => !e.allDay), ...les].sort((a, b) => new Date(a.start) - new Date(b.start));
       return [...ad, ...timed];
