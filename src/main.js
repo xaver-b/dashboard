@@ -5,7 +5,7 @@ import { openVoice } from './lib/voice.js';
 import { syncPendingExams } from './lib/examcal.js';
 import { sb, isConfigured, getConfig } from './lib/supabase.js';
 import { initStore, sync, onChange, status, clearStore } from './lib/store.js';
-import { applyTheme, isDark, setThemePref, onTheme } from './lib/theme.js';
+import { applyTheme, currentTheme, isDark, setThemePref, onTheme } from './lib/theme.js';
 import { ICONS, NAV_LABELS, positionNavIndicator, wireNavIndicator } from './lib/nav.js';
 import { MODULES, TABBAR } from './modules/index.js';
 
@@ -82,8 +82,14 @@ function renderShell() {
     <main class="content" id="view"></main>
   </div>`;
   const tg = $('#theme-tg');
-  const paintTheme = () => { tg.innerHTML = isDark() ? ICONS.sun : ICONS.moon; };
-  tg.onclick = () => setThemePref(isDark() ? 'light' : 'dark');
+  // Zyklus Hell -> Warm -> Dunkel -> Hell; das Icon zeigt das nächste Design
+  const CUP = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10h12v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z"/><path d="M16.5 11.5h1.5a2.5 2.5 0 0 1 0 5h-1.5M8 3.5c-.8 1 .8 1.8 0 3M12 3.5c-.8 1 .8 1.8 0 3"/></svg>';
+  const NEXT = { light: ['warm', CUP, 'Warm'], warm: ['dark', ICONS.moon, 'Dunkel'], dark: ['light', ICONS.sun, 'Hell'] };
+  const paintTheme = () => {
+    const [, icon, name] = NEXT[currentTheme()] || NEXT.light;
+    tg.innerHTML = icon; tg.title = `Design: ${name}`; tg.setAttribute('aria-label', `Zu Design ${name} wechseln`);
+  };
+  tg.onclick = () => setThemePref((NEXT[currentTheme()] || NEXT.light)[0]);
   onTheme(paintTheme); paintTheme();
   $('#talk').onclick = () => openVoice({ auto: true });
   document.addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) { e.preventDefault(); openVoice(); } });

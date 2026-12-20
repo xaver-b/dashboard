@@ -1,6 +1,6 @@
 import { esc, isoDate, today, parseDate, addDays, startOfWeek, wdIndex, WD, MONTHS, fmtTime, fmtDate, ls, pad } from '../lib/util.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
-import { loadEvents, eventsOn, invalidateEvents, cachedCalendars, colorVars, schoolColor } from '../lib/calendar.js';
+import { loadEvents, eventsOn, invalidateEvents, cachedCalendars, colorVars, LESSON_VARS, LESSON_DOT, examTitle, examColor } from '../lib/calendar.js';
 import { ensureHolidays, onHolidaysChange, dayInfo, isSchoolFree } from '../lib/holidays.js';
 import { pendingExamDeletes } from '../lib/examcal.js';
 import { periodTimes, lessonsOn } from './schedule.js';
@@ -29,14 +29,13 @@ export default {
       loadEvents(a, b, r => { if (!alive) return; st.events = r.events || []; st.calendars = r.calendars || st.calendars; st.error = r.error || null; st.loading = !!r.fromCache && !r.error; paint(); });
     }
     const calColor = href => (st.calendars.find(c => c.href === href) || {}).color || 'var(--accent)';
-    const schoolCol = () => schoolColor(st.calendars);
     const showLessons = () => getDoc('cal_show_lessons', true) !== false;
-    const examsAsEvents = () => list('exams').filter(e => e.date).map(e => ({ id: 'exam-' + e.id, exam: true, title: `${e.kind || 'Klausur'}: ${e.subject}`, start: e.date, end: isoDate(addDays(parseDate(e.date), 1)), allDay: true, location: e.room || '', notes: e.topic || '' }));
+    const examsAsEvents = () => list('exams').filter(e => e.date).map(e => ({ id: 'exam-' + e.id, exam: true, title: examTitle(e), color: examColor(e), start: e.date, end: isoDate(addDays(parseDate(e.date), 1)), allDay: true, location: e.room || '', notes: e.topic || '' }));
     const allEvents = () => { const ex = new Set([...list('exams').map(e => e.calHref).filter(Boolean), ...pendingExamDeletes()]); return [...st.events.filter(e => !ex.has(e.href)), ...examsAsEvents()]; };
     const evTime = e => e.allDay ? 'ganztägig' : `${fmtTime(e.start)}–${fmtTime(e.end)}`;
-    const evColor = e => e.color || (e.exam ? schoolCol() : calColor(e.calendar));
+    const evColor = e => e.color || calColor(e.calendar);
     const isPast = e => { if (e.kind === 'todo') return false; const en = e.allDay ? parseDate(e.end || e.start) : new Date(e.end || e.start); return en < new Date(); };
-    const sty = e => colorVars(evColor(e));
+    const sty = e => e.kind === 'lesson' ? LESSON_VARS : colorVars(evColor(e));
     const atTime = (day, hm) => { const [y, m, d] = day.split('-').map(Number), [h, mi] = String(hm).split(':').map(Number); return new Date(y, m - 1, d, h, mi || 0); };
 
     /* Stundenplan als virtuelle Termine (nur Anzeige, nichts wird in iCloud geschrieben) */
@@ -45,12 +44,12 @@ export default {
       const T = periodTimes();
       const all = lessonsOn(wd).map(l => {
         const a = T[l.period - 1], b = T[l.period - 1 + (l.len || 1) - 1] || a; if (!a) return null;
-        return { id: `lesson-${day}-${l.period}`, kind: 'lesson', color: schoolCol(), title: (l.subject || 'Unterricht') + (l.room ? ` (${l.room})` : ''), start: atTime(day, a[0]).toISOString(), end: atTime(day, b[1]).toISOString(), allDay: false, location: '', notes: l.teacher || '' };
+        return { id: `lesson-${day}-${l.period}`, kind: 'lesson', title: (l.subject || 'Unterricht') + (l.room ? ` (${l.room})` : ''), start: atTime(day, a[0]).toISOString(), end: atTime(day, b[1]).toISOString(), allDay: false, location: '', notes: l.teacher || '' };
       }).filter(Boolean);
       if (showLessons() || !all.length) return all;
       // Haken aus: ein Block „Schule“ von der ersten bis zur letzten Stunde
       const s0 = all.reduce((m, x) => x.start < m ? x.start : m, all[0].start), e0 = all.reduce((m, x) => x.end > m ? x.end : m, all[0].end);
-      return [{ id: `school-${day}`, kind: 'lesson', color: schoolCol(), title: 'Schule', start: s0, end: e0, allDay: false, location: '', notes: '' }];
+      return [{ id: `school-${day}`, kind: 'lesson', title: 'Schule', start: s0, end: e0, allDay: false, location: '', notes: '' }];
     }
     const todosOn = day => list('todos').filter(t => t.due === day && !t.done).map(t => ({ id: 'todo-' + t.id, todoId: t.id, kind: 'todo', title: t.title, subject: t.subject, ha: t.kind === 'ha', color: t.subject ? subjectColor(t.subject) : 'var(--ink-3)', start: day, end: isoDate(addDays(parseDate(day), 1)), allDay: true }));
     const isSchoolTitle = e => e.calendar && (st.calendars.find(c => c.href === e.calendar)?.name || '').match(/schule/i) && String(e.title || '').trim().toLowerCase() === 'schule';
@@ -114,11 +113,11 @@ export default {
         const dd = addDays(parseDate(a), i), d = isoDate(dd), all = dayItems(d), hi = dayInfo(d);
         // Im Monat Unterricht zu einer Zeile „Schule“ zusammenfassen
         const les = all.filter(e => e.kind === 'lesson'), rest = all.filter(e => e.kind !== 'lesson');
-        const on = les.length ? [...rest.filter(e => e.allDay), { kind: 'lesson', color: schoolCol(), title: 'Schule', start: les[0].start, end: les.at(-1).end, allDay: false }, ...rest.filter(e => !e.allDay)] : rest;
+        const on = les.length ? [...rest.filter(e => e.allDay), { kind: 'lesson', title: 'Schule', start: les[0].start, end: les.at(-1).end, allDay: false }, ...rest.filter(e => !e.allDay)] : rest;
         const holName = [hi.holiday, hi.publicHoliday].filter(Boolean).join(' · ');
         return `<button class="mcell ${dd.getMonth() !== m ? 'out' : ''} ${d === today() ? 'today' : ''} ${holName ? 'holi' : ''}" data-day="${d}"><span class="dn num">${dd.getDate()}</span>
           <span class="mevs">${holName ? `<em class="mhol">${esc(holName)}</em>` : ''}${on.slice(0, 3).map(e => e.kind === 'todo' ? `<i class="mtd" style="--c:${e.color}"><u class="tk"></u>${esc(e.title)}</i>` : `<i class="${isPast(e) ? 'past' : ''}" style="${sty(e)}">${esc(e.title)}</i>`).join('')}${on.length > 3 ? `<em>+${on.length - 3}</em>` : ''}</span>
-          <span class="dots">${on.slice(0, 4).map(e => `<i style="background:${e.kind === 'todo' ? 'var(--ink-3)' : evColor(e)}"></i>`).join('')}</span></button>`;
+          <span class="dots">${on.slice(0, 4).map(e => `<i style="background:${e.kind === 'todo' || e.kind === 'lesson' ? LESSON_DOT : evColor(e)}"></i>`).join('')}</span></button>`;
       }).join('')}</div></div>`;
     }
 

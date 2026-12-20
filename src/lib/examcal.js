@@ -2,7 +2,7 @@
 // Die Klausur merkt sich den Termin über calHref. Ohne Internet wird calDirty gesetzt und später nachgeholt.
 import { list, get, put, getDoc, putDoc } from './store.js';
 import { callFunction } from './supabase.js';
-import { cachedCalendars, invalidateEvents } from './calendar.js';
+import { cachedCalendars, invalidateEvents, examTitle } from './calendar.js';
 import { ls, today } from './util.js';
 
 const isDemo = () => new URLSearchParams(location.search).has('demo');
@@ -21,7 +21,7 @@ async function schoolCalendar() {
 }
 
 function eventFor(e, calHref) {
-  const title = `${e.kind || 'Klausur'} ${e.subject || ''}`.trim();
+  const title = examTitle(e);
   const notes = e.topic ? 'Stoff: ' + e.topic : '';
   if (!e.time) {
     const end = new Date(e.date + 'T12:00:00'); end.setDate(end.getDate() + 1);

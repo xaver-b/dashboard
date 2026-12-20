@@ -40,6 +40,20 @@
   --on-accent-muted: rgba(13, 14, 13, .6);
   color-scheme: dark;
 }
+/* Warm: winterlich gemütlich, Creme/Beige mit Kaffeebraun (helles Design) */
+[data-theme=warm] {
+  --bg: #efe4d2; --surface: #fbf5ea; --surface-2: #f3e9d8;
+  --ink: #3b2a1c; --ink-2: #735d49; --ink-3: #9c866f;
+  --line: #e2d3bb;
+  --accent: #4a3220; --accent-ink: #fbf5ea; --accent-soft: #ead9bd;
+  --good: #5d7a3e; --good-soft: #e6e8cf; --warn: #a8661a; --warn-soft: #f4e1bd; --bad: #a8442f; --bad-soft: #f2d9cc;
+  --shadow: 0 1px 2px rgba(74, 50, 32, .05), 0 12px 32px -16px rgba(74, 50, 32, .22);
+  --lift: 0 2px 6px rgba(74, 50, 32, .08), 0 22px 48px -20px rgba(74, 50, 32, .38);
+  --scrim: rgba(59, 42, 28, .4);
+  --ring: #4a3220;
+  --on-accent-muted: rgba(251, 245, 234, .66);
+  color-scheme: light;
+}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --bg: #0d0e0d; --surface: #171917; --surface-2: #21231f;

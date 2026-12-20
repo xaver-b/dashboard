@@ -5,7 +5,7 @@ import { sheet, toast } from './ui.js';
 import { list, put } from './store.js';
 import { subjects } from './subjects.js';
 import { callFunction } from './supabase.js';
-import { loadEvents, eventsOn, cachedCalendars, invalidateEvents } from './calendar.js';
+import { loadEvents, eventsOn, cachedCalendars, invalidateEvents, EXAM_CATS, KLAUSUR_KINDS, TEST_KINDS, examCat } from './calendar.js';
 import { syncExam } from './examcal.js';
 
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -56,13 +56,13 @@ export async function runCommand(cmd) {
 
 // ---------- Dialog: sprechen → vorausgefülltes Formular → prüfen → Speichern ----------
 const TYPES = [['todo', 'To-do'], ['exam', 'Klausur'], ['event', 'Termin'], ['note', 'Notiz']];
-const EXAM_KINDS = ['Schulaufgabe', 'Klausur', 'Kurzarbeit', 'Test', 'Ex', 'Referat', 'Abiturprüfung'];
+const kindsFor = c => c === 'test' ? TEST_KINDS : KLAUSUR_KINDS;
 
 /** Erkannten Befehl in einen gemeinsamen Entwurf übersetzen (damit beim Typ-Wechsel nichts verloren geht) */
 function toDraft(cmd) {
   const d = cmd.data, o = {};
   if (cmd.type === 'todo') Object.assign(o, { title: d.title, subject: d.subject, date: d.due || '', todoKind: d.kind });
-  else if (cmd.type === 'exam') Object.assign(o, { subject: d.subject, title: d.subject, date: d.date, time: d.time, topic: d.topic, examKind: d.kind });
+  else if (cmd.type === 'exam') Object.assign(o, { subject: d.subject, title: d.subject, date: d.date, time: d.time, topic: d.topic, examKind: d.kind, examCat: examCat({ cat: d.cat, kind: d.kind }) });
   else if (cmd.type === 'event') Object.assign(o, { title: d.title, date: d.date, time: d.time, location: d.location });
   else if (cmd.type === 'note') Object.assign(o, { title: d.title, body: d.body });
   for (const k of Object.keys(o)) if (o[k] == null) o[k] = '';
@@ -76,11 +76,15 @@ function fieldsHtml(type, v) {
     <div class="seg vc-sub">${[['todo', 'Aufgabe'], ['ha', 'Hausaufgabe']].map(([k, n]) => `<button type="button" data-tk="${k}" class="${(v.todoKind || 'todo') === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     ${inp('title', 'Was ist zu tun?', 'maxlength="300"')}
     <div class="row">${inp('subject', 'Fach', 'list="vc-dl" placeholder="optional"')}${inp('date', 'Fällig am', 'type="date"')}</div>`;
-  if (type === 'exam') return `
-    <div class="row"><label class="f"><span>Art</span><select name="examKind">${EXAM_KINDS.map(k => `<option ${k === (v.examKind || 'Schulaufgabe') ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
-    ${inp('subject', 'Fach', 'list="vc-dl"')}</div>
+  if (type === 'exam') {
+    const c = v.examCat || 'klausur', ks = kindsFor(c);
+    return `
+    <label class="f"><span>Kategorie</span><select name="examCat">${Object.entries(EXAM_CATS).map(([k, x]) => `<option value="${k}" ${k === c ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label>
+    ${c === 'termin' ? inp('title', 'Titel', 'maxlength="200" placeholder="z. B. Notenschluss"') : `<div class="row"><label class="f"><span>Art</span><select name="examKind">${ks.map(k => `<option ${k === (ks.includes(v.examKind) ? v.examKind : ks[0]) ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    ${inp('subject', 'Fach', 'list="vc-dl"')}</div>`}
     <div class="row">${inp('date', 'Datum', 'type="date"')}${inp('time', 'Uhrzeit', 'type="time"')}</div>
-    ${inp('topic', 'Thema / Stoff', 'placeholder="optional"')}`;
+    ${inp('topic', c === 'termin' ? 'Notiz' : 'Thema / Stoff', 'placeholder="optional"')}`;
+  }
   if (type === 'event') {
     const cals = cachedCalendars().filter(c => c.href !== 'birthdays');
     const last = ls.get('dash:cal:lastcal', '');
@@ -103,11 +107,13 @@ async function saveDraft(type, v) {
     return (v.todoKind === 'ha' ? 'Hausaufgabe' : 'To-do') + ' gespeichert';
   }
   if (type === 'exam') {
-    need((v.subject || '').trim(), 'Welches Fach?'); need(v.date, 'Trag noch das Datum ein.');
-    const eid = uid();
-    put('exams', eid, { kind: v.examKind || 'Schulaufgabe', subject: v.subject.trim(), date: v.date, time: v.time || '', room: '', topic: (v.topic || '').trim(), grade: '' });
+    const cat = v.examCat || 'klausur', t = cat === 'termin';
+    if (t) need((v.title || '').trim(), 'Gib dem Schultermin einen Titel.'); else need((v.subject || '').trim(), 'Welches Fach?');
+    need(v.date, 'Trag noch das Datum ein.');
+    const eid = uid(), ks = kindsFor(cat), kind = t ? '' : ks.includes(v.examKind) ? v.examKind : ks[0];
+    put('exams', eid, { cat, kind, subject: t ? '' : v.subject.trim(), title: t ? v.title.trim() : '', date: v.date, time: v.time || '', room: '', topic: (v.topic || '').trim(), grade: '' });
     syncExam(eid);
-    return (v.examKind || 'Schulaufgabe') + ' gespeichert (auch im Kalender)';
+    return (t ? v.title.trim() : kind) + ' gespeichert (auch im Kalender)';
   }
   if (type === 'note') {
     need((v.title || v.body || '').trim(), 'Die Notiz ist noch leer.');
@@ -227,7 +233,10 @@ export function openVoice({ auto = false } = {}) {
     draft[f.name] = f.value; touched.add(f.name);
     if (f.name === 'time' && type === 'event' && !touched.has('end')) { draft.end = addHour(f.value); const endEl = form.querySelector('[name=end]'); if (endEl) endEl.value = draft.end; }
   });
-  form.addEventListener('change', e => { if (e.target.name === 'cal') draft.cal = e.target.value; });
+  form.addEventListener('change', e => {
+    if (e.target.name === 'cal') draft.cal = e.target.value;
+    if (e.target.name === 'examCat') { draft.examCat = e.target.value; touched.add('examCat'); if (e.target.value === 'termin' && !draft.title && draft.subject) draft.title = draft.subject; renderFields(); }
+  });
   form.addEventListener('submit', e => { e.preventDefault(); submit(); });
   form.addEventListener('click', e => {
     const tb = e.target.closest('[data-type]'); if (tb) return pickType(tb.dataset.type);

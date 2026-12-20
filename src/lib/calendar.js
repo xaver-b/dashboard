@@ -86,3 +86,19 @@ function parseColor(c) {
 export function colorVars(c) { const on = onColor(c); return `--c:${c || 'var(--accent)'}${on ? `;--on:${on}` : ''}`; }
 /** Farbe des Kalenders „Schule“ (Name enthält „schule“), sonst Rot */
 export function schoolColor(calendars) { return ((calendars || []).find(c => c.href !== 'birthdays' && /schule/i.test(c.name || '')) || {}).color || '#e5484d'; }
+
+/** Unauffälliges Grau für Unterricht / „Schule“ (folgt jedem Theme über Variablen) */
+export const LESSON_VARS = '--c:color-mix(in srgb, var(--ink) 9%, var(--surface));--on:var(--ink-2)';
+export const LESSON_DOT = 'var(--ink-3)';
+
+/** Klausuren, Tests, Schultermine: Kategorien, Farben (nur im Dashboard) und Titel */
+export const EXAM_CATS = {
+  klausur: { name: 'Klausur', plural: 'Klausuren', color: '#e0337a' },
+  test: { name: 'Test', plural: 'Tests', color: '#f472b6' },
+  termin: { name: 'Schultermin', plural: 'Schultermine', color: '#c026d3' }
+};
+export const TEST_KINDS = ['Test', 'Ex', 'Kurzarbeit'];
+export const KLAUSUR_KINDS = ['Schulaufgabe', 'Klausur', 'Abiturprüfung', 'Referat'];
+export const examCat = e => (e && EXAM_CATS[e.cat] ? e.cat : e && TEST_KINDS.includes(e.kind) ? 'test' : 'klausur');
+export const examColor = e => EXAM_CATS[examCat(e)].color;
+export const examTitle = e => examCat(e) === 'termin' ? (e.title || e.subject || 'Schultermin') : `${e.kind || 'Klausur'} ${e.subject || ''}`.trim();

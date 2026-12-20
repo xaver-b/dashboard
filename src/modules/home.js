@@ -1,11 +1,11 @@
 import { esc, today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween, WD, compactMQ } from '../lib/util.js';
 import { empty, toast } from '../lib/ui.js';
 import { list, getDoc, putDoc, onChange } from '../lib/store.js';
-import { loadEvents, eventsOn, colorVars } from '../lib/calendar.js';
+import { loadEvents, eventsOn, colorVars, LESSON_VARS, examCat, examColor, examTitle } from '../lib/calendar.js';
+import { pendingExamDeletes } from '../lib/examcal.js';
 import { isSchoolFree, ensureHolidays, onHolidaysChange } from '../lib/holidays.js';
 import { loadWeather, getPlace, setPlace, searchPlace, locate, wmo } from '../lib/weather.js';
 import { publishWidgetData } from '../lib/summary.js';
-import { subjectColor } from '../lib/subjects.js';
 import { todoRow, toggleTodo, editTodo, sortTodos } from './todos.js';
 import { upcomingExams, editExam, lessonsOn, periodTimes } from './schedule.js';
 import { habitsActive, habitRow, toggleHabit, isDone, journalQs } from './habits.js';
@@ -80,7 +80,7 @@ export default {
     function kpis() {
       const open = list('todos').filter(t => !t.done && t.due);
       const due = open.filter(t => t.due <= td).length, over = open.filter(t => t.due < td).length, tm = open.filter(t => t.due === tomorrow).length;
-      const ex = upcomingExams()[0], n = ex ? daysBetween(td, ex.date) : null;
+      const ex = upcomingExams().find(e => examCat(e) !== 'termin'), n = ex ? daysBetween(td, ex.date) : null;
       const abi = getDoc('abi_summary'), bal = finBalance(getDoc('finanzen'));
       const abiNote = abi?.note != null ? String(abi.note.toFixed ? abi.note.toFixed(1) : abi.note).replace('.', ',') : null;
       const tile = (i, href, label, value, cap, extra = '') => `<a class="hm-kpi${extra}" href="${href}"><span class="hm-kpi-l">${label}</span><b class="hm-kpi-v num">${value}</b><span class="hm-kpi-c">${cap}</span></a>`;
@@ -96,15 +96,21 @@ export default {
     /* ---------- Timeline: Termine + Unterricht heute (nur groß) ---------- */
     function timelineItems() {
       const isSchool = e => (calNames[e.calendar] || '').match(/schule/i) && String(e.title || '').trim().toLowerCase() === 'schule';
-      const items = eventsOn(events, td).filter(e => !(getDoc('cal_show_lessons', true) !== false && isSchool(e))).map(e => ({
+      const exams = list('exams').filter(e => e.date === td);
+      const hide = new Set([...list('exams').map(e => e.calHref).filter(Boolean), ...pendingExamDeletes()]);
+      const items = eventsOn(events, td).filter(e => !hide.has(e.href) && !(getDoc('cal_show_lessons', true) !== false && isSchool(e))).map(e => ({
         allDay: !!e.allDay, s: e.allDay ? null : new Date(e.start), e: e.allDay ? null : new Date(e.end),
         title: e.title, sub: e.location || '', color: e.color || calColors[e.calendar] || '', href: `#/kalender?v=tag&d=${td}`
       }));
+      for (const x of exams) {
+        const s = x.time ? new Date(`${td}T${x.time}:00`) : null;
+        items.push({ allDay: !s, s, e: s ? new Date(+s + 90 * 60e3) : null, title: examTitle(x), sub: x.room || '', color: examColor(x), href: '#/stundenplan?tab=klausuren' });
+      }
       const wd = wdIndex(new Date()), T = periodTimes();
       if (wd < 5 && !isSchoolFree(td)) for (const l of lessonsOn(wd)) {
         const a = T[l.period - 1], b = T[l.period - 1 + (l.len || 1) - 1] || a;
         if (!a) continue;
-        items.push({ allDay: false, s: atTime(td, a[0]), e: atTime(td, b[1]), title: l.subject || 'Unterricht', sub: [`${l.period}. Stunde`, l.room].filter(Boolean).join(' · '), color: subjectColor(l.subject), href: '#/stundenplan' });
+        items.push({ allDay: false, s: atTime(td, a[0]), e: atTime(td, b[1]), title: l.subject || 'Unterricht', sub: [`${l.period}. Stunde`, l.room].filter(Boolean).join(' · '), grey: true, href: '#/stundenplan' });
       }
       return items.sort((x, y) => (y.allDay - x.allDay) || (x.s - y.s));
     }
@@ -118,7 +124,7 @@ export default {
         if (!nowDone && !x.allDay && x.s > now) { pre = nowLine; nowDone = true; }
         const st = x.allDay ? '' : x.e <= now ? ' past' : x.s <= now ? ' current' : '';
         return `${pre}<a class="hm-tl-row${st}" href="${x.href}"><span class="hm-tl-time num">${x.allDay ? 'ganztägig' : `${fmtTime(x.s)}<i>${fmtTime(x.e)}</i>`}</span>
-          <span class="hm-pill"${x.color ? ` style="${esc(colorVars(x.color))}"` : ''}><span class="t">${esc(x.title)}</span>${x.sub ? `<span class="s">${esc(x.sub)}</span>` : ''}</span></a>`;
+          <span class="hm-pill"${x.grey ? ` style="${LESSON_VARS}"` : x.color ? ` style="${esc(colorVars(x.color))}"` : ''}><span class="t">${esc(x.title)}</span>${x.sub ? `<span class="s">${esc(x.sub)}</span>` : ''}</span></a>`;
       }).join('') + (nowDone ? '' : nowLine);
       return `<div class="card hm-timeline"><div class="card-h"><h2>Heute</h2><a href="#/kalender?v=tag&d=${td}">Kalender</a></div>
         ${evErr && !events.length ? `<p class="small">${esc(evErr)}</p>` : ''}
@@ -134,7 +140,7 @@ export default {
         <div class="list">${rest.slice(0, 3).map(row).join('') || (evLoading && !events.length ? '<p class="small">Lädt…</p>' : empty(tdE.length ? 'Für heute ist nichts mehr geplant' : 'Heute keine Termine'))}</div></div>`;
     }
     function examLineCompact() {
-      const e = upcomingExams()[0];
+      const e = upcomingExams().find(x => examCat(x) !== 'termin');
       if (!e) return `<button class="hm-line" data-newexam><span class="muted">Nächste Klausur</span><span>Keine eingetragen</span></button>`;
       return `<a class="hm-line" href="#/stundenplan?tab=klausuren"><span class="muted">Nächste Klausur</span><span><b>${esc(e.subject || e.kind || 'Klausur')}</b> ${examIn(daysBetween(td, e.date))}</span></a>`;
     }

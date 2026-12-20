@@ -22,7 +22,7 @@ export default {
       const ep = ls.get('dash:widget:endpoint', '');
       root.innerHTML = `<div style="max-width:760px;margin:0 auto" class="grid">
       <div class="card"><div class="card-h"><h2>Darstellung</h2></div>
-        <div class="seg">${[['auto', 'Wie System'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, n]) => `<button data-theme="${k}" class="${th === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+        <div class="seg">${[['auto', 'Wie System'], ['light', 'Hell'], ['warm', 'Warm'], ['dark', 'Dunkel']].map(([k, n]) => `<button data-pref="${k}" class="${th === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
 
       <div class="card"><div class="card-h"><h2>Synchronisation</h2><button class="btn ghost small" data-sync>Jetzt synchronisieren</button></div>
         <p class="muted" style="margin:0">Status: <b>${esc({ ok: 'alles synchron', syncing: 'läuft…', pending: 'Änderungen warten', offline: 'offline', error: 'Fehler', local: 'Demo-Modus', idle: '–' }[status.state] || status.state)}</b>${pendingCount() ? ` · ${pendingCount()} Änderungen warten auf Upload` : ''}</p>
@@ -63,7 +63,7 @@ export default {
     }
     root.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.theme) { setThemePref(b.dataset.theme); paint(); }
+      if (b.dataset.pref) { setThemePref(b.dataset.pref); paint(); }
       else if (b.hasAttribute('data-sync')) { await sync(); paint(); toast(status.state === 'ok' ? 'Synchronisiert' : status.error || 'Nicht möglich'); }
       else if (b.hasAttribute('data-imp-abi-auto') || b.hasAttribute('data-imp-abi')) {
         const d = b.hasAttribute('data-imp-abi-auto') ? detectLegacy().abi : parseAbi(root.querySelector('#st-abi').value);
