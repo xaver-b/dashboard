@@ -45,7 +45,10 @@ Deno.serve(async req => {
 
     const open = todos.map(t => ({ id: t.id, ...t.data }) as Record<string, any>).filter(t => !t.done)
       .sort((a, b) => (a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : 0);
-    const nextExam = exams.map(e => ({ ...e.data }) as Record<string, any>).filter(e => e.date && e.date >= today).sort((a, b) => a.date < b.date ? -1 : 1)[0] || null;
+    const catOf = (e: Record<string, any>) => ['klausur', 'test', 'termin'].includes(e.cat) ? e.cat : (['Test', 'Ex', 'Kurzarbeit'].includes(e.kind) ? 'test' : 'klausur');
+    const upcoming = exams.map(e => ({ ...e.data }) as Record<string, any>).filter(e => e.date && e.date >= today).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    const nextExam = upcoming.find(e => catOf(e) !== 'termin') || null;
+    const nextSchool = upcoming.find(e => catOf(e) === 'termin') || null;
     const abi = doc('abi_summary');
     const fin = doc('finanzen');
     let balance: number | null = null;
@@ -70,7 +73,8 @@ Deno.serve(async req => {
         dueToday: open.filter(t => t.due === today).length,
         items: open.slice(0, 8).map(t => ({ title: t.title, subject: t.subject || null, due: t.due || null, overdue: !!(t.due && t.due < today) }))
       },
-      nextExam: nextExam ? { subject: nextExam.subject, date: nextExam.date, time: nextExam.time || null, topic: nextExam.topic || null, kind: nextExam.kind || 'Klausur', inDays: daysBetween(today, nextExam.date) } : null,
+      nextExam: nextExam ? { subject: nextExam.subject, cat: catOf(nextExam), date: nextExam.date, time: nextExam.time || null, topic: nextExam.topic || null, kind: nextExam.kind || 'Klausur', inDays: daysBetween(today, nextExam.date) } : null,
+      nextSchoolEvent: nextSchool ? { title: nextSchool.title || nextSchool.subject || 'Schultermin', date: nextSchool.date, time: nextSchool.time || null, inDays: daysBetween(today, nextSchool.date) } : null,
       grades: abi ? { abiNote: abi.note ?? null, punkte: abi.punkte ?? null, schnittPunkte: abi.schnittPunkte ?? null, vollstaendig: !!abi.complete } : null,
       habits: { done: habitList.filter(h => h.done).length, total: habitList.length, items: habitList },
       finance: balance == null ? null : { balance }
