@@ -1,8 +1,15 @@
 -- Täglicher Abruf des Vertretungsplans (Edge Function "vertretung").
 -- Der geheime Token steht NICHT hier, sondern im Supabase-Tresor (vault) unter dem Namen "vertretung_token"
--- und als Secret VERTRETUNG_TOKEN bei der Edge Function. Beide müssen denselben Wert haben.
+-- Die Edge Function fragt ihn über check_vertretung_token() ab (nur für den Server-Schlüssel erlaubt).
 --   select vault.create_secret('<langer-zufälliger-Token>', 'vertretung_token');
 -- Zeiten in UTC: 05:45 = 6:45 Uhr im Winter (7:45 im Sommer); So–Do abends für den nächsten Schultag.
+
+create or replace function public.check_vertretung_token(t text) returns boolean
+language sql security definer set search_path = '' as $$
+  select exists (select 1 from vault.decrypted_secrets where name = 'vertretung_token' and decrypted_secret = t);
+$$;
+revoke all on function public.check_vertretung_token(text) from public, anon, authenticated;
+grant execute on function public.check_vertretung_token(text) to service_role;
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
