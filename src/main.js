@@ -2,6 +2,7 @@ import './app.css';
 import { $, $$, esc, ls, compactMQ } from './lib/util.js';
 import { toast, closeAllSheets } from './lib/ui.js';
 import { openVoice } from './lib/voice.js';
+import { clearImages } from './lib/wardrobe-img.js';
 import { syncPendingExams } from './lib/examcal.js';
 import { sb, isConfigured, getConfig } from './lib/supabase.js';
 import { initStore, sync, syncIfDue, onChange, status, clearStore } from './lib/store.js';
@@ -168,6 +169,6 @@ async function boot() {
   try { session = (await sb().auth.getSession()).data.session; } catch {}
   // Offline: mit dem gespeicherten Login trotzdem starten (Daten liegen lokal)
   if (session || (!navigator.onLine && localStorage.getItem('dash:auth'))) start(); else renderLogin();
-  sb().auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') { clearStore(); location.hash = ''; location.reload(); } });
+  sb().auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') { clearStore(); clearImages().catch(() => {}); location.hash = ''; location.reload(); } });
 }
 boot();
