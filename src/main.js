@@ -6,7 +6,7 @@ import { syncPendingExams } from './lib/examcal.js';
 import { sb, isConfigured, getConfig } from './lib/supabase.js';
 import { initStore, sync, syncIfDue, onChange, status, clearStore } from './lib/store.js';
 import { applyTheme, currentTheme, isDark, setThemePref, onTheme } from './lib/theme.js';
-import { ICONS, NAV_LABELS, positionNavIndicator, wireNavIndicator } from './lib/nav.js';
+import { ICONS, NAV_LABELS, RICH_EXTRA, positionNavIndicator, wireNavIndicator } from './lib/nav.js';
 import { MODULES, TABBAR } from './modules/index.js';
 
 applyTheme();
@@ -64,12 +64,12 @@ function renderLogin() {
 let current = null;
 function renderShell() {
   // Eine Navigation für beide Modi: oben schwebende Pillen-Leiste (Windows/iPad), unten Tab-Leiste (iPhone)
-  const link = id => { const m = MODULES.find(x => x.id === id); return `<a href="#/${m.id}" data-m="${m.id}"><span class="ic">${ICONS[m.id] || m.icon}</span><span class="lb">${esc(NAV_LABELS[m.id] || m.short || m.title)}</span></a>`; };
+  const link = id => { const m = MODULES.find(x => x.id === id); const x = RICH_EXTRA[id]; return `<a href="#/${m.id}" data-m="${m.id}"${x ? ` data-x="${x}" title="${esc(m.title)}" aria-label="${esc(m.title)}"` : ''}><span class="ic">${ICONS[m.id] || m.icon}</span><span class="lb">${esc(NAV_LABELS[m.id] || m.short || m.title)}</span></a>`; };
   app.innerHTML = `<div class="shell">
     <header class="topbar">
       <div class="tb-row">
         <a class="brand" href="#/heute" aria-label="Dashboard – Heute"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="5" width="6" height="6" rx="1.6"/><rect x="5" y="13" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="13" width="6" height="6" rx="1.6" opacity=".35"/></svg></span><b>Dashboard</b></a>
-        <nav class="tabbar" aria-label="Navigation"><span class="nav-ind" aria-hidden="true"></span>${TABBAR.map(link).join('')}</nav>
+        <nav class="tabbar" aria-label="Navigation"><span class="nav-ind" aria-hidden="true"></span>${[...TABBAR.filter(i => i !== 'mehr'), ...Object.keys(RICH_EXTRA), 'mehr'].map(link).join('')}</nav>
         <div class="tb-actions">
           <button class="sync" id="sync" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.5L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.5l1.7-2M20 20v-4.5h-4.5"/></svg><span></span></button>
           <button class="talk" id="talk" title="Sprechen oder schreiben (Taste /)" aria-label="Sprechen"><span>${ICONS.mic}</span><b>Sag was</b></button>

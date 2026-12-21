@@ -1,6 +1,6 @@
 import { esc, today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween, WD, compactMQ } from '../lib/util.js';
 import { empty, toast } from '../lib/ui.js';
-import { list, getDoc, putDoc, onChange, whenIdle } from '../lib/store.js';
+import { list, get, getDoc, putDoc, onChange, whenIdle } from '../lib/store.js';
 import { loadEvents, eventsOn, colorVars, LESSON_VARS, examCat, examColor, examTitle } from '../lib/calendar.js';
 import { pendingExamDeletes } from '../lib/examcal.js';
 import { isSchoolFree, ensureHolidays, onHolidaysChange } from '../lib/holidays.js';
@@ -32,10 +32,11 @@ export const WIDGETS = {
   habits: { name: 'Habits & Tagebuch' },
   tomorrow: { name: 'Morgen' },
   weather: { name: 'Wetter' },
+  zukunft: { name: 'Zukunft' },
 };
 const DEFAULTS = {
-  rich: { order: ['kpis', 'vertretung', 'timeline', 'todos', 'habits', 'tomorrow', 'weather'], hidden: ['events', 'exam'] },
-  compact: { order: ['events', 'vertretung', 'todos', 'exam', 'weather'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow'] },
+  rich: { order: ['kpis', 'vertretung', 'timeline', 'todos', 'habits', 'zukunft', 'tomorrow', 'weather'], hidden: ['events', 'exam'] },
+  compact: { order: ['events', 'vertretung', 'todos', 'exam', 'zukunft', 'weather'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow'] },
 };
 const mode = () => compactMQ.matches ? 'compact' : 'rich';
 function getLayout(m) {
@@ -50,6 +51,15 @@ function saveLayout(m, order) {
   all[m] = { order, hidden: Object.keys(WIDGETS).filter(id => !order.includes(id)) };
   putDoc('home_layout', all);
 }
+// Neue Widgets landen einmalig am Ende eines bereits gespeicherten Layouts (danach entscheidet der Nutzer)
+function addNewWidgets() {
+  const all = getDoc('home_layout'); if (!all) return;
+  const seen = all.seen || [];
+  if (seen.includes('zukunft')) return;
+  const next = { ...all, seen: [...seen, 'zukunft'] };
+  for (const m of ['rich', 'compact']) if (all[m] && !(all[m].order || []).includes('zukunft')) next[m] = { ...all[m], order: [...(all[m].order || []), 'zukunft'] };
+  putDoc('home_layout', next);
+}
 function resetLayout(m) {
   const all = { ...(getDoc('home_layout') || {}) }; delete all[m];
   putDoc('home_layout', all);
@@ -61,6 +71,7 @@ export default {
     let events = [], calColors = {}, calNames = {}, evErr = null, evLoading = true, weather = null, wErr = null, alive = true;
     let introStart = 0, introTimer = 0, editing = false, dragging = null;
     const td = today(), tomorrow = isoDate(addDays(new Date(), 1));
+    addNewWidgets();
 
     /* ---------- Kopf: Begrüßung + Wetter-Pille ---------- */
     function weatherPill() {
@@ -150,6 +161,23 @@ export default {
         : es.length ? es.map(row).join('') : empty('Heute keine Vertretungen 🎉', '');
       return `<div class="card hm-vert"><div class="card-h"><h2>Vertretungen heute</h2><a href="#/stundenplan?tab=vertretungen">Alle</a></div><div class="list">${body}</div></div>`;
     }
+    function zukunftCard() {
+      const now = new Date(), year = now.getMonth() >= 10 ? now.getFullYear() + 1 : now.getFullYear();
+      const board = get('docs', 'zk_board_' + year) || {};
+      const all = list('docs').filter(d => d.id.startsWith('zk_b_'));
+      const mine = c => all.filter(d => (d.cat === 'laender' ? 'laender' : 'erlebnisse') === c);
+      const E = mine('erlebnisse'), L = mine('laender');
+      const eDone = E.filter(d => d.done).length, lDone = L.filter(d => d.done).length;
+      const open = E.filter(d => !d.done).sort((a, b) => (a.year || '9999') < (b.year || '9999') ? -1 : 1).slice(0, 2);
+      const pct = all.length ? Math.round(all.filter(d => d.done).length / all.length * 100) : 0;
+      const thumb = board.img ? `<img class="hm-zk-img" src="${board.img}" alt="">` : '<span class="hm-zk-img hm-zk-ph" aria-hidden="true">✨</span>';
+      const stat = (n, of, w) => of ? `<span><b class="num">${n}</b> von ${of} ${w}</span>` : '';
+      return `<a class="card hm-zk" href="#/zukunft"><div class="card-h"><h2>Zukunft</h2><span class="small muted">${year}</span></div>
+        <div class="hm-zk-top">${thumb}<div class="hm-zk-info"><div class="hm-zk-motto">${board.motto ? esc(board.motto) : board.img ? `Vision Board ${year}` : 'Vision Board anlegen'}</div>
+        <div class="small muted hm-zk-stats">${stat(eDone, E.length, 'erlebt') || ''}${stat(lDone, L.length, 'Ländern bereist') || ''}${all.length ? '' : '<span>Bucketlist ist noch leer</span>'}</div></div></div>
+        ${all.length ? `<div class="zk-bar" style="margin:10px 0 2px"><i style="width:${pct}%"></i></div>` : ''}
+        ${open.length ? `<div class="hm-zk-next">${open.map(d => `<span>○ ${esc(d.title)}${d.year ? ` <span class="muted">bis ${esc(d.year)}</span>` : ''}</span>`).join('')}</div>` : ''}</a>`;
+    }
     function examLineCompact() {
       const e = upcomingExams().find(x => examCat(x) !== 'termin');
       if (!e) return `<button class="hm-line" data-newexam><span class="muted">Nächste Klausur</span><span>Keine eingetragen</span></button>`;
@@ -226,7 +254,7 @@ export default {
         <div style="--i:0">${head()}</div>
         <div class="hm-grid">${blocks || (editing ? '' : empty('Keine Widgets', 'Tippe oben auf ⋯, um welche hinzuzufügen'))}</div>${tray}</div>`;
     }
-    const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
+    const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, zukunft: zukunftCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
 
     /* ---------- Bearbeiten: lange drücken oder ⋯ ---------- */
     const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

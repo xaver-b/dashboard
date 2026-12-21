@@ -50,6 +50,7 @@ main.content { padding: 4px 16px calc(96px + env(safe-area-inset-bottom)); max-w
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 6px 6px calc(4px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
 .tabbar .nav-ind { display: none; }
+.tabbar a[data-x] { display: none; } /* Zusatz-Einträge nur in der oberen Leiste (Windows/iPad) */
 .tabbar a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0 9px;
   font-size: 11px; font-weight: 500; color: var(--ink-3); text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .tabbar a .ic { display: grid; place-items: center; height: 24px; line-height: 1; }
@@ -108,7 +109,8 @@ main.content { padding: 4px 16px calc(96px + env(safe-area-inset-bottom)); max-w
   .tb-actions .icon-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); text-decoration: none; }
   .tb-actions .icon-btn svg { width: 18px; height: 18px; }
   .tb-actions .icon-btn.on { background: var(--accent); color: var(--accent-ink); }
-  .sync span { display: none; }
+  .sync { width: 40px; height: 40px; padding: 0; justify-content: center; border: 0; background: var(--surface); box-shadow: var(--shadow); }
+  .sync span { display: none !important; } /* Status zeigt die Farbe, der Hinweis kommt als Meldung unten */
   .talk { width: 40px; height: 40px; background: var(--surface); box-shadow: var(--shadow); }
   @media (hover: hover) { .talk:hover, .tb-actions .icon-btn:not(.on):hover { background: var(--surface-2); } }
 
@@ -131,11 +133,27 @@ main.content { padding: 4px 16px calc(96px + env(safe-area-inset-bottom)); max-w
   .tabbar a .ic { display: none; }
   .tb-row { gap: 10px; }
 }
-/* RICH, breit: Beschriftungen an Sprech-Knopf und Sync-Anzeige */
-@media (min-width: 1280px) {
+/* RICH, breit: mehr Einträge in der oberen Leiste (Symbol ohne Text, Name als Tooltip), je nach Platz */
+@media (min-width: 1024px) and (min-height: 501px), (min-width: 1024px) and (pointer: fine) {
+  .tabbar a { padding: 9px 12px; }
+  .tabbar a[data-x="1"] { display: flex; }
+  .tabbar a[data-x] .lb, .tabbar a[data-m="mehr"] .lb { display: none; }
+  .tabbar a[data-x], .tabbar a[data-m="mehr"] { padding: 9px 12px; }
+  .brand b { display: none; }
+}
+@media (min-width: 1180px) and (min-height: 501px), (min-width: 1180px) and (pointer: fine) {
+  .tabbar a[data-x="2"] { display: flex; }
+}
+@media (min-width: 1280px) and (min-height: 501px), (min-width: 1280px) and (pointer: fine) {
+  .tabbar a[data-x] { display: flex; }
+  .tabbar a[data-m="mehr"] { display: none; }
+  .tabbar a { padding: 9px 16px; }
+  .tabbar a[data-x] { padding: 9px 12px; }
+}
+@media (min-width: 1440px) {
   .talk { width: auto; padding: 0 16px 0 12px; }
   .talk b { display: inline; }
-  .sync:is(.ok, .pending, .offline, .error, .local) span { display: inline; }
+  .brand b { display: inline; }
 }
 
 /* Weniger Bewegung */
