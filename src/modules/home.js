@@ -8,6 +8,7 @@ import { loadWeather, getPlace, setPlace, searchPlace, locate, wmo } from '../li
 import { publishWidgetData } from '../lib/summary.js';
 import { todoRow, toggleTodo, editTodo, sortTodos } from './todos.js';
 import { upcomingExams, editExam, lessonsOn, periodTimes } from './schedule.js';
+import { vData, myCodes, entries as vEntries, kindOf, KIND, hours as vHours } from '../lib/vertretung.js';
 import { habitsActive, habitRow, toggleHabit, isDone, journalQs } from './habits.js';
 import { finBalance } from './finanzen.js';
 import './home.css';
@@ -27,13 +28,14 @@ export const WIDGETS = {
   events: { name: 'Termine heute' },
   todos: { name: 'Fällige To-dos' },
   exam: { name: 'Nächste Klausur' },
+  vertretung: { name: 'Vertretungen heute' },
   habits: { name: 'Habits & Tagebuch' },
   tomorrow: { name: 'Morgen' },
   weather: { name: 'Wetter' },
 };
 const DEFAULTS = {
-  rich: { order: ['kpis', 'timeline', 'todos', 'habits', 'tomorrow', 'weather'], hidden: ['events', 'exam'] },
-  compact: { order: ['events', 'todos', 'exam', 'weather'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow'] },
+  rich: { order: ['kpis', 'vertretung', 'timeline', 'todos', 'habits', 'tomorrow', 'weather'], hidden: ['events', 'exam'] },
+  compact: { order: ['events', 'vertretung', 'todos', 'exam', 'weather'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow'] },
 };
 const mode = () => compactMQ.matches ? 'compact' : 'rich';
 function getLayout(m) {
@@ -139,6 +141,15 @@ export default {
         ${evErr && !events.length ? `<p class="small">${esc(evErr)}</p>` : ''}
         <div class="list">${rest.slice(0, 3).map(row).join('') || (evLoading && !events.length ? '<p class="small">Lädt…</p>' : empty(tdE.length ? 'Für heute ist nichts mehr geplant' : 'Heute keine Termine'))}</div></div>`;
     }
+    function vertretungCard() {
+      const d = vData(), codes = myCodes();
+      const es = vEntries({ day: td, onlyMine: !!codes.length }).filter(it => kindOf(it) !== 'info');
+      const row = it => { const k = kindOf(it), c = KIND[k].color; return `<a class="item" href="#/stundenplan?tab=vertretungen"><span class="sp-num num">${it.hour ?? ''}</span><span class="main"><span class="t">${esc(it.uf || '–')}</span><span class="s"><span class="chip" style="background:color-mix(in srgb, ${c} 16%, transparent);color:${c};font-weight:600">${KIND[k].name}</span>${it.room && it.room !== '-' ? `<span>Raum ${esc(it.room)}</span>` : ''}</span></span><span class="small num">${esc(vHours(it))}</span></a>`; };
+      const body = !d ? empty('Noch keine Daten', 'Im Stundenplan unter „Vertretungen“ aktualisieren.')
+        : !codes.length ? empty('Kurse auswählen', 'Im Stundenplan unter „Vertretungen“ bei „Meine Kurse“.')
+        : es.length ? es.map(row).join('') : empty('Heute keine Vertretungen 🎉', '');
+      return `<div class="card hm-vert"><div class="card-h"><h2>Vertretungen heute</h2><a href="#/stundenplan?tab=vertretungen">Alle</a></div><div class="list">${body}</div></div>`;
+    }
     function examLineCompact() {
       const e = upcomingExams().find(x => examCat(x) !== 'termin');
       if (!e) return `<button class="hm-line" data-newexam><span class="muted">Nächste Klausur</span><span>Keine eingetragen</span></button>`;
@@ -215,7 +226,7 @@ export default {
         <div style="--i:0">${head()}</div>
         <div class="hm-grid">${blocks || (editing ? '' : empty('Keine Widgets', 'Tippe oben auf ⋯, um welche hinzuzufügen'))}</div>${tray}</div>`;
     }
-    const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
+    const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
 
     /* ---------- Bearbeiten: lange drücken oder ⋯ ---------- */
     const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

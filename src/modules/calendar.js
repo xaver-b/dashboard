@@ -8,6 +8,7 @@ import { toggleTodo, editTodo } from './todos.js';
 import { subjectColor } from '../lib/subjects.js';
 import { callFunction } from '../lib/supabase.js';
 import { list, onChange, getDoc, putDoc } from '../lib/store.js';
+import { calendarEvents as subEvents } from '../lib/vertretung.js';
 import './calendar.css';
 
 export default {
@@ -58,11 +59,11 @@ export default {
       const les = lessonsFor(day);
       const ev = eventsOn(allEvents(), day).filter(e => !isSchoolTitle(e));
       const ad = [...ev.filter(e => e.allDay), ...todosOn(day)];
-      const timed = [...ev.filter(e => !e.allDay), ...les].sort((a, b) => new Date(a.start) - new Date(b.start));
+      const timed = [...ev.filter(e => !e.allDay), ...les, ...subEvents(day, periodTimes, atTime)].sort((a, b) => new Date(a.start) - new Date(b.start));
       return [...ad, ...timed];
     }
     const todoItem = (e, cls = '') => `<span class="td-item ${cls}" style="--c:${e.color}"><button class="tk" data-tick="${esc(e.todoId)}" aria-label="Erledigt"></button><button class="tt" data-todo="${esc(e.todoId)}">${esc(e.title)}</button>${e.ha ? '<span class="tm">HA</span>' : e.subject ? `<span class="tm">${esc(e.subject)}</span>` : ''}</span>`;
-    const evAttr = e => e.kind === 'lesson' ? `data-lesson="1"` : `data-ev="${esc(e.id)}"`;
+    const evAttr = e => e.kind === 'lesson' ? `data-lesson="1"` : e.kind === 'vertretung' ? `data-sub="1"` : `data-ev="${esc(e.id)}"`;
     const chip = e => e.kind === 'todo' ? todoItem(e) : `<button class="ev ${isPast(e) ? 'past' : ''}" ${evAttr(e)} style="${sty(e)}"><span class="ev-t">${esc(e.title)}</span><span class="ev-tm num">${e.allDay ? 'ganztägig' : fmtTime(e.start)}</span></button>`;
 
     function title() {
@@ -198,6 +199,7 @@ export default {
       if (b.dataset.tick) { toggleTodo(b.dataset.tick); return; }
       if (b.dataset.todo) { editTodo(b.dataset.todo); return; }
       if (b.dataset.lesson) { location.hash = '#/stundenplan'; return; }
+      if (b.dataset.sub) { location.hash = '#/stundenplan?tab=vertretungen'; return; }
       if (b.dataset.view) { st.view = b.dataset.view; ls.set('dash:cal:view', st.view); fetch(); }
       else if (b.dataset.nav != null) {
         const n = +b.dataset.nav, d = parseDate(st.day);

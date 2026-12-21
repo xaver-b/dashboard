@@ -1,4 +1,5 @@
-import { esc, uid, today, relDay, fmtDate, daysBetween, WD, WD_LONG, wdIndex, pad } from '../lib/util.js';
+import { esc, uid, today, relDay, fmtDate, daysBetween, WD, WD_LONG, wdIndex, pad, ls } from '../lib/util.js';
+import { vData, myCodes, setMyCodes, entries, isMine, kindOf, hours, refreshVertretung, KIND } from '../lib/vertretung.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { list, put, remove, get, getDoc, putDoc, onChange } from '../lib/store.js';
 import { subjectList, subjectColor } from '../lib/subjects.js';
@@ -105,6 +106,43 @@ export default {
     let tab = params.get('tab') || 'plan';
     let day = Math.min(4, wdIndex(new Date()));
     let flt = 'alle';
+    let vAll = ls.get('vp:all', false), vBusy = false, vErr = '';
+    const chipFor = k => `<span class="chip" style="background:color-mix(in srgb, ${KIND[k].color} 16%, transparent);color:${KIND[k].color};font-weight:600">${KIND[k].name}</span>`;
+    function vertHTML() {
+      const d = vData(), codes = myCodes(), all = entries();
+      const shown = codes.length && !vAll ? all.filter(it => isMine(it, codes)) : all;
+      const stand = d && d.fetched ? new Date(d.fetched).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      const head = `<div class="row tight vp-head"><span class="small">${d ? 'Stand: ' + esc(stand) + ' · morgens automatisch' : 'Noch nicht geladen'}</span><span class="row tight"><button class="btn ghost small" data-vkurse>Meine Kurse${codes.length ? ' (' + codes.length + ')' : ''}</button><button class="btn small" data-vrefresh ${vBusy ? 'disabled' : ''}>${vBusy ? 'Lädt…' : 'Aktualisieren'}</button></span></div>`;
+      const err = vErr ? `<div class="card"><p class="small" style="color:var(--bad, #d94f3d)">${esc(vErr)}</p></div>` : '';
+      const seg = codes.length ? `<div class="seg" style="margin-bottom:12px"><button data-vmode="mine" class="${!vAll ? 'on' : ''}">Meine Kurse</button><button data-vmode="all" class="${vAll ? 'on' : ''}">Alle</button></div>` : '';
+      const hint = d && !codes.length ? `<div class="card"><p class="small">Wähle oben bei <b>Meine Kurse</b> deine Kurse aus. Dann siehst du nur noch, was dich betrifft, und es erscheint im Kalender.</p></div>` : '';
+      const byDay = {}; shown.forEach(it => (byDay[it.date] ||= []).push(it));
+      const row = it => { const k = kindOf(it), who = it.vertr && it.vertr !== '-' ? it.vertr : '', det = [it.text, it.reason].filter((x, i, a) => x && a.indexOf(x) === i && !(k === 'entfall' && /^entf[aä]llt?$/i.test(x))).join(' · ');
+        return `<div class="item"><span class="sp-num num">${it.hour ?? ''}</span><span class="main"><span class="t">${esc(it.uf || '–')}${it.vuf && it.vuf !== '-' && it.vuf !== it.uf ? ' → ' + esc(it.vuf) : ''}</span>
+          <span class="s">${chipFor(k)}${it.abs ? `<span>${esc(it.abs.replace(/\s*\(.*\)/, ''))}</span>` : ''}${who ? `<span>→ ${esc(who.replace(/\s*\(.*\)/, ''))}</span>` : ''}${it.room && it.room !== '-' ? `<span>Raum ${esc(it.room)}</span>` : ''}${det ? `<span>${esc(det)}</span>` : ''}</span></span><span class="small num">${esc(hours(it))}</span></div>`; };
+      const days = Object.keys(byDay).sort().map(day => `<div class="section-title">${esc(relDay(day))} · ${esc(fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' }))}</div><div class="card"><div class="list">${byDay[day].map(row).join('')}</div></div>`).join('');
+      const mit = d && d.mitteilungen && d.mitteilungen.length ? `<div class="section-title">Mitteilungen</div><div class="card">${d.mitteilungen.map(m => `<p class="small" style="margin:4px 0">${esc(m)}</p>`).join('')}</div>` : '';
+      const none = !d ? empty('Noch keine Daten', 'Tippe auf „Aktualisieren“. Zuerst muss einmalig der Portal-Login auf dem Server hinterlegt sein.') : codes.length && !vAll ? empty('Keine Vertretungen für deine Kurse 🎉', 'Heute und in den nächsten Tagen fällt nichts aus.') : empty('Keine Vertretungen', '');
+      return `${head}${err}${hint}${seg}${days || `<div class="card">${none}</div>`}${mit}`;
+    }
+    function kurseSheet() {
+      const d = vData(), mine = new Set(myCodes());
+      const all = [...new Set([...(d && d.codes || []), ...mine])].sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+      const s = sheet('Meine Kurse', `<form id="kf"><p class="small">Setz einen Haken bei deinen Kursen. Dann siehst du nur diese Vertretungen, und sie stehen im Kalender. Die Liste füllt sich mit jedem Abruf. Fehlt einer, trag ihn unten ein.</p>
+        <div class="vk-grid">${all.map(c => `<label class="vk"><input type="checkbox" name="c" value="${esc(c)}" ${mine.has(c) ? 'checked' : ''}> ${esc(c)}</label>`).join('') || '<p class="small">Noch keine Kurse bekannt.</p>'}</div>
+        <label class="f"><span>Kurs hinzufügen (z. B. 1M2, mehrere mit Komma)</span><input name="extra" maxlength="80" autocomplete="off"></label>
+        <div class="btn-row"><button class="btn">Speichern</button></div></form>`);
+      s.el.querySelector('#kf').onsubmit = e => {
+        e.preventDefault(); const f = e.target;
+        const picked = [...f.querySelectorAll('input[name=c]:checked')].map(x => x.value), extra = f.extra.value.split(/[\s,;]+/).filter(Boolean);
+        setMyCodes([...picked, ...extra]); s.close(); toast('Kurse gespeichert');
+      };
+    }
+    async function vRefresh() {
+      vBusy = true; vErr = ''; paint();
+      try { await refreshVertretung(); toast('Vertretungsplan aktualisiert'); } catch (e) { vErr = e.message || 'Aktualisieren fehlgeschlagen'; }
+      vBusy = false; paint();
+    }
     function planHTML() {
       const T = periodTimes(), L = list('lessons'), wd = wdIndex(new Date()), np = nowPeriod();
       const maxP = Math.max(6, ...L.map(l => +l.period + (l.len || 1) - 1));
@@ -132,12 +170,15 @@ export default {
         ${past.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Vergangene (${past.length})</summary><div class="list" style="margin-top:8px">${past.map(examLine).join('')}</div></details>` : ''}`;
     }
     function paint() {
-      root.innerHTML = `<div style="max-width:1100px;margin:0 auto"><div class="seg" style="margin-bottom:14px">${[['plan', 'Stundenplan'], ['klausuren', 'Klausuren & Termine']].map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-        ${tab === 'plan' ? planHTML() : examsHTML()}</div><button class="fab" data-new aria-label="Neu">+</button>`;
+      root.innerHTML = `<div style="max-width:1100px;margin:0 auto"><div class="seg" style="margin-bottom:14px">${[['plan', 'Stundenplan'], ['klausuren', 'Klausuren & Termine'], ['vertretungen', 'Vertretungen']].map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+        ${tab === 'plan' ? planHTML() : tab === 'vertretungen' ? vertHTML() : examsHTML()}</div>${tab === 'vertretungen' ? '' : '<button class="fab" data-new aria-label="Neu">+</button>'}`;
     }
     root.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.flt) { flt = b.dataset.flt; paint(); }
+      if (b.hasAttribute('data-vrefresh')) { if (!vBusy) vRefresh(); }
+      else if (b.hasAttribute('data-vkurse')) kurseSheet();
+      else if (b.dataset.vmode) { vAll = b.dataset.vmode === 'all'; ls.set('vp:all', vAll); paint(); }
+      else if (b.dataset.flt) { flt = b.dataset.flt; paint(); }
       else if (b.dataset.tab) { tab = b.dataset.tab; paint(); }
       else if (b.dataset.day) { day = +b.dataset.day; paint(); }
       else if (b.dataset.lesson) editLesson(b.dataset.lesson);

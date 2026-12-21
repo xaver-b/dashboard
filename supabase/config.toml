@@ -7,3 +7,7 @@ verify_jwt = true
 [functions.summary]
 # Der Widget-Endpunkt prüft selbst einen geheimen Token (kein Login möglich im Widget)
 verify_jwt = false
+
+[functions.vertretung]
+# prüft selbst: entweder dein Login (App) oder der geheime Zeitplan-Token
+verify_jwt = false
