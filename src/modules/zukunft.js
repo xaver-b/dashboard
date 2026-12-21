@@ -1,18 +1,22 @@
-// Zukunft: Vision Board (Foto pro Jahr, z. B. aus Canva), Bucketlist und Wünsche.
-// Alles liegt als einzelne Einträge in der Tabelle "docs" (Schlüssel zk_board_<Jahr>, zk_b_<id>, zk_w_<id>) und wird wie der Rest synchronisiert.
+// Zukunft: Vision Board (Foto pro Jahr, z. B. aus Canva) und Bucketlist (Erlebnisse + Länder).
+// Alles liegt als einzelne Einträge in der Tabelle "docs" (Schlüssel zk_board_<Jahr>, zk_b_<id>) und wird wie der Rest synchronisiert.
+// Alte Wunsch-Einträge (zk_w_*) werden nicht mehr angezeigt, bleiben aber in der Datenbank erhalten.
 import { esc, uid, ls } from '../lib/util.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { list, put, remove, get, onChange } from '../lib/store.js';
 import './zukunft.css';
 
 const BOARD = y => 'zk_board_' + y;
-const TABS = [['board', 'Vision Board'], ['bucket', 'Bucketlist'], ['wishes', 'Wünsche']];
+const TABS = [['board', 'Vision Board'], ['bucket', 'Bucketlist']];
+// Unterkategorien der Bucketlist: Einträge ohne cat gehören zu „Erlebnisse“
+const SUBS = {
+  erlebnisse: { name: 'Erlebnisse', one: 'Punkt', ph: 'Neuer Bucketlist-Punkt… (Enter)', ask: 'Was möchtest du erleben?', done: 'erlebt', doneT: 'Erlebt', emptyT: 'Noch nichts auf der Liste', emptyS: 'Was willst du unbedingt mal machen?', allT: 'Alles erlebt 🎉' },
+  laender: { name: 'Länder', one: 'Land', ph: 'Neues Land… (Enter)', ask: 'Welches Land?', done: 'bereist', doneT: 'Bereist', emptyT: 'Noch keine Länder', emptyS: 'Wohin willst du unbedingt mal reisen?', allT: 'Alle Länder bereist 🎉' }
+};
 const MAX_CHARS = 650000; // ca. 480 KB pro Foto, damit Handy-Speicher und Sync leicht bleiben
 
 const startYear = () => { const d = new Date(); return d.getMonth() >= 10 ? d.getFullYear() + 1 : d.getFullYear(); };
-const safeUrl = u => { try { const x = new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
-const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-const euro = n => Number(n).toLocaleString('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
+const subOf = d => (d.cat === 'laender' ? 'laender' : 'erlebnisse');
 const items = prefix => list('docs').filter(d => d.id.startsWith(prefix));
 
 function loadImg(file) {
@@ -39,42 +43,23 @@ async function shrink(file) {
   return out;
 }
 
-function editBucket(id) {
-  const t = id ? get('docs', id) : { title: '', note: '', year: '', done: false };
+function editBucket(id, cat = 'erlebnisse') {
+  const t = id ? get('docs', id) : { title: '', note: '', year: '', done: false, cat };
   if (!t) return;
-  const s = sheet(id ? 'Bucketlist-Punkt' : 'Neuer Punkt', `<form id="zf">
-    <label class="f"><span>Was möchtest du erleben?</span><input name="title" required maxlength="200" value="${esc(t.title)}" autofocus></label>
+  const S = SUBS[subOf(t)];
+  const s = sheet(id ? S.one : `Neues ${S.one === 'Land' ? 'Land' : 'Bucketlist-Ziel'}`, `<form id="zf">
+    <label class="f"><span>${esc(S.ask)}</span><input name="title" required maxlength="200" value="${esc(t.title)}" autofocus></label>
     <label class="f"><span>Bis wann? (Jahr, optional)</span><input name="year" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="z. B. 2027" value="${esc(t.year || '')}"></label>
     <label class="f"><span>Notizen</span><textarea name="note" style="min-height:70px">${esc(t.note || '')}</textarea></label>
     <div class="btn-row">${id ? '<button type="button" class="btn ghost" data-del>Löschen</button>' : ''}<button class="btn">Speichern</button></div></form>`);
   const f = s.el.querySelector('#zf');
   f.onsubmit = e => {
     e.preventDefault();
-    put('docs', id || 'zk_b_' + uid(), { ...t, title: f.title.value.trim(), year: f.year.value.trim(), note: f.note.value.trim(), created: t.created || new Date().toISOString() });
+    put('docs', id || 'zk_b_' + uid(), { ...t, cat: subOf(t), title: f.title.value.trim(), year: f.year.value.trim(), note: f.note.value.trim(), created: t.created || new Date().toISOString() });
     s.close(); toast('Gespeichert');
   };
   const del = s.el.querySelector('[data-del]');
-  if (del) del.onclick = async () => { if (await confirmBox('Punkt löschen?', `„${t.title}“ wird gelöscht.`)) { remove('docs', id); s.close(); toast('Gelöscht'); } };
-}
-
-function editWish(id) {
-  const t = id ? get('docs', id) : { title: '', price: '', link: '', note: '', done: false };
-  if (!t) return;
-  const s = sheet(id ? 'Wunsch' : 'Neuer Wunsch', `<form id="zf">
-    <label class="f"><span>Was wünschst du dir?</span><input name="title" required maxlength="200" value="${esc(t.title)}" autofocus></label>
-    <div class="row"><label class="f"><span>Preis in € (optional)</span><input name="price" inputmode="decimal" maxlength="9" value="${esc(t.price ?? '')}"></label>
-    <label class="f"><span>Link (optional)</span><input name="link" type="text" maxlength="500" placeholder="https://…" value="${esc(t.link || '')}"></label></div>
-    <label class="f"><span>Notizen</span><textarea name="note" style="min-height:70px">${esc(t.note || '')}</textarea></label>
-    <div class="btn-row">${id ? '<button type="button" class="btn ghost" data-del>Löschen</button>' : ''}<button class="btn">Speichern</button></div></form>`);
-  const f = s.el.querySelector('#zf');
-  f.onsubmit = e => {
-    e.preventDefault();
-    const price = parseFloat(String(f.price.value).replace(',', '.'));
-    put('docs', id || 'zk_w_' + uid(), { ...t, title: f.title.value.trim(), price: Number.isFinite(price) && price > 0 ? price : '', link: f.link.value.trim() ? safeUrl(f.link.value.trim()) : '', note: f.note.value.trim(), created: t.created || new Date().toISOString() });
-    s.close(); toast('Gespeichert');
-  };
-  const del = s.el.querySelector('[data-del]');
-  if (del) del.onclick = async () => { if (await confirmBox('Wunsch löschen?', `„${t.title}“ wird gelöscht.`)) { remove('docs', id); s.close(); toast('Gelöscht'); } };
+  if (del) del.onclick = async () => { if (await confirmBox(`${S.one} löschen?`, `„${t.title}“ wird gelöscht.`)) { remove('docs', id); s.close(); toast('Gelöscht'); } };
 }
 
 function editMotto(year) {
@@ -88,11 +73,12 @@ export default {
   id: 'zukunft', title: 'Zukunft', short: 'Zukunft', icon: '✨',
   mount(root) {
     let tab = ls.get('zk:tab', 'board'); if (!TABS.some(([k]) => k === tab)) tab = 'board';
+    let sub = ls.get('zk:sub', 'erlebnisse'); if (!SUBS[sub]) sub = 'erlebnisse';
     let year = startYear();
 
-    const tickRow = (d, sub) => `<div class="item ${d.done ? 'done' : ''}">
+    const tickRow = (d, subline) => `<div class="item ${d.done ? 'done' : ''}">
       <button class="tick ${d.done ? 'on' : ''}" data-tick="${esc(d.id)}" aria-label="${d.done ? 'Als offen markieren' : 'Erledigt'}">✓</button>
-      <button class="main" data-edit="${esc(d.id)}" style="border:0;background:none;text-align:left;padding:0"><span class="t">${esc(d.title)}</span><span class="s">${sub}</span></button></div>`;
+      <button class="main" data-edit="${esc(d.id)}" style="border:0;background:none;text-align:left;padding:0"><span class="t">${esc(d.title)}</span><span class="s">${subline}</span></button></div>`;
 
     function paintBoard() {
       const b = get('docs', BOARD(year)) || {};
@@ -108,37 +94,26 @@ export default {
     }
 
     function paintBucket() {
-      const all = items('zk_b_').sort((a, b) => (a.created || '') < (b.created || '') ? -1 : 1);
+      const S = SUBS[sub];
+      const all = items('zk_b_').filter(d => subOf(d) === sub).sort((a, b) => (a.created || '') < (b.created || '') ? -1 : 1);
       const open = all.filter(d => !d.done), done = all.filter(d => d.done).sort((a, b) => (b.doneAt || '') < (a.doneAt || '') ? -1 : 1);
       const pct = all.length ? Math.round(done.length / all.length * 100) : 0;
-      const sub = d => [d.year ? `<span class="chip">bis ${esc(d.year)}</span>` : '', d.note ? '<span>🗒️</span>' : ''].join('');
-      return `<form id="quick" class="row" style="margin-bottom:12px"><input name="q" placeholder="Neuer Bucketlist-Punkt… (Enter)" maxlength="200" autocomplete="off"><button class="btn" style="flex:none">+</button></form>
-        ${all.length ? `<div class="zk-prog"><span><b>${done.length}</b> von ${all.length} erlebt</span><div class="zk-bar"><i style="width:${pct}%"></i></div></div>` : ''}
-        <div class="card"><div class="list">${open.map(d => tickRow(d, sub(d))).join('') || empty(all.length ? 'Alles erlebt 🎉' : 'Noch nichts auf der Liste', 'Was willst du unbedingt mal machen?')}</div></div>
-        ${done.length ? `<div class="section-title">Erlebt · ${done.length}</div><div class="card"><div class="list">${done.map(d => tickRow(d, sub(d))).join('')}</div></div>` : ''}`;
-    }
-
-    function paintWishes() {
-      const all = items('zk_w_').sort((a, b) => (a.created || '') < (b.created || '') ? -1 : 1);
-      const open = all.filter(d => !d.done), done = all.filter(d => d.done);
-      const sum = open.reduce((s, d) => s + (+d.price || 0), 0);
-      const sub = d => [d.price ? `<span class="chip">${euro(d.price)}</span>` : '', d.link ? `<span class="chip">🔗 ${esc(host(d.link))}</span>` : '', d.note ? '<span>🗒️</span>' : ''].join('');
-      return `<form id="quick" class="row" style="margin-bottom:12px"><input name="q" placeholder="Neuer Wunsch… (Enter)" maxlength="200" autocomplete="off"><button class="btn" style="flex:none">+</button></form>
-        ${open.length ? `<div class="zk-prog"><span><b>${open.length}</b> offene Wünsche${sum ? ` · zusammen ${euro(sum)}` : ''}</span></div>` : ''}
-        <div class="card"><div class="list">${open.map(d => tickRow(d, sub(d))).join('') || empty('Keine offenen Wünsche', 'Trag ein, was du dir wünschst.')}</div></div>
-        ${done.length ? `<div class="section-title">Erfüllt · ${done.length}</div><div class="card"><div class="list">${done.map(d => tickRow(d, sub(d))).join('')}</div></div>` : ''}`;
+      const line = d => [d.year ? `<span class="chip">bis ${esc(d.year)}</span>` : '', d.note ? '<span>🗒️</span>' : ''].join('');
+      return `<div class="seg zk-sub">${Object.entries(SUBS).map(([k, v]) => `<button data-sub="${k}" class="${sub === k ? 'on' : ''}">${v.name}</button>`).join('')}</div>
+        <form id="quick" class="row" style="margin-bottom:12px"><input name="q" placeholder="${esc(S.ph)}" maxlength="200" autocomplete="off"><button class="btn" style="flex:none">+</button></form>
+        ${all.length ? `<div class="zk-prog"><span><b>${done.length}</b> von ${all.length} ${S.done}</span><div class="zk-bar"><i style="width:${pct}%"></i></div></div>` : ''}
+        <div class="card"><div class="list">${open.map(d => tickRow(d, line(d))).join('') || empty(all.length ? S.allT : S.emptyT, S.emptyS)}</div></div>
+        ${done.length ? `<div class="section-title">${S.doneT} · ${done.length}</div><div class="card"><div class="list">${done.map(d => tickRow(d, line(d))).join('')}</div></div>` : ''}`;
     }
 
     function paint() {
-      const body = tab === 'board' ? paintBoard() : tab === 'bucket' ? paintBucket() : paintWishes();
+      const body = tab === 'board' ? paintBoard() : paintBucket();
       root.innerHTML = `<div class="zk"><div class="seg zk-seg">${TABS.map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}</div>
-        ${tab !== 'board' ? `<button class="fab" data-new aria-label="${tab === 'bucket' ? 'Neuer Punkt' : 'Neuer Wunsch'}">+</button>` : ''}`;
+        ${tab === 'bucket' ? `<button class="fab" data-new aria-label="Neues ${esc(SUBS[sub].one)}">+</button>` : ''}`;
       const q = root.querySelector('#quick');
       if (q) q.onsubmit = e => {
         e.preventDefault(); const v = e.target.q.value.trim(); if (!v) return;
-        const base = { title: v, note: '', done: false, created: new Date().toISOString() };
-        if (tab === 'bucket') put('docs', 'zk_b_' + uid(), { ...base, year: '' });
-        else put('docs', 'zk_w_' + uid(), { ...base, price: '', link: '' });
+        put('docs', 'zk_b_' + uid(), { title: v, note: '', year: '', cat: sub, done: false, created: new Date().toISOString() });
         setTimeout(() => root.querySelector('#quick input')?.focus(), 0);
       };
       const fi = root.querySelector('[data-file]');
@@ -157,14 +132,15 @@ export default {
       const b = e.target.closest('button, label.btn'); if (!b || !root.contains(b)) return;
       const d = b.dataset;
       if (d.tab) { tab = d.tab; ls.set('zk:tab', tab); paint(); }
+      else if (d.sub) { sub = d.sub; ls.set('zk:sub', sub); paint(); }
       else if (d.y) { year += +d.y; paint(); }
       else if (d.tick) {
         const t = get('docs', d.tick); if (!t) return;
         t.done = !t.done; t.doneAt = t.done ? new Date().toISOString() : null; put('docs', d.tick, t);
-        if (t.done) toast(tab === 'bucket' ? 'Erlebt ✓' : 'Erfüllt ✓');
+        if (t.done) toast(subOf(t) === 'laender' ? 'Bereist ✓' : 'Erlebt ✓');
       }
-      else if (d.edit) (d.edit.startsWith('zk_b_') ? editBucket : editWish)(d.edit);
-      else if (b.hasAttribute('data-new')) (tab === 'bucket' ? editBucket : editWish)(null);
+      else if (d.edit) editBucket(d.edit);
+      else if (b.hasAttribute('data-new')) editBucket(null, sub);
       else if (b.hasAttribute('data-motto')) editMotto(year);
       else if (b.hasAttribute('data-view')) {
         const bd = get('docs', BOARD(year)); if (!bd || !bd.img) return;

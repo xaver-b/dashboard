@@ -17,3 +17,4 @@
 .zk-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .3s var(--ease); }
 .item.done .t { text-decoration: line-through; color: var(--ink-3); }
 .linkish { border: 0; background: none; padding: 0 2px; color: var(--ink); text-decoration: underline; font: inherit; }
+.zk-sub { margin-bottom: 12px; }
