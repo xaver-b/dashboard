@@ -3,6 +3,7 @@ export const SLOTS = { top: 'Oberteil', bottom: 'Hose', shoes: 'Schuhe', outer: 
 const all = ['schule', 'freizeit'];
 export const TYPES = {
   tshirt: { name: 'T-Shirt', slot: 'top', warm: 1, occ: all },
+  langarm: { name: 'Langarmshirt', slot: 'top', warm: 2, occ: all },
   hemd: { name: 'Hemd', slot: 'top', warm: 2, occ: ['schule', 'ausgehen'] },
   hoodie: { name: 'Hoodie', slot: 'top', warm: 3, occ: all },
   pulli: { name: 'Pulli', slot: 'top', warm: 3, occ: ['schule', 'freizeit', 'ausgehen'] },
