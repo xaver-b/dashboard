@@ -11,6 +11,8 @@ import { upcomingExams, editExam, lessonsOn, periodTimes } from './schedule.js';
 import { vData, myCodes, entries as vEntries, kindOf, KIND, hours as vHours } from '../lib/vertretung.js';
 import { habitsActive, habitRow, toggleHabit, isDone, journalQs } from './habits.js';
 import { finBalance } from './finanzen.js';
+import { fitState } from '../lib/fitness-data.js';
+import { nextTraining, daySlot, weekInfo } from '../lib/fitness.js';
 import { MODULES } from './index.js';
 import { ICONS, NAV_LABELS } from '../lib/nav.js';
 import './home.css';
@@ -35,11 +37,12 @@ export const WIDGETS = {
   tomorrow: { name: 'Morgen' },
   weather: { name: 'Wetter' },
   zukunft: { name: 'Zukunft' },
+  fitness: { name: 'Fitness' },
   module: { name: 'Alle Bereiche (Kacheln)', span: 'full' },
 };
 const DEFAULTS = {
-  rich: { order: ['kpis', 'vertretung', 'timeline', 'todos', 'habits', 'zukunft', 'tomorrow', 'weather'], hidden: ['events', 'exam'] },
-  compact: { order: ['events', 'vertretung', 'todos', 'exam', 'zukunft', 'weather', 'module'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow'] },
+  rich: { order: ['kpis', 'vertretung', 'timeline', 'todos', 'habits', 'fitness', 'zukunft', 'tomorrow', 'weather'], hidden: ['events', 'exam'] },
+  compact: { order: ['events', 'vertretung', 'todos', 'exam', 'fitness', 'zukunft', 'weather', 'module'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow'] },
 };
 const mode = () => compactMQ.matches ? 'compact' : 'rich';
 function getLayout(m) {
@@ -58,7 +61,7 @@ function saveLayout(m, order) {
 function addNewWidgets() {
   const all = getDoc('home_layout'); if (!all) return;
   const seen = all.seen || [];
-  const NEW = [['zukunft', ['rich', 'compact']], ['module', ['compact']]].filter(([id]) => !seen.includes(id));
+  const NEW = [['zukunft', ['rich', 'compact']], ['module', ['compact']], ['fitness', ['rich', 'compact']]].filter(([id]) => !seen.includes(id));
   if (!NEW.length) return;
   const next = { ...all, seen: [...seen, ...NEW.map(([id]) => id)] };
   for (const [id, modes] of NEW) for (const m of modes) if (all[m] && !(next[m].order || []).includes(id)) next[m] = { ...next[m], order: [...(next[m].order || []), id] };
@@ -182,6 +185,17 @@ export default {
         ${all.length ? `<div class="zk-bar" style="margin:10px 0 2px"><i style="width:${pct}%"></i></div>` : ''}
         ${open.length ? `<div class="hm-zk-next">${open.map(d => `<span>○ ${esc(d.title)}${d.year ? ` <span class="muted">bis ${esc(d.year)}</span>` : ''}</span>`).join('')}</div>` : ''}</a>`;
     }
+    function fitnessCard() {
+      const s = fitState(), box = (sub, body) => `<a class="card hm-fit" href="#/fitness"><div class="card-h"><h2>Fitness</h2><span class="small muted">${sub}</span></div>${body}</a>`;
+      const row = (t, sub) => `<div class="hm-fit-t">${esc(t)}</div><div class="small muted">${sub}</div>`;
+      if (!s.versions.length) return box('', row('Trainingsplan einrichten', 'Dauert etwa zwei Minuten'));
+      const day = daySlot(s, td), w = weekInfo(s, td), n = nextTraining(s), sport = day.sports.filter(x => !x.off);
+      const when = d => d === td ? 'Heute' : d === tomorrow ? 'Morgen' : fmtDate(d, { weekday: 'long' });
+      const body = day.sick ? row('Pause', 'Gute Besserung. Kein Training, bis du wieder fit bist.')
+        : (sport.length ? `<div class="hm-fit-s">${sport.map(x => `Heute ${esc(x.time)} · ${esc(x.name)}`).join('<br>')}</div>` : '')
+          + (n ? row(n.training.title, `${when(n.day)} um ${esc(n.training.time)} · ${n.training.dur} Min.`) : row('Kein Training geplant', 'Einstellungen ansehen'));
+      return box(`${w.done} von ${w.target} diese Woche`, `${body}<div class="zk-bar" style="margin:12px 0 2px"><i style="width:${w.target ? Math.min(100, Math.round(w.done / w.target * 100)) : 0}%"></i></div>`);
+    }
     function modulesCard() {
       const tiles = MODULES.filter(m => !['heute', 'mehr'].includes(m.id)).map(m =>
         `<a class="hm-mod" href="#/${m.id}"><span class="hm-mod-ic">${ICONS[m.id] || m.icon}</span><b>${esc(NAV_LABELS[m.id] || m.short || m.title)}</b></a>`).join('');
@@ -263,7 +277,7 @@ export default {
         <div style="--i:0">${head()}</div>
         <div class="hm-grid">${blocks || (editing ? '' : empty('Keine Widgets', 'Tippe oben auf ⋯, um welche hinzuzufügen'))}</div>${tray}</div>`;
     }
-    const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, zukunft: zukunftCard, module: modulesCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
+    const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, zukunft: zukunftCard, fitness: fitnessCard, module: modulesCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
 
     /* ---------- Bearbeiten: lange drücken oder ⋯ ---------- */
     const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

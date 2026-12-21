@@ -1,0 +1,85 @@
+.ft { max-width: 960px; margin: 0 auto; }
+.ft-seg { margin-bottom: 14px; }
+
+.ft p { margin: 8px 0 0; }
+.ft p.ft-intro { margin: 0 4px 14px; }
+.ft .btn-row > .btn { padding-inline: 12px; font-size: 14px; }
+
+/* Schnellknöpfe */
+.ft-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.ft-quick button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 76px; padding: 10px 8px; border: 0; border-radius: var(--r-inner); background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; }
+.ft-quick button span { font-size: 18px; line-height: 1; }
+.ft-quick button.on { background: var(--accent); color: var(--accent-ink); }
+
+/* Tag */
+.ft-dayhead { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.ft-dayhead b { flex: 1; font-size: 17px; }
+.ft-sport { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.ft-sport > div { display: flex; flex-direction: column; }
+.ft-sport b { font-size: 17px; }
+.ft-sport .btn { flex: none; }
+.ft-sport.off b, .ft-off { text-decoration: line-through; color: var(--ink-3); }
+.ft-rest h2 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+.ft-rest .btn { margin-top: 16px; min-height: 44px; padding-block: 8px; height: auto; }
+.ft-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+.ft-hero h2 { font-size: clamp(26px, 5vw, 34px); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.ft-count { font-size: 26px; letter-spacing: -.02em; white-space: nowrap; }
+.ft-count small { font-size: 15px; font-weight: 500; color: var(--ink-2); }
+.ft-notes { margin-top: 12px; padding: 10px 14px; border-radius: var(--r-inner); background: var(--surface-2); font-size: 14px; }
+.ft-notes p { margin: 0; } .ft-notes p + p { margin-top: 8px; }
+.ft-train details { margin-top: 14px; }
+.ft-train summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.ft-train ul { margin: 4px 0 0; padding-left: 20px; color: var(--ink-2); }
+.ft-train > .btn { margin-top: 18px; min-height: 48px; }
+.ft-ex { padding: 16px 0; border-top: 1px solid var(--line); }
+.ft-exs { margin-top: 14px; border-bottom: 1px solid var(--line); }
+.ft-ex-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; font-size: 17px; }
+.ft-ex.done .ft-ex-h b { color: var(--ink-2); }
+.ft-target { font-weight: 700; }
+.ft-load { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-weight: 600; }
+.ft-load .icon-btn { width: 36px; height: 36px; font-size: 18px; }
+.ft-load .icon-btn:disabled { opacity: .35; }
+.ft .ft-why { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.ft .ft-why.up { color: var(--good); } .ft .ft-why.down { color: var(--warn); }
+.ft-sets { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.ft-set { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--ink-3); background: none; font-size: 17px; font-weight: 600; padding: 0; }
+.ft-set.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ft-set:disabled { cursor: default; } .ft-set:disabled:not(.on) { opacity: .5; }
+
+/* Woche */
+.ft-weeknav { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 12px; }
+.ft-weeknav b { min-width: 11em; text-align: center; }
+.ft-cols { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.ft-cols > .card + .card { margin-top: 0; }
+@media (min-width: 900px) { .ft-cols { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+.ft-day { border-bottom: 1px solid var(--line); padding: 4px 0; }
+.ft-day:last-child { border-bottom: 0; }
+.ft-day-m { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 4px; border: 0; background: none; text-align: left; border-radius: var(--r-inner); }
+@media (hover: hover) { .ft-day-m:hover { background: var(--surface-2); } }
+.ft-wd { flex: none; width: 34px; display: flex; flex-direction: column; line-height: 1.25; } .ft-wd span { font-size: 13px; color: var(--ink-2); }
+.ft-day.today .ft-wd b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.ft-day-t { flex: 1; display: flex; flex-direction: column; font-weight: 500; }
+.ft-day-a { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 4px 8px 50px; }
+.ft-chart { display: block; width: 100%; height: auto; margin-top: 14px; }
+.ft-chart polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ft-chart circle { fill: var(--accent); }
+.ft-axis { display: flex; justify-content: space-between; gap: 8px; }
+
+/* Einrichtung und Blätter */
+.ft-field { margin-top: 18px; }
+.ft-field > .small, .sheet .ft-field > .small { margin: 8px 2px 0; }
+.ft-label { font-size: 14px; font-weight: 600; margin: 0 2px 8px; }
+.ft-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ft-chips + input { margin-top: 10px; }
+.ft-chip { min-height: 44px; padding: 8px 16px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); font-weight: 500; }
+.ft-chip.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.ft-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.ft-sub { margin-top: 16px; padding: 14px; border-radius: var(--r-inner); box-shadow: inset 0 0 0 1px var(--line); }
+.ft-sub .ft-field:first-of-type { margin-top: 10px; }
+.ft-add { margin-top: 10px; }
+.ft-plates { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 20px; }
+.ft-plates > div { display: flex; align-items: center; gap: 10px; } .ft-plates span { flex: 1; } .ft-plates b { min-width: 1.5em; text-align: center; }
+.ft-field > .list + .btn { margin-top: 10px; }
+.ft-check { display: flex; margin-top: 16px; }
+.ft-stack { display: grid; gap: 8px; margin: 14px 0; } .ft-stack .btn { min-height: 48px; }
+.ft-save { margin-top: 16px; }
