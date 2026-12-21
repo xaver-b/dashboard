@@ -63,13 +63,25 @@ function isEditing() {
   if (el.matches('input')) return !/^(checkbox|radio|button|submit|reset|range|color|file|image)$/i.test(el.type);
   return el.matches('textarea, select, [contenteditable]:not([contenteditable="false"])');
 }
+// Tipp-Schutz: Wird gerade getippt/gedrückt, zeichnen Server-Änderungen und Timer nichts neu. Sonst ersetzt ein Neuzeichnen
+// den Knopf zwischen Finger-runter und Finger-hoch, und der Tipp geht verloren (z. B. beim Abhaken oder bei „✕“).
+let pressing = false, pressT = 0;
+const pressEnd = ms => { clearTimeout(pressT); pressT = setTimeout(() => { pressing = false; flushDeferred(); runIdle(); }, ms); };
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => { pressing = true; pressEnd(1500); }, true);
+  for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => pressEnd(80), true);
+}
+const idleFns = new Map();
+/** Führt fn sofort aus – oder erst, wenn der Finger/die Maus wieder oben ist. Gleicher key: nur das letzte zählt. */
+export function whenIdle(key, fn) { if (!pressing) fn(); else idleFns.set(key, fn); }
+function runIdle() { const fs = [...idleFns.values()]; idleFns.clear(); for (const f of fs) { try { f(); } catch (e) { console.error(e); } } }
 function flushDeferred() {
-  if (!deferred.size || isEditing()) return;
+  if (!deferred.size || isEditing() || pressing) return;
   const ts = [...deferred]; deferred.clear();
   for (const t of ts) rawEmit(t, 'remote');
 }
 const emit = (table, source) => {
-  if (source === 'remote' && isEditing()) { deferred.add(table); return; }
+  if (source === 'remote' && (isEditing() || pressing)) { deferred.add(table); return; }
   if (source === 'remote') deferred.delete(table);
   rawEmit(table, source);
 };

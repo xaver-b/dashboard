@@ -40,6 +40,8 @@ export function sheet(title, html, { onClose, wide = false } = {}) {
   const key = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', key);
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) close(); });
+  // „✕“ schon beim Loslassen schließen: Bei offener Tastatur verschiebt sich das Layout zwischen Loslassen und Klick, der Klick ginge sonst ins Leere.
+  bg.addEventListener('pointerup', e => { if (e.target.closest('[data-x]')) close(); });
   setTimeout(() => { const f = bg.querySelector('[autofocus]'); f && f.focus(); }, 60);
   return { el: bg.querySelector('.sheet-body'), close };
 }

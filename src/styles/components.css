@@ -74,6 +74,11 @@ button.item:last-child { border-bottom: 0; }
 }
 .tick { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--ink-3); background: none; flex: none; display: grid; place-items: center; color: transparent; font-size: 12px; font-weight: 800; padding: 0;
   transition: background .15s var(--ease), border-color .15s var(--ease); }
+.tick { position: relative; }
+.tick::after { content: ''; position: absolute; inset: -11px; } /* Tipp-Fläche 44 px, Kreis bleibt 22 px */
+.icon-btn { position: relative; }
+.icon-btn::after { content: ''; position: absolute; inset: -4px; }
+.sheet-head .icon-btn { width: 44px; height: 44px; }
 .tick.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .empty { padding: 20px 4px; color: var(--ink-2); display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .empty b { color: var(--ink); font-weight: 600; }

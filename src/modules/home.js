@@ -1,6 +1,6 @@
 import { esc, today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween, WD, compactMQ } from '../lib/util.js';
 import { empty, toast } from '../lib/ui.js';
-import { list, getDoc, putDoc, onChange } from '../lib/store.js';
+import { list, getDoc, putDoc, onChange, whenIdle } from '../lib/store.js';
 import { loadEvents, eventsOn, colorVars, LESSON_VARS, examCat, examColor, examTitle } from '../lib/calendar.js';
 import { pendingExamDeletes } from '../lib/examcal.js';
 import { isSchoolFree, ensureHolidays, onHolidaysChange } from '../lib/holidays.js';
@@ -334,18 +334,18 @@ export default {
 
     paint();
     getWeather();
-    const offHol = onHolidaysChange(() => paint());
+    const offHol = onHolidaysChange(() => whenIdle('home', paint));
     ensureHolidays();
     loadEvents(td, isoDate(addDays(new Date(), 7)), r => {
       if (!alive) return;
       events = r.events || []; evErr = r.error || null; evLoading = !!r.fromCache;
       calColors = Object.fromEntries((r.calendars || []).map(c => [c.href, c.color]));
       calNames = Object.fromEntries((r.calendars || []).map(c => [c.href, c.name]));
-      paint(); publishWidgetData(events);
+      whenIdle('home', () => { paint(); publishWidgetData(events); });
     });
     const off = onChange(t => { if (t !== '_status' && !dragging && !root.querySelector('#w-q:focus')) { paint(); publishWidgetData(events); } });
     // „Jetzt“-Linie und vergangene Einträge jede Minute nachziehen
-    const tick = setInterval(() => { if (!dragging && !root.querySelector('input:focus')) paint(); }, 60000);
+    const tick = setInterval(() => { if (!dragging && !root.querySelector('input:focus')) whenIdle('home', paint); }, 60000);
     return () => { alive = false; off(); offHol(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
   }
 };
