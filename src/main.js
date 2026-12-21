@@ -136,7 +136,9 @@ function route() {
     if (token !== navToken) return; // von einem schnelleren Wechsel überholt
     $('#title').textContent = mod.title;
     document.title = mod.title + ' · Dashboard';
-    const view = $('#view'); view.innerHTML = ''; view.className = 'content mod-' + mod.id;
+    // Jede Seite bekommt einen frischen, leeren Container. Sonst bleiben die Klick-Handler der vorherigen Seiten
+    // am alten Element hängen und reagieren mit (z. B. doppeltes Abhaken, falscher Seiteninhalt).
+    const prev = $('#view'), view = prev.cloneNode(false); prev.replaceWith(view); view.className = 'content mod-' + mod.id;
     window.scrollTo(0, 0);
     if (params.get && params.get('sag')) setTimeout(() => openVoice({ auto: true }), 300);
     try { current = mod.mount(view, { params, setTitle: t => { $('#title').textContent = t; } }); }
