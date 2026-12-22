@@ -249,9 +249,10 @@ Unter **Einstellungen → Kalender** kannst du Ferien, Geburtstage und Formel 1 
 Farben änderst du unter der Monatsansicht oder in den Einstellungen über **Farben ändern**.
 Einmalige Übernahme aus Apple: Kalender öffnen → **Jetzt übernehmen**. Danach die Secrets `ICLOUD_USERNAME` und `ICLOUD_APP_PASSWORD` in Supabase löschen und das app-spezifische Passwort bei Apple widerrufen.
 
-## Abos
+## Buchungen wiederholen
 
-**Finanzen → Abos → Neues Abo**. Jede Abbuchung wird am richtigen Tag von selbst gebucht, sobald du die App öffnest.
+Trag die Ausgabe oder Einnahme ganz normal über das **+** ein und wähle bei **Wiederholen**, wie oft (jede Woche bis jedes Jahr). Ab dann wird sie am richtigen Tag von selbst gebucht, sobald du die App öffnest.
+Unter **Wiederholt sich** auf der Übersicht siehst du alles auf einen Blick und kannst es ändern, pausieren oder beenden.
 
 ## Fertig-Checkliste
 

@@ -19,4 +19,10 @@ test('Zwei Geräte buchen dasselbe Abo nicht doppelt', () => {
   const base = st(abo()), a = bookDue(base, '2027-02-10'), b = bookDue(base, '2027-03-31'), m = merge(base, a, b);
   assert.equal(m.tx.length, 3); assert.equal(bookDue(m, '2027-03-31')?.tx.length ?? m.tx.length, 3);
 });
+test('Wochen und Einnahmen', () => {
+  const lohn = abo({ id: 'l', type: 'income', name: 'Job', amount: 70, category: 'job', every: 'w1', from: '2027-02-22' }), a = bookDue(st(lohn), '2027-03-10');
+  assert.deepEqual(a.tx.map(t => [t.date, t.type]), [['2027-02-22', 'income'], ['2027-03-01', 'income'], ['2027-03-08', 'income']]); assert.equal(finBalance(a), 310); assert.equal(nextDue(a.subs[0]), '2027-03-15');
+  assert.equal(nextDue(abo({ every: 'w2', from: '2027-12-27', done: '2027-12-27' })), '2028-01-10');
+  assert.equal(perMonth([lohn, abo()], 'income'), 304.38); assert.equal(perMonth([lohn, abo()]), 9.99);
+});
 test('Kosten pro Monat', () => { assert.equal(perMonth([abo(), abo({ every: 12, amount: 60 }), abo({ paused: true })]), 14.99); assert.equal(nextDue(abo({ every: 12, from: '2028-02-29', done: '2028-02-29' })), '2029-02-28'); });
