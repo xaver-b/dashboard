@@ -206,11 +206,11 @@ async function boot() {
   // Ist der Login abgelaufen, meldet Supabase gleich SIGNED_OUT und es erscheint die Anmeldung.
   const user = savedUser();
   if (user != null) start(user || null); else renderLogin();
-  (await sb()).auth.onAuthStateChange(ev => {
+  (await sb()).auth.onAuthStateChange(async ev => {
     if (ev !== 'SIGNED_OUT') return;
     // Nur beim bewussten Abmelden die lokalen Daten löschen. Läuft bloß der Login ab, bleiben sie (samt noch nicht
     // hochgeladener Änderungen) und sind nach dem Anmelden wieder da.
-    if (ls.get('dash:logout')) { ls.del('dash:logout'); clearStore(); indexedDB.deleteDatabase('dash-wardrobe'); /* Fotos vom früheren Kleiderschrank */ }
+    if (ls.get('dash:logout')) { ls.del('dash:logout'); clearStore(); await import('./lib/news.js').then(n => n.clearNews()).catch(() => {}); indexedDB.deleteDatabase('dash-wardrobe'); /* Fotos vom früheren Kleiderschrank */ }
     location.hash = ''; location.reload();
   });
 }

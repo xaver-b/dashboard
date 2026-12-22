@@ -9,6 +9,7 @@ import { getThemePref, setThemePref, getGlassColor, setGlassColor, onTheme } fro
 import { detectLegacy, parseAbi, parseFin, saveFin } from '../lib/importer.js';
 import { publishWidgetData } from '../lib/summary.js';
 import { getPlace, setPlace } from '../lib/weather.js';
+import { wifiOnly, setWifiOnly, network } from '../lib/news.js';
 import * as push from '../lib/push.js';
 
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -48,11 +49,13 @@ export default {
         : on ? `<p class="small" style="margin:0 0 4px">Auf diesem Gerät eingeschaltet. Die Auswahl gilt für alle deine Geräte.</p>
           ${row('morning', 'Tagesüberblick um 7 Uhr', 'Wetter, Schule, Termine, To-dos und Training. An Schultagen auch, was heute ausfällt.')}
           ${row('evening', 'Vertretungsplan um 18 Uhr', 'Was morgen ausfällt. Kommt nur, wenn am nächsten Tag Schule ist.')}
+          ${row('news100', 'Nachrichten in 100 Sekunden um 18 Uhr', 'Die neueste Folge der Tagesschau zum Anhören.')}
+          ${row('newsDay', 'News vom Tag um 21 Uhr', 'Die Themen der 20-Uhr-Tagesschau zum Nachlesen.')}
           ${row('todos', 'To-dos mit Uhrzeit', 'Am Fälligkeitstag zu der Uhrzeit, die du beim To-do einstellst.')}
           ${row('training', 'Training und Sport', 'Kurz bevor es losgeht.')}
           ${p.training ? `<label class="f"><span>Wie lange vor dem Training?</span><select id="st-lead">${[5, 10, 15, 30, 45, 60].map(n => `<option value="${n}" ${+p.lead === n ? 'selected' : ''}>${n} Minuten</option>`).join('')}</select></label>` : ''}
           <div class="btn-row"><button class="btn ghost" data-push-test ${pushBusy ? 'disabled' : ''}>Test schicken</button><button class="btn ghost" data-push-off ${pushBusy ? 'disabled' : ''}>Hier ausschalten</button></div>`
-        : `<p class="muted" style="margin:0">Tagesüberblick, Vertretungsplan, To-dos und Training als Mitteilung, auch wenn die App zu ist.</p><div class="btn-row"><button class="btn" data-push-on ${pushBusy ? 'disabled' : ''}>${pushBusy ? 'Moment…' : 'Einschalten'}</button></div>`;
+        : `<p class="muted" style="margin:0">Tagesüberblick, Vertretungsplan, To-dos, Training und News als Mitteilung, auch wenn die App zu ist.</p><div class="btn-row"><button class="btn" data-push-on ${pushBusy ? 'disabled' : ''}>${pushBusy ? 'Moment…' : 'Einschalten'}</button></div>`;
       root.querySelector('#st-push').innerHTML = `<div class="card-h"><h2>Mitteilungen</h2></div>${body}${pushErr ? `<p class="err">${esc(pushErr)}</p>` : ''}`;
     }
     async function pushDo(fn, done) {
@@ -66,6 +69,9 @@ export default {
       root.innerHTML = `<div style="max-width:760px;margin:0 auto" class="grid">
       <div class="card" id="st-theme"></div>
       <div class="card" id="st-push"></div>
+      <div class="card"><div class="card-h"><h2>News und mobile Daten</h2></div>
+        <label class="check st-check"><input type="checkbox" id="st-wifi" ${wifiOnly() ? 'checked' : ''}><span>News nur im WLAN laden<small>Gilt nur auf diesem Gerät.</small></span></label>
+        <p class="small" style="margin:4px 0 0">${network() === 'unbekannt' ? 'Dieses Gerät verrät der App nicht, ob du im WLAN bist. Deshalb lädt dann nichts von selbst, und die App fragt dich vorher.' : 'Unterwegs lädt dann nichts, im WLAN geht es von selbst.'} Eine Folge „100 Sekunden“ braucht etwa 2 MB, die Schlagzeilen nur wenige Kilobyte. Gespeicherte Folgen hörst du ohne Internet.</p></div>
       <div class="card" id="st-sync"></div>
 
       <div class="card"><div class="card-h"><h2>Alte Daten übernehmen</h2></div>
@@ -160,6 +166,7 @@ export default {
     root.addEventListener('input', e => { if (e.target.id === 'st-glass') { picking = true; setGlassColor(e.target.value); picking = false; } });
     root.addEventListener('change', e => {
       if (e.target.id === 'st-glass') { setGlassColor(e.target.value); return; }
+      if (e.target.id === 'st-wifi') { setWifiOnly(e.target.checked); return; }
       if (e.target.dataset.push) { push.setPrefs({ [e.target.dataset.push]: e.target.checked }); if (e.target.dataset.push === 'training') paintPush(); return; }
       if (e.target.id === 'st-lead') { push.setPrefs({ lead: +e.target.value }); return; }
       if (e.target.id !== 'st-fin') return;

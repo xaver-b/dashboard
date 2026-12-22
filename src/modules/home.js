@@ -13,6 +13,8 @@ import { habitsActive, habitRow, toggleHabit, isDone, journalQs } from './habits
 import { finBalance } from '../lib/finance.js';
 import { fitState } from '../lib/fitness-data.js';
 import { nextTraining, daySlot, weekInfo } from '../lib/fitness.js';
+import * as news from '../lib/news.js';
+import { playerRow } from './news-player.js';
 import { MODULES } from './index.js';
 import { ICONS, NAV_LABELS } from '../lib/nav.js';
 import './zukunft.css'; // Fortschrittsbalken in den Widgets
@@ -39,11 +41,12 @@ export const WIDGETS = {
   weather: { name: 'Wetter' },
   zukunft: { name: 'Zukunft' },
   fitness: { name: 'Fitness' },
+  news: { name: 'News' },
   module: { name: 'Alle Bereiche (Kacheln)', span: 'full' },
 };
 const DEFAULTS = {
-  rich: { order: ['kpis', 'vertretung', 'timeline', 'todos', 'habits', 'fitness', 'zukunft', 'tomorrow', 'weather'], hidden: ['events', 'exam'] },
-  compact: { order: ['events', 'vertretung', 'todos', 'exam', 'fitness', 'zukunft', 'weather', 'module'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow'] },
+  rich: { order: ['kpis', 'vertretung', 'timeline', 'todos', 'habits', 'fitness', 'zukunft', 'tomorrow', 'news', 'weather'], hidden: ['events', 'exam'] },
+  compact: { order: ['events', 'vertretung', 'todos', 'exam', 'fitness', 'zukunft', 'news', 'weather', 'module'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow'] },
 };
 const mode = () => compactMQ.matches ? 'compact' : 'rich';
 function getLayout(m) {
@@ -62,7 +65,7 @@ function saveLayout(m, order) {
 function addNewWidgets() {
   const all = getDoc('home_layout'); if (!all) return;
   const seen = all.seen || [];
-  const NEW = [['zukunft', ['rich', 'compact']], ['module', ['compact']], ['fitness', ['rich', 'compact']]].filter(([id]) => !seen.includes(id));
+  const NEW = [['zukunft', ['rich', 'compact']], ['module', ['compact']], ['fitness', ['rich', 'compact']], ['news', ['rich', 'compact']]].filter(([id]) => !seen.includes(id));
   if (!NEW.length) return;
   const next = { ...all, seen: [...seen, ...NEW.map(([id]) => id)] };
   for (const [id, modes] of NEW) for (const m of modes) if (all[m] && !(next[m].order || []).includes(id)) next[m] = { ...next[m], order: [...(next[m].order || []), id] };
@@ -197,6 +200,12 @@ export default {
           + (n ? row(n.training.title, `${when(n.day)} um ${esc(n.training.time)} · ${n.training.dur} Min.`) : row('Kein Training geplant', 'Einstellungen ansehen'));
       return box(`${w.done} von ${w.target} diese Woche`, `${body}<div class="zk-bar" style="margin:12px 0 2px"><i style="width:${w.target ? Math.min(100, Math.round(w.done / w.target * 100)) : 0}%"></i></div>`);
     }
+    function newsCard() {
+      const n = news.getNews(), ep = navigator.onLine ? n?.audio : news.getSaved() || n?.audio; // offline zuerst die gespeicherte Folge
+      const body = !n && !ep ? empty(news.state.loading ? 'Lädt…' : 'Noch keine News geladen', news.state.error || (news.wifiOnly() ? 'Öffne „News“, wenn du im WLAN bist.' : ''))
+        : `${ep ? playerRow(ep) : ''}<div class="list">${(n?.items || []).slice(0, 3).map(x => `<a class="item" href="#/news"><span class="main"><span class="t">${esc(x.title)}</span><span class="s">${esc(x.ressort)}</span></span></a>`).join('')}</div>`;
+      return `<div class="card hm-news"><div class="card-h"><h2>News</h2><a href="#/news">Alle</a></div>${body}</div>`;
+    }
     function modulesCard() {
       const tiles = MODULES.filter(m => !['heute', 'mehr'].includes(m.id)).map(m =>
         `<a class="hm-mod" href="#/${m.id}"><span class="hm-mod-ic">${ICONS[m.id] || m.icon}</span><b>${esc(NAV_LABELS[m.id] || m.short || m.title)}</b></a>`).join('');
@@ -286,7 +295,7 @@ export default {
         <div style="--i:0">${head()}</div>
         <div class="hm-grid">${blocks || (editing ? '' : empty('Keine Widgets', 'Tippe oben auf ⋯, um welche hinzuzufügen'))}</div>${tray}</div>`;
     }
-    const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, zukunft: zukunftCard, fitness: fitnessCard, module: modulesCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
+    const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, zukunft: zukunftCard, fitness: fitnessCard, news: newsCard, module: modulesCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
 
     /* ---------- Bearbeiten: lange drücken oder ⋯ ---------- */
     const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -393,6 +402,7 @@ export default {
       else if (b.dataset.wadd) saveLayout(mode(), [...getLayout(mode()).order, b.dataset.wadd]);
       else if (b.dataset.tick) toggleTodo(b.dataset.tick);
       else if (b.dataset.edit) editTodo(b.dataset.edit);
+      else if (b.dataset.nplay) { const ep = [news.getNews()?.audio, news.getSaved()].find(x => x?.url === b.dataset.nplay); if (ep) news.toggle(ep); }
       else if (b.dataset.habit) toggleHabit(b.dataset.habit, b.dataset.hday);
       else if (b.dataset.exam) editExam(b.dataset.exam);
       else if (b.hasAttribute('data-newtodo')) editTodo(null, { due: td });
@@ -419,8 +429,11 @@ export default {
     ensureHolidays();
     // Eigene Änderungen (Antippen) sofort zeigen, Änderungen vom Server gesammelt
     const off = onChange((t, src) => { if (t !== '_status' && !dragging && !root.querySelector('#w-q:focus')) { src === 'remote' ? paintSoon() : paint(); publish(); } });
+    // Nur laden, wenn das Widget auch zu sehen ist (spart Daten)
+    const offNews = news.onNews(k => { if (k !== 'pos' && getLayout(mode()).order.includes('news') && !root.querySelector('#w-q:focus')) paintSoon(); });
+    if (getLayout(mode()).order.includes('news')) { news.prepare().catch(() => {}); news.refresh({ auto: true }); }
     // „Jetzt“-Linie und vergangene Einträge jede Minute nachziehen
     const tick = setInterval(() => { if (!dragging && !root.querySelector('input:focus')) whenIdle('home', paint); }, 60000);
-    return () => { alive = false; off(); offHol(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
+    return () => { alive = false; off(); offHol(); offNews(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
   }
 };

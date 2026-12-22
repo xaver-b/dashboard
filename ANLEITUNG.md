@@ -243,8 +243,13 @@ Tipp: Den Kurzbefehl kannst du auch auf den Home-Bildschirm legen, auf die **Akt
 2. **Einstellungen → Mitteilungen → Einschalten** und dann **Erlauben**.
 3. **Test schicken** antippen.
 
-Es kommen: Tagesüberblick um 7 Uhr, Vertretungsplan um 18 Uhr (vor Schultagen), To-dos zur eingestellten Uhrzeit und Training kurz vor Beginn.
+Es kommen: Tagesüberblick um 7 Uhr, Vertretungsplan um 18 Uhr (vor Schultagen), To-dos zur eingestellten Uhrzeit, Training kurz vor Beginn, um 18 Uhr die „tagesschau in 100 Sekunden“ und um 21 Uhr die News vom Tag.
 Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `supabase/migrations/004_benachrichtigungen.sql`.
+
+## News
+
+Die News kommen von der Tagesschau (nur privat nutzen, nicht veröffentlichen). Auf dem Server gehört dazu die Funktion `news`.
+Mobile Daten sparen: **Einstellungen → News und mobile Daten → News nur im WLAN laden**.
 
 ## Fertig-Checkliste
 

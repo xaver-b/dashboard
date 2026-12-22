@@ -8,6 +8,7 @@ import { listEvents, zonedToUtc, DEFAULT_TZ } from '../_shared/caldav.ts';
 import { aktualisiereVertretungen } from '../_shared/vertretung.ts';
 import { sendPush, newVapid, allowedEndpoint, unb64u } from '../_shared/webpush.js';
 import { dueNow, morningMsgs, eveningMsg } from '../_shared/push-plan.js';
+import { loadNews, audioMsg, dayMsg } from '../_shared/news.js';
 import { shiftDay } from '../../../src/lib/fitness.js';
 
 type Msg = { title: string; body: string; url: string; tag: string };
@@ -100,6 +101,13 @@ async function overview(db: SupabaseClient, owner: string, type: string, day: st
   return morningMsgs(day, { ...base, fit, todos: flat(todos as never), exams: flat(exams as never), events, weather: wx, calendarError });
 }
 
+/** News. Ist noch nichts Frisches da, Fehler werfen: dann versucht es der nächste Lauf noch einmal. */
+async function newsMsgs(job: { type: string; last?: boolean }, day: string): Promise<Msg[]> {
+  const n = await loadNews(), m = job.type === 'news100' ? audioMsg(n, Date.now()) : dayMsg(n, day, job.last);
+  if (!m) throw new Error('noch keine frischen News');
+  return [m];
+}
+
 async function tick() {
   const owner = Deno.env.get('OWNER_USER_ID')!, db = admin(), now = berlin(Date.now());
   const subs = must(await db.from('push_subs').select('endpoint,p256dh,auth').eq('user_id', owner)) as Sub[];
@@ -116,7 +124,7 @@ async function tick() {
     if (!got.length) continue;
     let ok = false;
     try {
-      const msgs = (job.type === 'msg' ? [job.msg] : await overview(db, owner, job.type, now.day, fit)) as Msg[];
+      const msgs = (job.type === 'msg' ? [job.msg] : job.type.startsWith('news') ? await newsMsgs(job, now.day) : await overview(db, owner, job.type, now.day, fit)) as Msg[];
       ok = true;
       for (const m of msgs) ok = (await sendAll(db, subs, m, job.ttl || 4 * 3600)) && ok;
     } catch (e) { console.error(job.key, e); ok = false; }

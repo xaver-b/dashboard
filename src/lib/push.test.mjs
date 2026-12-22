@@ -34,7 +34,7 @@ test('Sendet nur an echte Push-Dienste und erkennt abgemeldete Geräte', async (
 });
 test('7 und 18 Uhr: pünktlich, bis 30 Minuten später nachgeholt, abschaltbar', () => {
   assert.deepEqual(types({ now: at(6, 59) }), []); assert.deepEqual(types({ now: at(7) }), ['morning']); assert.deepEqual(types({ now: at(7, 29) }), ['morning']); assert.deepEqual(types({ now: at(7, 30) }), []);
-  assert.deepEqual(types({ now: at(18) }), ['evening']); assert.deepEqual(types({ now: at(18), prefs: { evening: false } }), []);
+  assert.deepEqual(types({ now: at(18) }), ['evening', 'news100']); assert.deepEqual(types({ now: at(18), prefs: { evening: false } }), ['news100']);
 });
 test('To-do: nur zur eigenen Uhrzeit, nicht ohne Uhrzeit oder erledigt', () => {
   const t = { id: 'a', title: 'Referat', due: TUE, time: '16:20' };

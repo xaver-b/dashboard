@@ -5,7 +5,7 @@ import { getDoc, putDoc } from './store.js';
 import { ls } from './util.js';
 
 const KEY = 'dash:push'; // { endpoint, at } wenn auf diesem Gerät eingeschaltet
-export const PREFS = { morning: true, evening: true, todos: true, training: true, lead: 15 };
+export const PREFS = { morning: true, evening: true, todos: true, training: true, news100: true, newsDay: true, lead: 15 };
 export const getPrefs = () => ({ ...PREFS, ...(getDoc('push_prefs') || {}) });
 export const setPrefs = p => putDoc('push_prefs', { ...getPrefs(), ...p });
 

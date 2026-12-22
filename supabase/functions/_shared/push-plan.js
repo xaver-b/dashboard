@@ -1,13 +1,14 @@
 // Wann kommt welche Benachrichtigung und was steht drin? Reine Logik (kein Netz, kein Speicher), geprüft in src/lib/push.test.mjs.
 //   07:00 Tagesüberblick, an Schultagen dazu der Vertretungsplan für heute
 //   18:00 Vertretungsplan für morgen (nur wenn morgen Schule ist)
+//   18:00 neueste „tagesschau in 100 Sekunden“, 21:00 Themen des Tages (Texte in news.js)
 //   To-do zur eingestellten Uhrzeit am Fälligkeitstag        Training und Sport kurz vor Beginn
 import { stateFrom, daySlot, shiftDay, weekday } from '../../../src/lib/fitness.js';
 import { kindOf, hours, isMine, real } from '../../../src/lib/vertretung-core.js';
 import { wmo } from '../../../src/lib/wmo.js';
 
-export const PREFS = { morning: true, evening: true, todos: true, training: true, lead: 15 };
-export const MORNING = 7 * 60, EVENING = 18 * 60;
+export const PREFS = { morning: true, evening: true, todos: true, training: true, news100: true, newsDay: true, lead: 15 };
+export const MORNING = 7 * 60, EVENING = 18 * 60, NEWS_DAY = 21 * 60;
 const LATE = 30; // so viele Minuten wird nachgeholt, falls der Server zur genauen Minute nicht erreichbar war
 export const toMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
 const inLate = (now, at) => at != null && now >= at && now < at + LATE;
@@ -18,6 +19,9 @@ export function dueNow({ now, prefs = {}, todos = [], fit = [] }) {
   const p = { ...PREFS, ...prefs }, out = [];
   if (p.morning && inLate(now.min, MORNING)) out.push({ key: 'morgen:' + now.day, type: 'morning' });
   if (p.evening && inLate(now.min, EVENING)) out.push({ key: 'abend:' + now.day, type: 'evening' });
+  if (p.news100 && inLate(now.min, EVENING)) out.push({ key: 'news100:' + now.day, type: 'news100' });
+  // Die Themenliste kommt erst nach der 20-Uhr-Sendung. Fehlt sie noch, wird 20 Minuten lang gewartet, danach kommen die Schlagzeilen.
+  if (p.newsDay && inLate(now.min, NEWS_DAY)) out.push({ key: 'newstag:' + now.day, type: 'newsDay', last: now.min >= NEWS_DAY + 20 });
   if (p.todos) for (const t of todos) if (!t.done && t.due === now.day && inLate(now.min, toMin(t.time))) {
     out.push({ key: `todo:${t.id}:${t.due}:${t.time}`, type: 'msg', ttl: 6 * 3600, msg: { title: t.title, body: [t.kind === 'ha' ? 'Hausaufgabe' : 'To-do', t.subject, `heute ${t.time} Uhr`].filter(Boolean).join(' · '), url: '#/todos', tag: 'todo-' + t.id } });
   }
