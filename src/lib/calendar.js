@@ -10,7 +10,8 @@ for (const k of ['dash:cal:cache', 'dash:cal:list']) ls.del(k); // Reste der frÃ
 export const calPrefs = () => ({ ...CAL_PREFS, ...getDoc('cal_prefs') });
 export const setCalPrefs = p => putDoc('cal_prefs', { ...calPrefs(), ...p });
 /** Eigene Kalender, in die man Termine eintragen kann */
-export const ownCalendars = () => { const l = getDoc('cal_list'); return Array.isArray(l) && l.length ? l : DEFAULT_CALS; };
+const OLD = { privat: '#2563eb', schule: '#e5484d' }; // frÃ¼here Standardfarben, stehen noch in gespeicherten Listen
+export const ownCalendars = () => { const l = getDoc('cal_list'); return Array.isArray(l) && l.length ? l.map(c => OLD[c.id] === c.color ? { ...c, color: DEFAULT_CALS.find(d => d.id === c.id).color } : c) : DEFAULT_CALS; };
 export const subscriptions = () => list('docs').filter(d => d.id.startsWith('sub_')).sort((a, b) => (a.name < b.name ? -1 : 1));
 /** Alle Kalender mit Name und Farbe */
 export const allCalendars = () => [...ownCalendars().map(c => ({ href: c.id, name: c.name, color: c.color })), ...subscriptions().map(s => ({ href: s.id, name: s.name, color: s.color })), BDAY, F1, FERIEN];
@@ -87,7 +88,7 @@ export function onColor(c) {
   const rgb = parseColor(c); if (!rgb) return null;
   const lin = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
   const L = .2126 * lin(rgb[0]) + .7152 * lin(rgb[1]) + .0722 * lin(rgb[2]);
-  return L > .4 ? '#111111' : '#ffffff';
+  return L > .3 ? '#111111' : '#ffffff';
 }
 function parseColor(c) {
   const s = String(c || '').trim().toLowerCase();

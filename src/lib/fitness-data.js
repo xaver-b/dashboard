@@ -37,8 +37,8 @@ export function endSick() {
 }
 export const removeSick = id => change(id, {}, { gone: true });
 
-const TRAIN = '#2f9e6e', SPORT = '#3b7fc4';
-/** Trainings und Sporttermine eines Tages für den Dashboard-Kalender (nur Anzeige, nichts geht in iCloud) */
+const TRAIN = '#22a06b', SPORT = '#14b8a6';
+/** Trainings und Sporttermine eines Tages für den Dashboard-Kalender (nur Anzeige) */
 export function fitnessEvents(day, atTime) {
   const s = daySlot(fitState(), day);
   const ev = (id, title, color, time, dur) => { const a = atTime(day, time || '17:00'); return { id, kind: 'fitness', day, title, color, start: a.toISOString(), end: new Date(+a + (dur || 60) * 60e3).toISOString(), allDay: false, location: '', notes: '' }; };

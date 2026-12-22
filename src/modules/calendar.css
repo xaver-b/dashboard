@@ -78,9 +78,14 @@
 .mcell.today .dn { background: var(--accent); color: var(--accent-ink); }
 .mevs { display: none; }
 .dots { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; padding: 0 3px; }
-.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.dots i, .cal-key i { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
+.cal-key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 14px 6px 0; font-size: 13px; color: var(--ink-2); }
+.cal-key span { display: inline-flex; align-items: center; gap: 7px; }
+.cal-key i { width: 10px; height: 10px; border-radius: 50%; }
 .mcell.out .dots { opacity: .5; }
-.mcell.holi { background: var(--surface-2); }
+.mcell.holi { background: color-mix(in srgb, #7cc8ff 24%, transparent); }
+.mcell.holi:hover { background: color-mix(in srgb, #7cc8ff 34%, transparent); }
 @media (min-width: 768px) {
   .mcell { min-height: 108px; align-items: stretch; }
   .mcell .dn { align-self: flex-start; }

@@ -4,10 +4,10 @@
 //                              sub_<id> Kalender per Link { name, url, color }, seine Termine liegen in subd_<id> { events }
 // start/end: bei ganztägigen Terminen 'JJJJ-MM-TT' (Ende exklusiv), sonst UTC-Zeit. ex = ausgelassene Tage einer Serie.
 export const TZ = 'Europe/Berlin';
-export const DEFAULT_CALS = [{ id: 'privat', name: 'Privat', color: '#2563eb' }, { id: 'schule', name: 'Schule', color: '#e5484d' }];
-export const BDAY = { href: 'birthdays', name: 'Geburtstage', color: '#b3473b' };
-export const F1 = { href: 'f1', name: 'Formel 1', color: '#d0021b' };
-export const FERIEN = { href: 'ferien', name: 'Ferien und Feiertage', color: '#2f855a' };
+export const DEFAULT_CALS = [{ id: 'privat', name: 'Privat', color: '#3b82f6' }, { id: 'schule', name: 'Schule', color: '#f97316' }];
+export const BDAY = { href: 'birthdays', name: 'Geburtstage', color: '#ffc53d' };
+export const F1 = { href: 'f1', name: 'Formel 1', color: '#e8002d' };
+export const FERIEN = { href: 'ferien', name: 'Ferien und Feiertage', color: '#bfe6ff' };
 export const CAL_PREFS = { bday: true, ferien: true, f1: 'main' };
 
 /* ---------- Tage und Zeitzone ---------- */

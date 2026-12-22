@@ -27,7 +27,7 @@ export async function importApple() {
       if (it.calendar !== c.href || exams.has(it.href)) continue;
       if (!used.has(c.href)) {
         let own = cals.find(x => x.name.toLowerCase() === c.name.toLowerCase());
-        if (!own) cals.push(own = { id: 'a_' + (c.href.split('/').filter(Boolean).pop() || c.name).replace(/[^\w-]/g, '').slice(0, 60), name: c.name, color: c.color || '#2563eb' });
+        if (!own) cals.push(own = { id: 'a_' + (c.href.split('/').filter(Boolean).pop() || c.name).replace(/[^\w-]/g, '').slice(0, 60), name: c.name, color: c.color || '#3b82f6' });
         used.set(c.href, own.id);
       }
       for (const { id, data } of parseIcs(it.ics, used.get(c.href))) if (!get('docs', id)) { put('docs', id, { ...data, src: 'apple' }); events++; }

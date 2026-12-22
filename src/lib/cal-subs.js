@@ -6,7 +6,7 @@ import { subscriptions } from './calendar.js';
 import { ls, uid } from './util.js';
 
 const AT = 'dash:subs:at', DAY = 864e5;
-export const COLORS = ['#7c3aed', '#0f766e', '#c2410c', '#be185d', '#4d7c0f', '#0369a1'];
+export const COLORS = ['#8b5cf6', '#a3e635', '#a16207', '#94a3b8', '#d8b4fe', '#0e7490'];
 const mark = id => ls.set(AT, { ...ls.get(AT, {}), [id]: Date.now() });
 export const lastLoaded = id => ls.get(AT, {})?.[id] || null;
 /** webcal://… und Links ohne https:// annehmen */

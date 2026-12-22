@@ -106,14 +106,22 @@ export default {
     function monthView() {
       const [a] = range(), m = parseDate(st.day).getMonth();
       return `<div class="month"><div class="mhead">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="mgrid">${Array.from({ length: 42 }, (_, i) => {
-        const dd = addDays(parseDate(a), i), d = isoDate(dd), all = dayItems(d);
+        const dd = addDays(parseDate(a), i), d = isoDate(dd), items = dayItems(d);
+        // Längere Ferien färben den ganzen Tag ein, der Name steht nur am Anfang und an jedem Montag
+        const long = e => e.holiday && isoDate(addDays(parseDate(e.start), 1)) < e.end, holi = items.some(long), all = items.filter(e => !long(e) || e.start === d || i % 7 === 0);
         // Im Monat Unterricht zu einer Zeile „Schule“ zusammenfassen
         const les = all.filter(e => e.kind === 'lesson'), rest = all.filter(e => e.kind !== 'lesson');
         const on = les.length ? [...rest.filter(e => e.allDay), { kind: 'lesson', title: 'Schule', start: les[0].start, end: les.at(-1).end, allDay: false }, ...rest.filter(e => !e.allDay)] : rest;
-        return `<button class="mcell ${dd.getMonth() !== m ? 'out' : ''} ${d === today() ? 'today' : ''}" data-day="${d}"><span class="dn num">${dd.getDate()}</span>
+        return `<button class="mcell ${dd.getMonth() !== m ? 'out' : ''} ${d === today() ? 'today' : ''} ${holi ? 'holi' : ''}" data-day="${d}"><span class="dn num">${dd.getDate()}</span>
           <span class="mevs">${on.slice(0, 3).map(e => e.kind === 'todo' ? `<i class="mtd" style="--c:${e.color}"><u class="tk"></u>${esc(e.title)}</i>` : `<i class="${isPast(e) ? 'past' : ''}" style="${sty(e)}">${esc(e.title)}</i>`).join('')}${on.length > 3 ? `<em>+${on.length - 3}</em>` : ''}</span>
-          <span class="dots">${on.slice(0, 4).map(e => `<i style="background:${e.kind === 'todo' || e.kind === 'lesson' ? LESSON_DOT : evColor(e)}"></i>`).join('')}</span></button>`;
-      }).join('')}</div></div>`;
+          <span class="dots">${on.filter(e => !long(e)).slice(0, 4).map(e => `<i style="background:${e.kind === 'todo' || e.kind === 'lesson' ? LESSON_DOT : evColor(e)}"></i>`).join('')}</span></button>`;
+      }).join('')}</div></div>${legend()}`;
+    }
+    /** Was welche Farbe hat: nur, was in diesem Zeitraum vorkommt */
+    function legend() {
+      const seen = new Map();
+      for (const e of st.events) { const c = st.calendars.find(x => x.href === e.calendar); const n = c ? c.name : e.color && 'Klausuren und Tests'; if (n && !seen.has(n)) seen.set(n, evColor(e)); }
+      return seen.size ? `<div class="cal-key">${[...seen].map(([n, c]) => `<span><i style="background:${esc(c)}"></i>${esc(n)}</span>`).join('')}</div>` : '';
     }
 
     function paint() {
