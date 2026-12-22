@@ -190,12 +190,12 @@ Am iPhone kann es sein, dass das App-Mikrofon nicht geht. Dann tippst du ins Fel
 2. **Einstellungen → Mitteilungen → Einschalten** und dann **Erlauben**.
 3. **Test schicken** antippen.
 
-Es kommen: Vertretungsplan um 18 Uhr (vor Schultagen), To-dos zur eingestellten Uhrzeit, Training kurz vor Beginn und um 21 Uhr die News vom Tag.
+Es kommen: Vertretungsplan um 18 Uhr (vor Schultagen), To-dos zur eingestellten Uhrzeit, Training kurz vor Beginn und um 20:30 Uhr die Themen der 20-Uhr-Tagesschau.
 Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `supabase/migrations/004_benachrichtigungen.sql`.
 
 ## News
 
-Die News kommen von der Tagesschau (nur privat nutzen, nicht veröffentlichen). Auf dem Server gehört dazu die Funktion `news`.
+Du siehst die Themen der letzten 20-Uhr-Tagesschau. Zu vielen gibt es einen kurzen Text aus dem passenden Artikel, Antippen öffnet ihn. Die Texte sind von der Tagesschau (nur privat nutzen, nicht veröffentlichen). Auf dem Server gehört dazu die Funktion `news`.
 Mobile Daten sparen: **Einstellungen → News und mobile Daten → News nur im WLAN laden**.
 
 ## Kalender

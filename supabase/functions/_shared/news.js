@@ -1,11 +1,11 @@
-// News aus den öffentlichen RSS-Feeds der Tagesschau (privat und nicht-kommerziell erlaubt: tagesschau.de/infoservices/rssfeeds).
+// Themen der 20-Uhr-Tagesschau mit kurzem Text, aus den öffentlichen RSS-Feeds der Tagesschau (privat und nicht-kommerziell erlaubt: tagesschau.de/infoservices/rssfeeds).
 // Keine KI: Alle Texte sind von der Redaktion, hier wird nur ausgewählt und gekürzt. Geprüft in src/lib/news.test.mjs.
 const BASE = 'https://www.tagesschau.de';
 export const FEEDS = {
-  audio: BASE + '/multimedia/sendung/tagesschau_in_100_sekunden/podcast-ts100-audio-100~podcast.xml',
   topics: BASE + '/multimedia/sendung/tagesschau_20_uhr/podcast-ts2000-audio-100~podcast.xml',
-  items: BASE + '/index~rss2.xml',
 };
+/** Hier stehen die Artikel, aus denen die kurzen Texte kommen */
+export const ARTICLES = ['', '/inland', '/ausland', '/wirtschaft', '/wissen'].map(p => `${BASE}${p}/index~rss2.xml`);
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const char = n => { try { return String.fromCodePoint(n); } catch { return ''; } };
 const decode = s => s.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (m, c) => (c[0] !== '#' ? NAMED[c] ?? m : char(/^#x/i.test(c) ? parseInt(c.slice(2), 16) : +c.slice(1))));
@@ -15,14 +15,8 @@ const line = (xml, tag) => text(xml, tag).replace(/\s+/g, ' ');
 const itemsOf = xml => [...String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => m[1]);
 const iso = s => { const t = Date.parse(s); return Number.isNaN(t) ? null : new Date(t).toISOString(); };
 const berlinDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' });
-const berlinTime = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 const host = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.hostname : ''; } catch { return ''; } };
 
-/** Wann kam die neueste Folge „tagesschau in 100 Sekunden“? (Angehört wird sie auf Spotify.) */
-export function parseAudio(xml) {
-  const it = itemsOf(xml)[0], at = it && iso(line(it, 'pubDate')); if (!at) return null;
-  return { at, dur: line(it, 'itunes:duration').split(':').reduce((s, n) => s * 60 + (+n || 0), 0) };
-}
 /** Themenliste in einzelne Themen teilen: am Komma, aber nicht in Anführungszeichen und nicht mitten im Satz */
 export function splitTopics(s) {
   const out = []; let cur = '', quoted = false;
@@ -38,43 +32,81 @@ export function splitTopics(s) {
 export function parseTopics(xml) {
   for (const it of itemsOf(xml).slice(0, 3)) {
     const at = iso(line(it, 'pubDate')), list = splitTopics(text(it, 'description'));
-    if (at && list.length > 1) return { day: berlinDay(at), list: list.slice(0, 15) };
+    if (at && list.length > 1) return { day: berlinDay(at), at, list: list.slice(0, 15) };
   }
   return null;
 }
-const RESSORT = { inland: 'Inland', ausland: 'Ausland', wirtschaft: 'Wirtschaft', wissen: 'Wissen', investigativ: 'Investigativ', faktenfinder: 'Faktenfinder' };
-/** Schlagzeilen: nur Artikel, keine Videos und Sendungsseiten */
-export function parseItems(xml, max = 15) {
-  const seen = new Set(), out = [];
+const RESSORT = ['inland', 'ausland', 'wirtschaft', 'wissen', 'investigativ', 'faktenfinder'];
+/** Artikel (keine Videos und Sendungsseiten) mit ihrem kurzen Text */
+export function parseArticles(xml) {
+  const out = [];
   for (const it of itemsOf(xml)) {
-    const link = line(it, 'link'), title = line(it, 'title'), at = iso(line(it, 'pubDate'));
-    if (host(link) !== 'www.tagesschau.de' || !title || seen.has(link)) continue;
-    const p = new URL(link).pathname.split('/'), ressort = RESSORT[p[1]];
-    if (!ressort || /^(video|audio)-/.test(p.at(-1))) continue;
-    seen.add(link);
-    out.push({ title, text: line(it, 'description').slice(0, 400), link, at, ressort });
-    if (out.length >= max) break;
+    const link = line(it, 'link'), title = line(it, 'title'), about = line(it, 'description').replace(/([.!?]) Von (\p{Lu}[\p{L}.-]*,? ?(und |von )?){2,8}$/u, '$1').slice(0, 400), at = iso(line(it, 'pubDate'));
+    if (host(link) !== 'www.tagesschau.de' || !title || !about || !at) continue;
+    const p = new URL(link).pathname.split('/');
+    if (RESSORT.includes(p[1]) && !/^(video|audio)-/.test(p.at(-1))) out.push({ title, text: about, link, at });
   }
   return out;
 }
-/** Alles zusammen. Fällt ein Feed aus, kommt der Rest trotzdem; fallen alle aus, gibt es einen Fehler. */
-export async function loadNews(f = fetch) {
-  const one = async (k, parse) => {
-    const r = await f(FEEDS[k], { signal: AbortSignal.timeout(8000) });
-    if (!r.ok) throw new Error(`Tagesschau antwortet nicht (${r.status})`);
-    return parse(await r.text());
-  };
-  const [a, t, i] = await Promise.allSettled([one('audio', parseAudio), one('topics', parseTopics), one('items', parseItems)]);
-  for (const x of [a, t, i]) if (x.status === 'rejected') console.error('News', x.reason);
-  if (a.status === 'rejected' && t.status === 'rejected' && i.status === 'rejected') throw new Error('Die Tagesschau ist gerade nicht erreichbar.');
-  return { fetched: new Date().toISOString(), audio: a.value ?? null, topics: t.value ?? null, items: i.value ?? [] };
+
+/* ---------- Welcher Artikel gehört zu welchem Thema? ---------- */
+// Verglichen werden die Wörter; seltene zählen mehr. Im Zweifel gibt es keinen Text, ein falscher wäre schlimmer.
+const STOP = new Set('aber alle auch aufs beim dass dem den der des die das durch eine einem einen einer eines erneut fall fuer gegen haben hat ihre immer kann kein keine mehr mit nach neue neuen neuer neues noch nicht oder ohne seit sich sind soll sollen sowie ueber unter vom von vor war warum was weiter wegen wenn werden wie wieder will wird wollen zum zur zwischen nur jahr jahre jahres jahren tage prozent millionen milliarden euro deutsche deutschen deutscher deutschland laeuft plant'.split(' '));
+const words = s => [...new Set((s.replace(/ä/gi, 'ae').replace(/ö/gi, 'oe').replace(/ü/gi, 'ue').replace(/ß/g, 'ss').match(/[\p{L}\d]+/gu) || [])
+  .filter(w => (w.length > 3 || /^[A-Z]{2,}$/.test(w)) && !/^\d+$/.test(w)).map(w => w.toLowerCase()).filter(w => !STOP.has(w)))];
+function same(a, b) {
+  if (a === b) return true;
+  if (a.length < 5 || b.length < 5) return false;
+  if (a.includes(b) || b.includes(a)) return true; // Pflegeheim – Pflegeheime
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  return i >= 5 && i >= Math.min(a.length, b.length) - 2; // Serbien – serbischer, aber nicht Bundesrat – Bundesliga
+}
+/** Zu jedem Thema { text, link } oder null. at = Beginn der Sendung */
+export function matchTexts(topics, articles, at) {
+  const t0 = Date.parse(at), seen = new Set();
+  const A = articles.filter(a => { const d = Date.parse(a.at) - t0, neu = !seen.has(a.link); seen.add(a.link); return neu && d > -30 * 3600e3 && d < 4 * 3600e3; })
+    .map(a => ({ a, head: words(a.title + ' ' + new URL(a.link).pathname.split('/').at(-1)), body: words(a.text) }));
+  const has = (list, w) => list.some(x => same(w, x));
+  const rare = w => 0.3 + Math.log((A.length + 1) / (1 + A.filter(x => has(x.head, w) || has(x.body, w)).length));
+  const used = new Set();
+  return topics.map(t => {
+    const W = words(t).map(w => [w, rare(w)]), total = W.reduce((s, [, r]) => s + r, 0); let best = null;
+    for (const x of A) {
+      let score = 0, n = 0, inHead = 0;
+      for (const [w, r] of W) if (has(x.head, w)) { score += r; n++; inHead++; } else if (has(x.body, w)) { score += r * 0.85; n++; }
+      score /= total;
+      const sure = (n >= 2 && score >= 0.55) || (n >= 3 && inHead >= 2 && score >= 0.33) || (n >= 4 && score >= 0.45);
+      if (sure && !used.has(x.a.link) && (!best || score > best.score)) best = { score, a: x.a };
+    }
+    if (!best) return null;
+    used.add(best.a.link); return { text: best.a.text, link: best.a.link };
+  });
 }
 
-/* ---------- Mitteilungen ---------- */
-/** 21 Uhr: Themen der heutigen Tagesschau. null = noch nicht da; mit last: dann die Schlagzeilen von heute */
-export function dayMsg(news, day, last = false) {
-  const ok = news.topics?.day === day, list = ok ? news.topics.list : last ? news.items.filter(x => x.at && berlinDay(x.at) === day).map(x => x.title) : [];
-  if (!list.length) return null;
-  const n = 5, rest = list.length - n;
-  return { title: ok ? 'Das war heute wichtig' : 'Schlagzeilen von heute', body: list.slice(0, n).map(x => '• ' + x).join('\n') + (rest > 0 ? `\nund ${rest} ${rest === 1 ? 'weiteres' : 'weitere'}` : ''), url: '#/news', tag: 'news-tag' };
+/** Themen der letzten Sendung mit Texten. onlyDay: gibt es für diesen Tag noch keine Themen, kommt null (ohne die Artikel zu laden).
+ *  @param {typeof fetch} f @param {string | null} onlyDay */
+export async function loadNews(f = fetch, onlyDay = null) {
+  const get = async u => {
+    const r = await f(u, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`Tagesschau antwortet nicht (${r.status})`);
+    return r.text();
+  };
+  let topics;
+  try { topics = parseTopics(await get(FEEDS.topics)); } catch (e) { console.error('News', e); }
+  if (onlyDay && topics?.day !== onlyDay) return null;
+  if (!topics) throw new Error('Die Tagesschau ist gerade nicht erreichbar.');
+  // Fällt hier etwas aus, fehlen nur Texte
+  const got = await Promise.allSettled(ARTICLES.map(async u => parseArticles(await get(u))));
+  for (const x of got) if (x.status === 'rejected') console.error('News', x.reason);
+  const info = matchTexts(topics.list, got.flatMap(x => x.value || []), topics.at);
+  return { fetched: new Date().toISOString(), topics: { ...topics, info }, audio: null, items: [] }; // audio und items: nur noch für ältere App-Versionen
+}
+
+/* ---------- Mitteilung nach der 20-Uhr-Tagesschau ---------- */
+const cut = (s, max) => { const a = /^.{30,}?[.!?](?=\s|$)/.exec(s)?.[0] || s; return a.length <= max ? a : a.slice(0, max).replace(/\s+\S*$/, '') + ' …'; };
+/** Alle Themen; die ersten drei, zu denen es einen Text gibt, mit einem kurzen Satz dazu */
+export function dayMsg(news) {
+  const { list, info = [] } = news.topics; let left = 3;
+  const body = list.map((t, i) => '• ' + t + (info[i] && left-- > 0 ? '\n' + cut(info[i].text, 150) : '')).join('\n');
+  return { title: 'Die Themen der Tagesschau', body, url: '#/news', tag: 'news-tag' };
 }

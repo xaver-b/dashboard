@@ -84,11 +84,11 @@ async function planTomorrow(db: SupabaseClient, owner: string, day: string) {
   const msg = eveningMsg(day, base); return msg ? [msg] : [];
 }
 
-/** News. Ist noch nichts Frisches da, Fehler werfen: dann versucht es der nächste Lauf noch einmal. */
-async function newsMsgs(job: { last?: boolean }, day: string): Promise<Msg[]> {
-  const n = await loadNews(), m = dayMsg(n, day, job.last);
-  if (!m) throw new Error('noch keine frischen News');
-  return [m];
+/** Themen der Tagesschau. Sind sie noch nicht da, Fehler werfen: dann versucht es der nächste Lauf noch einmal. */
+async function newsMsgs(day: string): Promise<Msg[]> {
+  const n = await loadNews(fetch, day);
+  if (!n) throw new Error('Themen der Tagesschau sind noch nicht da');
+  return [dayMsg(n)];
 }
 
 async function tick() {
@@ -107,7 +107,7 @@ async function tick() {
     if (!got.length) continue;
     let ok = false;
     try {
-      const msgs = (job.type === 'msg' ? [job.msg] : job.type === 'newsDay' ? await newsMsgs(job, now.day) : await planTomorrow(db, owner, now.day)) as Msg[];
+      const msgs = (job.type === 'msg' ? [job.msg] : job.type === 'newsDay' ? await newsMsgs(now.day) : await planTomorrow(db, owner, now.day)) as Msg[];
       ok = true;
       for (const m of msgs) ok = (await sendAll(db, subs, m, job.ttl || 4 * 3600)) && ok;
     } catch (e) { console.error(job.key, e); ok = false; }

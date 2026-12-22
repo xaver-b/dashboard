@@ -12,7 +12,7 @@ import { finBalance } from '../lib/finance.js';
 import { fitState } from '../lib/fitness-data.js';
 import { nextTraining, daySlot, weekInfo } from '../lib/fitness.js';
 import * as news from '../lib/news.js';
-import { listenRow } from './news-parts.js';
+import './news.css';
 import { MODULES } from './index.js';
 import { ICONS, NAV_LABELS } from '../lib/nav.js';
 import './zukunft.css'; // Fortschrittsbalken in den Widgets
@@ -196,10 +196,10 @@ export default {
       return box(`${w.done} von ${w.target} diese Woche`, `${body}<div class="zk-bar" style="margin:12px 0 2px"><i style="width:${w.target ? Math.min(100, Math.round(w.done / w.target * 100)) : 0}%"></i></div>`);
     }
     function newsCard() {
-      const n = news.getNews();
-      const body = !n ? empty(news.state.loading ? 'Lädt…' : 'Noch keine News geladen', news.state.error || (news.wifiOnly() ? 'Öffne „News“, wenn du im WLAN bist.' : ''))
-        : `<div class="list">${n.items.slice(0, 3).map(x => `<a class="item" href="#/news"><span class="main"><span class="t">${esc(x.title)}</span><span class="s">${esc(x.ressort)}</span></span></a>`).join('')}</div>`;
-      return `<div class="card hm-news"><div class="card-h"><h2>News</h2><a href="#/news">Alle</a></div>${listenRow(n?.audio)}${body}</div>`;
+      const list = news.topics();
+      const body = !list.length ? empty(news.state.loading ? 'Lädt…' : 'Noch keine News geladen', news.state.error || (news.wifiOnly() ? 'Öffne „News“, wenn du im WLAN bist.' : ''))
+        : `<div class="list">${list.slice(0, 4).map(x => `<a class="item" href="#/news"><span class="main"><span class="t">${esc(x.title)}</span></span></a>`).join('')}</div>`;
+      return `<div class="card hm-news"><div class="card-h"><h2>Tagesschau</h2><a href="#/news">Alle</a></div>${body}</div>`;
     }
     function modulesCard() {
       const tiles = MODULES.filter(m => !['heute', 'mehr'].includes(m.id)).map(m =>

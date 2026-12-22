@@ -51,7 +51,7 @@ export default {
         : push.denied() ? `<p class="muted" style="margin:0">Mitteilungen sind gesperrt. ${isIOS ? 'Öffne die iPhone-Einstellungen → Mitteilungen → Dashboard und schalte „Mitteilungen erlauben“ ein.' : 'Erlaube sie im Browser über das Symbol links neben der Adresse.'} Danach die App neu öffnen.</p>`
         : on ? `<p class="small" style="margin:0 0 4px">Auf diesem Gerät eingeschaltet. Die Auswahl gilt für alle deine Geräte.</p>
           ${row('evening', 'Vertretungsplan um 18 Uhr', 'Was morgen ausfällt. Kommt nur, wenn am nächsten Tag Schule ist.')}
-          ${row('newsDay', 'News vom Tag um 21 Uhr', 'Die Themen der 20-Uhr-Tagesschau zum Nachlesen.')}
+          ${row('newsDay', 'Tagesschau um 20:30 Uhr', 'Die Themen der 20-Uhr-Tagesschau, zu einigen mit kurzem Text.')}
           ${row('todos', 'To-dos mit Uhrzeit', 'Am Fälligkeitstag zu der Uhrzeit, die du beim To-do einstellst.')}
           ${row('training', 'Training und Sport', 'Kurz bevor es losgeht.')}
           ${p.training ? `<label class="f"><span>Wie lange vor dem Training?</span><select id="st-lead">${[5, 10, 15, 30, 45, 60].map(n => `<option value="${n}" ${+p.lead === n ? 'selected' : ''}>${n} Minuten</option>`).join('')}</select></label>` : ''}
@@ -104,7 +104,7 @@ export default {
       <div class="card" id="st-cal"></div>
       <div class="card"><div class="card-h"><h2>News und mobile Daten</h2></div>
         <label class="check st-check"><input type="checkbox" id="st-wifi" ${wifiOnly() ? 'checked' : ''}><span>News nur im WLAN laden<small>Gilt nur auf diesem Gerät.</small></span></label>
-        <p class="small" style="margin:4px 0 0">${network() === 'unbekannt' ? 'Dieses Gerät verrät der App nicht, ob du im WLAN bist. Deshalb lädt dann nichts von selbst, und die App fragt dich vorher.' : 'Unterwegs lädt dann nichts, im WLAN geht es von selbst.'} Die News brauchen nur wenige Kilobyte. Eine Folge „100 Sekunden“ auf Spotify braucht etwa 2 MB, das regelst du in Spotify.</p></div>
+        <p class="small" style="margin:4px 0 0">${network() === 'unbekannt' ? 'Dieses Gerät verrät der App nicht, ob du im WLAN bist. Deshalb lädt dann nichts von selbst, und die App fragt dich vorher.' : 'Unterwegs lädt dann nichts, im WLAN geht es von selbst.'} Die News brauchen nur wenige Kilobyte.</p></div>
       <div class="card" id="st-sync"></div>
       <div class="card" id="st-crypt"></div>
 

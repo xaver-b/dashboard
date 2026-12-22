@@ -1,18 +1,24 @@
-// News: Schlagzeilen und Themen laden, unterwegs sparsam mit Daten umgehen. Angehört wird auf Spotify. Aufbereitet werden sie auf dem Server (Edge Function "news").
+// News: Themen der 20-Uhr-Tagesschau laden, unterwegs sparsam mit Daten umgehen. Aufbereitet werden sie auf dem Server (Edge Function "news").
 // Gespeichert wird nur auf diesem Gerät, nichts davon wird synchronisiert.
 import { callFunction } from './supabase.js';
 import { confirmBox, toast } from './ui.js';
 import { ls } from './util.js';
 
 const KEY = 'dash:news', WIFI = 'dash:news:wifi';
-/** „tagesschau in 100 Sekunden“ auf Spotify, die neueste Folge steht dort oben */
-export const SPOTIFY = 'https://open.spotify.com/show/4QwUbrMJZ27DpjuYmN4Tun';
 const FRESH = 20 * 60e3;
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
 const subs = new Set(), emit = () => subs.forEach(f => f());
 export const onNews = f => { subs.add(f); return () => subs.delete(f); };
 export const state = { loading: false, error: '' };
 export const getNews = () => ls.get(KEY, null);
+/** [{ title, text?, link? }] der letzten Sendung */
+export const topics = () => { const t = getNews()?.topics; return t ? t.list.map((title, i) => ({ title, ...t.info?.[i] })) : []; };
+/** Artikel verschwinden nach ein bis zwei Tagen aus den Feeds: schon geladene Texte derselben Sendung behalten */
+export function keepTexts(old, now) {
+  if (!now?.topics || old?.topics?.day !== now.topics.day) return now;
+  const had = new Map(old.topics.list.map((t, i) => [t, old.topics.info?.[i]]));
+  return { ...now, topics: { ...now.topics, info: now.topics.list.map((t, i) => now.topics.info?.[i] || had.get(t) || null) } };
+}
 
 /* ---------- Nur im WLAN ---------- */
 export const wifiOnly = () => ls.get(WIFI, false) === true;
@@ -36,7 +42,7 @@ export async function refresh({ auto = false } = {}) {
   if (auto) { if (!autoOk() || Date.now() - Date.parse(getNews()?.fetched || 0) < FRESH) return; }
   else if (!await mayLoad()) return;
   state.loading = true; state.error = ''; emit();
-  try { ls.set(KEY, DEMO ? demoNews() : await callFunction('news', {})); }
+  try { ls.set(KEY, keepTexts(getNews(), DEMO ? demoNews() : await callFunction('news', {}))); }
   catch (e) { state.error = e.message || 'Die News konnten nicht geladen werden.'; }
   state.loading = false; emit();
 }
@@ -45,6 +51,6 @@ export async function refresh({ auto = false } = {}) {
 export function clearNews() { ls.del(KEY); ls.del(WIFI); }
 
 function demoNews() {
-  const t = h => new Date(Date.now() - h * 3600e3).toISOString(), it = (ressort, n, h) => ({ ressort, title: `Beispiel-Schlagzeile ${n} aus dem Bereich ${ressort}`, text: 'Hier steht ein kurzer Text der Redaktion, damit man schon weiß, worum es geht.', link: 'https://www.tagesschau.de/', at: t(h) });
-  return { fetched: t(0), audio: { at: t(1), dur: 112 }, topics: { day: t(20).slice(0, 10), list: ['Erstes Beispielthema', 'Zweites Beispielthema mit einem etwas längeren Titel', 'Drittes Beispielthema'] }, items: [it('Inland', 1, 1), it('Ausland', 2, 2), it('Wirtschaft', 3, 5), it('Wissen', 4, 20)] };
+  const x = { text: 'Hier steht ein kurzer Text der Redaktion, damit man schon weiß, worum es geht. Er ist meistens ein bis zwei Sätze lang.', link: 'https://www.tagesschau.de/' };
+  return { fetched: new Date().toISOString(), topics: { day: new Date(Date.now() - 864e5).toISOString().slice(0, 10), list: ['Erstes Beispielthema', 'Zweites Beispielthema mit einem etwas längeren Titel', 'Drittes Beispielthema', 'Viertes Beispielthema'], info: [x, null, x, null] } };
 }
