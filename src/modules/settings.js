@@ -7,7 +7,8 @@ import { addSub, removeSub, refreshSub, lastLoaded } from '../lib/cal-subs.js';
 import { fromApple, deleteFromApple } from '../lib/apple-entries.js';
 import { openColors } from './cal-colors.js';
 import { GLASS_COLORS } from '../lib/glass.js';
-import { status, sync, pendingCount, exportAll, getDoc, putDoc, onChange } from '../lib/store.js';
+import { saveBackup, lastBackup } from '../lib/backup.js';
+import { status, sync, pendingCount, importMissing, getDoc, putDoc, onChange } from '../lib/store.js';
 import { getThemePref, setThemePref, getGlassColor, setGlassColor, onTheme } from '../lib/theme.js';
 import { detectLegacy, parseAbi, parseFin, saveFin } from '../lib/importer.js';
 import { cryptCard, openPassword } from './crypt-ui.js';
@@ -131,7 +132,12 @@ export default {
 
       <div class="card"><div class="card-h"><h2>Konto</h2></div>
         <p class="muted" style="margin:0">Angemeldet als <b id="st-mail">${esc(email)}</b></p>
-        <div class="btn-row"><button class="btn ghost" data-export>Alle Daten exportieren</button><button class="btn ghost" data-logout>Abmelden</button></div></div>
+        <div class="btn-row"><button class="btn ghost" data-logout>Abmelden</button></div></div>
+
+      <div class="card"><div class="card-h"><h2>Backup</h2></div>
+        <p class="muted" style="margin:0">Sichert alle Einträge in einer Datei. ${lastBackup() ? `Zuletzt am ${esc(new Date(lastBackup() + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }))}.` : 'Du hast noch keins.'} Einmal im Monat erinnert dich die Startseite daran.</p>
+        <p class="small">Die Datei ist nicht verschlüsselt. Heb sie nur dort auf, wo niemand sonst hinkommt.</p>
+        <div class="btn-row"><button class="btn ghost" data-restore>Zurückholen</button><button class="btn" data-export>Jetzt sichern</button></div><input type="file" id="st-bk" accept=".json,application/json" hidden></div>
       </div>`;
       paintTheme(); paintPush(); paintCal(); paintSync(); paintCrypt = cryptCard(root.querySelector('#st-crypt'));
     }
@@ -171,10 +177,9 @@ export default {
       else if (b.hasAttribute('data-place')) { setPlace(null); location.hash = '#/heute'; }
       else if (b.hasAttribute('data-install') && install.event) { install.event.prompt(); install.event = null; }
       else if (b.hasAttribute('data-export')) {
-        const blob = new Blob([JSON.stringify(exportAll(), null, 2)], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `dashboard-backup-${new Date().toISOString().slice(0, 10)}.json`;
-        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        if (await saveBackup()) { toast('Backup gesichert'); paint(); }
       }
+      else if (b.hasAttribute('data-restore')) root.querySelector('#st-bk').click();
       else if (b.hasAttribute('data-logout')) { if (await confirmBox('Abmelden?', 'Die lokal gespeicherten Daten auf diesem Gerät werden entfernt. In deinem Konto bleibt alles erhalten.', 'Abmelden', false)) await logout(); }
     });
     async function logout() {
@@ -190,13 +195,19 @@ export default {
     // Farbe schon beim Ziehen im Farbwähler zeigen; die Karte erst danach neu zeichnen, sonst schließt sich der Wähler
     let picking = false;
     root.addEventListener('input', e => { if (e.target.id === 'st-glass') { picking = true; setGlassColor(e.target.value); picking = false; } });
-    root.addEventListener('change', e => {
+    root.addEventListener('change', async e => {
       if (e.target.id === 'st-glass') { setGlassColor(e.target.value); return; }
       if (e.target.dataset.cal) { setCalPrefs({ [e.target.dataset.cal]: e.target.checked }); return; }
       if (e.target.id === 'st-f1') { setCalPrefs({ f1: e.target.value }); paintCal(); refreshF1().then(() => root.isConnected && paintCal()); return; }
       if (e.target.id === 'st-wifi') { setWifiOnly(e.target.checked); return; }
       if (e.target.dataset.push) { push.setPrefs({ [e.target.dataset.push]: e.target.checked }); if (e.target.dataset.push === 'training') paintPush(); return; }
       if (e.target.id === 'st-lead') { push.setPrefs({ lead: +e.target.value }); return; }
+      if (e.target.id === 'st-bk') {
+        const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+        if (!(await confirmBox('Backup zurückholen?', 'Ergänzt alles, was hier fehlt, auch früher Gelöschtes. Was du schon hast, bleibt unverändert.', 'Zurückholen', false))) return;
+        let n = null; try { n = importMissing(JSON.parse(await f.text())); } catch {}
+        return toast(n == null ? 'Diese Datei ist kein Dashboard-Backup' : n ? `${n} Einträge zurückgeholt` : 'Es fehlt nichts, alles ist schon da');
+      }
       if (e.target.id !== 'st-fin') return;
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       const rd = new FileReader();

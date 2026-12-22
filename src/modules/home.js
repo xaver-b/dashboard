@@ -5,6 +5,7 @@ import { eventsBetween, allCalendars, eventsOn, colorVars, LESSON_VARS, examCat,
 import { isSchoolFree, ensureHolidays, onHolidaysChange } from '../lib/holidays.js';
 import { loadWeather, peekWeather, getPlace, setPlace, searchPlace, locate, wmo } from '../lib/weather.js';
 import { todoRow, toggleTodo, editTodo, sortTodos } from './todos.js';
+import { backupHint, saveBackup, snoozeBackup } from '../lib/backup.js';
 import { upcomingExams, editExam, lessonsOn, periodTimes } from './schedule.js';
 import { vData, myCodes, entries as vEntries, kindOf, KIND, hours as vHours } from '../lib/vertretung.js';
 import { habitsActive, habitRow, toggleHabit, isDone, journalQs } from './habits.js';
@@ -287,6 +288,7 @@ export default {
       const tray = editing ? `<div class="hm-tray"><p class="section-title">Weitere Widgets</p><div class="hm-tray-list">${L.hidden.map(id => `<button class="chip" data-wadd="${id}">+ ${esc(WIDGETS[id].name)}</button>`).join('') || '<span class="small">Alle Widgets sind schon auf der Startseite.</span>'}</div></div>` : '';
       root.innerHTML = `<div class="hm${intro && !editing ? ' hm-intro' : ''}${editing ? ' hm-editing' : ''}" style="--el:${el}ms">
         <div style="--i:0">${head()}</div>
+        ${backupHint() && !editing ? `<div class="hm-line hm-backup"><span><b>${backupHint()}</b></span><span class="hm-backup-b"><button class="btn ghost small" data-bk-later>Später</button><button class="btn small" data-bk>Jetzt sichern</button></span></div>` : ''}
         <div class="hm-grid">${blocks || (editing ? '' : empty('Keine Widgets', 'Tippe oben auf ⋯, um welche hinzuzufügen'))}</div>${tray}</div>`;
     }
     const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, zukunft: zukunftCard, fitness: fitnessCard, news: newsCard, module: modulesCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
@@ -400,6 +402,8 @@ export default {
       else if (b.dataset.exam) editExam(b.dataset.exam);
       else if (b.hasAttribute('data-newtodo')) editTodo(null, { due: td });
       else if (b.hasAttribute('data-newexam')) editExam(null);
+      else if (b.hasAttribute('data-bk-later')) snoozeBackup();
+      else if (b.hasAttribute('data-bk')) saveBackup().then(ok => ok && toast('Backup gesichert'));
       else if (b.hasAttribute('data-wsearch')) wSearch();
       else if (b.hasAttribute('data-wloc')) { try { setPlace(await locate()); getWeather(); } catch (err) { toast(err.message); } }
       else if (b.hasAttribute('data-wchange')) { setPlace(null); weather = null; paint(); }

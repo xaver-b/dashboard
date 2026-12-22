@@ -205,6 +205,15 @@ Unter **Einstellungen → Kalender** kannst du Ferien, Geburtstage und Formel 1 
 Farben änderst du unter der Monatsansicht oder in den Einstellungen über **Farben ändern**.
 Eine Verbindung zu Apple gibt es nicht mehr. Was am Anfang übernommen wurde, kannst du in den Einstellungen auf einmal löschen.
 
+## Lernplan
+
+Trag unter **Stundenplan → Klausuren & Termine** eine Prüfung ein und tippe auf **Lernplan erstellen**. Schreib die Themen auf (eins pro Zeile), gib an, wie gut du sie kannst und wie lange du pro Tag lernen willst. Daraus werden Hausaufgaben für jeden Lerntag.
+Hast du etwas verpasst, tippe unter der Prüfung auf den Lernplan und dann auf **Neu verteilen**. Erledigtes bleibt stehen.
+
+## Backup
+
+**Einstellungen → Backup → Jetzt sichern**. Die Datei ist nicht verschlüsselt, also gut aufheben. **Zurückholen** ergänzt nur, was fehlt.
+
 ## Buchungen wiederholen
 
 Trag die Ausgabe oder Einnahme ganz normal über das **+** ein und wähle bei **Wiederholen**, wie oft (jede Woche bis jedes Jahr). Ab dann wird sie am richtigen Tag von selbst gebucht, sobald du die App öffnest.

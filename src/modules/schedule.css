@@ -46,3 +46,21 @@
 .vk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin: 12px 0; }
 .vk { display: flex; align-items: center; gap: 8px; padding: 10px 12px; min-height: 44px; border-radius: 12px; background: var(--surface-2); font-weight: 500; cursor: pointer; }
 .vk input { width: 18px; height: 18px; flex: none; }
+
+/* Lernplan */
+.lp-wrap { border-bottom: 1px solid var(--line); }
+.lp-wrap:last-child, .list .lp-wrap .item { border-bottom: 0; }
+.lp-line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 4px 10px 26px; border: 0; background: none; color: var(--ink-2); font-size: 14px; font-weight: 500; text-align: left; }
+.lp-line > span:first-child { flex: 1; }
+.lp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lp-chips .chip { border: 0; min-height: 40px; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+.lp div.f > span { display: block; }
+.lp-t { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.lp-t b { flex: 1 1 130px; font-weight: 500; overflow-wrap: anywhere; }
+.lp-t .seg button { padding-inline: 12px; }
+.lp-sport { margin-top: 12px; }
+.lp-pre { margin-top: 16px; padding: 14px 16px; border-radius: var(--r-inner); background: var(--surface-2); font-size: 14px; }
+.lp-pre > div { display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+.lp-pre > b { display: block; margin-bottom: 8px; font-size: 16px; }
+.lp-d { flex: none; width: 92px; color: var(--ink-2); } .lp-pre small { color: var(--ink-2); }
+.lp .lp-none { margin-top: 16px; }

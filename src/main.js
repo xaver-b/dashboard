@@ -6,7 +6,7 @@ import { refreshF1 } from './lib/calendar.js';
 import { refreshSubs } from './lib/cal-subs.js';
 import { bookSubs } from './lib/fin-subs.js';
 import { sb, isConfigured, getConfig, savedUser } from './lib/supabase.js';
-import { initStore, sync, syncIfDue, onChange, status, clearStore, isLocked, pendingCount, persistNow } from './lib/store.js';
+import { initStore, sync, syncOnOpen, onChange, status, clearStore, isLocked, pendingCount, persistNow } from './lib/store.js';
 import { applyTheme, currentTheme, setThemePref, onTheme } from './lib/theme.js';
 import { ICONS, NAV_LABELS, RICH_EXTRA, positionNavIndicator, wireNavIndicator } from './lib/nav.js';
 import { MODULES, TABBAR, preloadModules } from './modules/index.js';
@@ -208,7 +208,7 @@ function start(user = null) {
   onChange(t => { if (t === '_status' && status.state !== 'syncing' && isLocked()) { persistNow(); location.reload(); } });
   renderShell();
   wireRefresh();
-  syncIfDue().then(() => { bookSubs(); setTimeout(() => { refreshF1().then(refreshSubs).catch(e => console.warn('Kalender', e)); }, 3000); });
+  syncOnOpen().then(() => { bookSubs(); setTimeout(() => { refreshF1().then(refreshSubs).catch(e => console.warn('Kalender', e)); }, 3000); });
   // Übrige Bereiche im Hintergrund laden, wenn die Startseite steht: Wechsel gehen dann ohne Warten
   setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { preloadModules(); loadVoice().catch(() => {}); if (!DEMO) import('./lib/push.js').then(p => p.keepAlive()).catch(() => {}); }), 1200);
 }

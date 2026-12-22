@@ -153,3 +153,6 @@
 .hm-fit { display: block; color: inherit; text-decoration: none; }
 .hm-fit-t { font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; }
 .hm-fit-s { font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+
+.hm .hm-backup { align-items: center; flex-wrap: wrap; margin-bottom: 14px; cursor: default; padding-block: 12px; }
+.hm-backup-b { display: flex; gap: 8px; }

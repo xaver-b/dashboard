@@ -151,3 +151,20 @@ test('App und Datenbank schützen dieselben Einträge', () => {
   for (const id of ['settings', 'schedule_times', 'vertretungen', 'vertretung_kurse', 'push_prefs', 'fit_v_1', 'abi', 'crypt', 'home_layout']) assert.ok(!isSecret('docs', id), id);
 });
 test.after(() => { globalThis.setInterval = realInterval; });
+test('Backup zurückholen ergänzt nur, was fehlt', async () => {
+  const a = await device(); globalThis.localStorage = a.store;
+  const m = await a.boot();
+  m.put('todos', 'bk1', { title: 'neu' }); m.put('todos', 'bk2', { title: 'weg' }); m.remove('todos', 'bk2');
+  const file = { exported: 'x', todos: [{ id: 'bk1', data: { title: 'alt' } }, { id: 'bk2', data: { title: 'weg' } }, { id: 'bk3', data: { title: 'fehlt' } }, { id: 5 }, null], docs: [{ id: 'crypt', data: { value: 1 } }] };
+  assert.equal(m.importMissing(file), 2);
+  assert.equal(m.get('todos', 'bk1').title, 'neu'); assert.equal(m.get('todos', 'bk2').title, 'weg'); assert.equal(m.get('todos', 'bk3').title, 'fehlt');
+  assert.equal(m.importMissing(file), 0); assert.equal(m.importMissing({ tx: [] }), null); assert.equal(m.importMissing(null), null);
+});
+test('Beim Öffnen wird abgeglichen, aber nicht ständig', async () => {
+  const a = await device(), b = await device();
+  await a.sync(); await b.put('todos', 'auf1', { title: 'vom anderen Gerät' }); await b.sync();
+  globalThis.localStorage = a.store; const m = await a.boot();
+  await m.syncOnOpen(); assert.equal(m.get('todos', 'auf1'), null); // vor Sekunden erst abgeglichen
+  m.status.last = new Date(Date.now() - 5 * 60e3).toISOString();
+  await m.syncOnOpen(); assert.equal(m.get('todos', 'auf1').title, 'vom anderen Gerät');
+});

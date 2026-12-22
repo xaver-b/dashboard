@@ -6,6 +6,7 @@ import { onChange } from '../lib/store.js';
 import { FEEDBACK, dayPlan, daySlot, dayStatus, nextTraining, weekInfo, targetText, loadText, loadsFor, versionFor, sickPeriods, mondayOf, shiftDay, diffDays, standing } from '../lib/fitness.js';
 import { fitState, saveLog, removeLog, saveWeight, removeWeight, saveBest, removeBest, saveVersion, currentVersion, endSick, removeSick } from '../lib/fitness-data.js';
 import { setupView, onceSheet, occurrenceSheet, sickSheet, num, bestFields, readBest } from './fitness-setup.js';
+import { timerOn, setTimer, startRest, startHold, stopTimer, leaveTimer } from './fitness-timer.js';
 import './zukunft.css'; // Fortschrittsbalken
 import './fitness.css';
 
@@ -45,14 +46,14 @@ export default {
     const done = t => t.items.reduce((a, i) => a + i.done.filter(Boolean).length, 0);
     const all = t => t.items.reduce((a, i) => a + i.done.length, 0);
 
-    function exercise(it, i, edit, prof) {
+    function exercise(it, i, edit, prof, live) {
       const L = it.load ? loadsFor(it.load, prof) : [], k = L.indexOf(it.kg), move = edit && L.length > 1;
       const btn = (n, sign, label) => `<button class="icon-btn" data-kg="${i}" data-to="${L[n] ?? ''}" ${L[n] == null ? 'disabled' : ''} aria-label="${label}">${sign}</button>`;
       return `<div class="ft-ex ${it.done.every(Boolean) ? 'done' : ''}"><div class="ft-ex-h"><b>${esc(it.name)}</b><span class="ft-target num">${esc(targetText(it))}</span></div>
         ${it.load ? `<div class="ft-load">${move ? btn(k - 1, '−', 'Weniger Gewicht') : ''}<span class="num">${esc(loadText(it.load, it.kg))}${it.per ? ' ' + esc(it.per) : ''}</span>${move ? btn(k + 1, '+', 'Mehr Gewicht') : ''}</div>` : ''}
         <p class="small">${esc(it.hint)}${it.tempo ? ` <b>Tempo: ${esc(it.tempo)}</b>` : ''}${it.sets > 1 ? ` Pause: ${it.rest} Sek.` : ''}${it.pair ? ` Im Wechsel mit „${esc(it.pair)}“.` : ''}</p>
         ${it.why ? `<p class="ft-why ${esc(it.dir)}">${it.dir === 'up' ? '↑ ' : it.dir === 'down' ? '↓ ' : it.dir === 'hold' ? '= ' : ''}${esc(it.why)}</p>` : ''}
-        <div class="ft-sets">${it.done.map((x, n) => `<button class="ft-set num ${x ? 'on' : ''}" data-set="${i}:${n}" ${edit ? '' : 'disabled'} aria-pressed="${x}" aria-label="${esc(it.name)}, Satz ${n + 1}">${x ? '✓' : n + 1}</button>`).join('')}</div></div>`;
+        <div class="ft-sets">${it.done.map((x, n) => `<button class="ft-set num ${x ? 'on' : ''}" data-set="${i}:${n}" ${edit ? '' : 'disabled'} aria-pressed="${x}" aria-label="${esc(it.name)}, Satz ${n + 1}">${x ? '✓' : n + 1}</button>`).join('')}${live && it.unit !== 'wdh' && !it.done.every(Boolean) ? `<button class="btn ghost small ft-hold" data-hold="${i}">▶ ${it.reps} ${it.unit === 'sec' ? 'Sek.' : 'Min.'} starten</button>` : ''}</div></div>`;
     }
     function trainingCard(t, d) {
       const n = done(t), m = all(t), fertig = t.status === 'fertig', edit = canEdit(d) && !fertig, prof = versionFor(fitState().versions, d < today() ? d : today())?.profile || {};
@@ -62,9 +63,10 @@ export default {
         ${fertig ? `<p class="ft-done"><b>Training geschafft</b>${t.feedback ? ` · ${esc(FEEDBACK[t.feedback] || '')}` : ''}${canEdit(d) ? ' <button class="link" data-reopen>Ändern</button>' : ''}</p>` : ''}
         ${(t.notes || []).length && !fertig ? `<div class="ft-notes">${t.notes.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
         ${(t.warm || []).length ? `<details ${fertig || n ? '' : 'open'}><summary>Aufwärmen, 5 Minuten</summary>${li(t.warm)}</details>` : ''}
-        <div class="ft-exs">${t.items.map((it, i) => exercise(it, i, edit, prof)).join('') || empty('Keine passende Übung gefunden', 'Prüf dein Equipment und deine Beschwerden in den Einstellungen.')}</div>
+        <div class="ft-exs">${t.items.map((it, i) => exercise(it, i, edit, prof, edit && d === today())).join('') || empty('Keine passende Übung gefunden', 'Prüf dein Equipment und deine Beschwerden in den Einstellungen.')}</div>
         ${(t.cool || []).length ? `<details><summary>Zum Schluss, 3 Minuten</summary>${li(t.cool)}</details>` : ''}
         ${edit ? '<button class="btn block" data-finish>Training abschließen</button>' : d > today() ? '<p class="small">Vorschau. Abhaken geht erst an diesem Tag.</p>' : ''}
+        ${edit && d === today() ? `<button class="link ft-timer-sw" data-timer>Pausen-Uhr ist ${timerOn() ? 'an' : 'aus'}</button>` : ''}
         <p class="small ft-safe">Hör 1 bis 2 Wiederholungen auf, bevor nichts mehr geht. Bei Schmerzen, Schwindel oder Atemnot sofort aufhören.</p></div>`;
     }
     function paintDay() {
@@ -149,6 +151,16 @@ export default {
       const log = structuredClone({ status: 'offen', ...t }); fn(log);
       if (log.status !== 'fertig' && !log.touched && !done(log)) removeLog(d); else saveLog(d, log);
     }
+    /** Satz abhaken; danach läuft die Pause, solange noch etwas offen ist */
+    function tick(d, i, n) {
+      let on = false;
+      editLog(d, log => { on = log.items[i].done[n] = !log.items[i].done[n]; });
+      if (d !== today() || !timerOn()) return;
+      const t = dayPlan(fitState(), d).training, it = t?.items[i];
+      if (!on || !it || done(t) === all(t)) return stopTimer();
+      const left = x => !x.done.every(Boolean), pair = t.items.find(x => x.name === it.pair && left(x)), next = pair || (left(it) ? it : t.items.slice(i + 1).find(left) || t.items.find(left));
+      startRest(it.rest || 60, next?.name);
+    }
     function finish(d) {
       const t = dayPlan(fitState(), d).training; if (!t) return;
       if (!done(t)) return toast('Hake zuerst mindestens einen Satz ab');
@@ -159,7 +171,7 @@ export default {
       s.el.onclick = e => {
         const b = e.target.closest('[data-fb]'); if (!b) return;
         const pain = s.el.querySelector('[data-pain]').checked; s.close();
-        editLog(d, log => { log.status = 'fertig'; log.feedback = b.dataset.fb; log.pain = pain; });
+        editLog(d, log => { log.status = 'fertig'; log.feedback = b.dataset.fb; log.pain = pain; }); stopTimer();
         toast(pain ? 'Gespeichert. Schone die Stelle, und geh zum Arzt, wenn es nicht besser wird' : 'Stark! Training gespeichert');
       };
     }
@@ -173,7 +185,12 @@ export default {
       }
       else if (x.go != null) { day = x.go && x.go !== today() ? x.go : null; tab = 'heute'; paint(); window.scrollTo(0, 0); }
       else if (x.week) { week = shiftDay(week || mondayOf(today()), +x.week); paint(); }
-      else if (x.set) { const [i, n] = x.set.split(':').map(Number); editLog(d, log => { log.items[i].done[n] = !log.items[i].done[n]; }); root.querySelector(`[data-set="${x.set}"]`)?.focus({ preventScroll: true }); }
+      else if (x.set) { const [i, n] = x.set.split(':').map(Number); tick(d, i, n); root.querySelector(`[data-set="${x.set}"]`)?.focus({ preventScroll: true }); }
+      else if (x.hold) {
+        const i = +x.hold, it = dayPlan(s, d).training?.items[i]; if (!it) return;
+        startHold(it.unit === 'min' ? it.reps * 60 : it.reps, it.uni, () => { const n = dayPlan(fitState(), d).training?.items[i]?.done.indexOf(false); if (n >= 0) tick(d, i, n); });
+      }
+      else if (b.hasAttribute('data-timer')) { setTimer(!timerOn()); paint(); }
       else if (x.kg) editLog(d, log => { log.items[+x.kg].kg = +x.to; log.touched = true; });
       else if (b.hasAttribute('data-finish')) finish(d);
       else if (b.hasAttribute('data-reopen')) editLog(d, log => { log.status = 'offen'; log.touched = true; });
@@ -188,6 +205,6 @@ export default {
     // Während der Einrichtung nicht neu zeichnen, sonst gehen Eingaben verloren
     const off = onChange((t, src) => { if (t === 'docs' && src !== 'status' && !(setup && (src === 'local' || setup.touched()))) paint(); });
     paint();
-    return () => off();
+    return () => { off(); leaveTimer(); };
   }
 };

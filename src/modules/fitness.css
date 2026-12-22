@@ -91,3 +91,15 @@ label.ft-field, label.ft-field .ft-label { display: block; }
 .ft-check { display: flex; margin-top: 16px; }
 .ft-stack { display: grid; gap: 8px; margin: 14px 0; } .ft-stack .btn { min-height: 48px; }
 .ft-save { margin-top: 16px; }
+
+/* Pausen- und Haltezeit-Uhr */
+.ft-hold { align-self: center; min-height: 40px; }
+.ft-train .ft-timer-sw { margin-top: 14px; font-size: 14px; min-height: 32px; }
+.ft-timer { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 40; transform: translateX(-50%); width: min(460px, calc(100vw - 24px)); display: flex; align-items: center; gap: 8px; padding: 12px 14px 15px; border-radius: var(--r-inner); background: var(--surface); color: var(--ink); box-shadow: 0 10px 34px rgba(0, 0, 0, .3), 0 0 0 1px var(--line); overflow: hidden; }
+.ft-timer-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ft-timer-t span { font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-timer-t b { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.ft-timer .btn { flex: none; min-height: 44px; }
+.ft-timer > i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); }
+body:has(> .ft-timer) #toast { bottom: calc(172px + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { .ft-timer { bottom: 28px; } body:has(> .ft-timer) #toast { bottom: 120px; } }

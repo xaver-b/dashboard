@@ -38,10 +38,10 @@ export function initStore({ demo = false, user = null } = {}) {
   dropUnread();
   status.last = ls.get('dash:lastsync', null);
   if (!demo) {
-    // Automatisch nur alle 2 Stunden herunterladen; Hochladen passiert nach Änderungen (3 s Pause) und beim Verlassen.
-    window.addEventListener('online', () => { if (pendingCount()) upload(); });
+    // Herunterladen bei jedem Öffnen, bei offener App alle 2 Stunden; Hochladen passiert nach Änderungen (3 s Pause) und beim Verlassen.
+    window.addEventListener('online', () => syncIfDue());
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') syncIfDue();
+      if (document.visibilityState === 'visible') syncOnOpen();
       else { persistNow(); if (pendingCount()) upload(); }
     });
     window.addEventListener('pagehide', () => { persistNow(); if (pendingCount()) upload(); });
@@ -224,7 +224,8 @@ function queue(table, id, old) {
 const scheduleFlush = debounce(() => upload(), 3000);
 
 const SYNC_EVERY = 2 * 60 * 60 * 1000;
-const isDue = () => !status.last || Date.now() - new Date(status.last).getTime() > SYNC_EVERY;
+let openDue = false; // seit dem Öffnen noch nicht abgeglichen (z. B. weil kein Netz da war)
+const isDue = () => openDue || !status.last || Date.now() - new Date(status.last).getTime() > SYNC_EVERY;
 /** Vollständiger Sync nur, wenn der letzte länger als 2 Stunden her ist; sonst nur Ausstehendes hochladen. */
 export function syncIfDue() {
   if (localOnly) return Promise.resolve();
@@ -232,12 +233,22 @@ export function syncIfDue() {
   return pendingCount() ? upload() : Promise.resolve();
 }
 
+/** App geöffnet oder wieder in den Vordergrund geholt: abgleichen, bei schnellem Hin und Her höchstens einmal pro Minute */
+export async function syncOnOpen() {
+  if (localOnly) return;
+  if (status.last && Math.abs(Date.now() - new Date(status.last).getTime()) < 60000) return syncIfDue();
+  openDue = true;
+  await sync();
+  // Direkt nach dem Aufwachen ist das Netz am Handy oft noch nicht da
+  if (openDue && status.state === 'error') setTimeout(() => { if (openDue && document.visibilityState === 'visible') syncIfDue(); }, 4000);
+}
+
 export const pendingCount = () => Object.keys(outbox).length;
 
 let running = null;
 /** Nur hochladen (kein Herunterladen). */
 export function upload() { return run(false); }
-/** Hochladen + Herunterladen (Sync-Knopf, alle 2 Stunden). */
+/** Hochladen + Herunterladen (Sync-Knopf, beim Öffnen, alle 2 Stunden). */
 export function sync() { return run(true); }
 function run(full) {
   if (localOnly) { setStatus('local'); return Promise.resolve(); }
@@ -249,7 +260,7 @@ function run(full) {
       wantMerge = false; if (full) wantPull = false;
       const err = await flush();
       if (full) {
-        if (await pull()) { status.last = new Date().toISOString(); ls.set('dash:lastsync', status.last); }
+        if (await pull()) { openDue = false; status.last = new Date().toISOString(); ls.set('dash:lastsync', status.last); }
         else wantPull = true;
         if (cryptMeta() && !isLocked() && !cryptDone()) await encryptRest();
       }
@@ -372,4 +383,23 @@ export function exportAll() {
   const o = { exported: new Date().toISOString() };
   for (const t of TABLES) o[t] = [...rows[t].values()].filter(r => !r.deleted && !(t === 'docs' && r.id === 'crypt'));
   return o;
+}
+/** Backup zurückholen: ergänzt nur, was fehlt. Vorhandenes bleibt, wie es ist. Gibt die Anzahl zurück, null = keine Backup-Datei. */
+export function importMissing(o) {
+  if (!o || typeof o !== 'object' || !TABLES.some(t => Array.isArray(o[t]))) return null;
+  let n = 0;
+  for (const t of TABLES) {
+    let hit = false;
+    for (const r of Array.isArray(o[t]) ? o[t] : []) {
+      if (!r || typeof r.id !== 'string' || !r.id || r.id.length > 200 || !r.data || typeof r.data !== 'object' || isEnc(r.data) || (t === 'docs' && ['crypt', 'backup'].includes(r.id))) continue;
+      const old = rows[t].get(r.id); if (old && !old.deleted) continue;
+      const k = t + '|' + r.id;
+      if (!(k in outbox)) bases[k] = old ? { data: old.data, deleted: !!old.deleted, updated_at: old.updated_at } : null;
+      rows[t].set(r.id, { id: r.id, data: r.data, deleted: false, updated_at: new Date().toISOString() });
+      outbox[k] = Date.now() + ++rev / 1000; hit = true; n++;
+    }
+    if (hit) { save(t); emit(t, 'local'); }
+  }
+  if (n) { persistNow(); if (!localOnly) scheduleFlush(); }
+  return n;
 }
