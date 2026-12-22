@@ -1,10 +1,9 @@
-import { esc, today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween, WD, compactMQ, safeImg, debounce } from '../lib/util.js';
+import { esc, today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween, WD, compactMQ, safeImg } from '../lib/util.js';
 import { empty, toast } from '../lib/ui.js';
 import { list, get, getDoc, putDoc, onChange, whenIdle } from '../lib/store.js';
 import { eventsBetween, allCalendars, eventsOn, colorVars, LESSON_VARS, examCat, examColor, examTitle } from '../lib/calendar.js';
 import { isSchoolFree, ensureHolidays, onHolidaysChange } from '../lib/holidays.js';
 import { loadWeather, peekWeather, getPlace, setPlace, searchPlace, locate, wmo } from '../lib/weather.js';
-import { publishWidgetData } from '../lib/summary.js';
 import { todoRow, toggleTodo, editTodo, sortTodos } from './todos.js';
 import { upcomingExams, editExam, lessonsOn, periodTimes } from './schedule.js';
 import { vData, myCodes, entries as vEntries, kindOf, KIND, hours as vHours } from '../lib/vertretung.js';
@@ -266,7 +265,6 @@ export default {
       if (queued) return; queued = true;
       setTimeout(() => { if (queued) whenIdle('home', () => { if (queued && !dragging) paint(); queued = false; }); }, 0);
     }
-    const publish = debounce(() => { if (alive) publishWidgetData(events); }, 1500);
     function paint() {
       queued = false;
       if (!alive) return;
@@ -414,12 +412,12 @@ export default {
       const cals = allCalendars();
       calColors = Object.fromEntries(cals.map(c => [c.href, c.color])); calNames = Object.fromEntries(cals.map(c => [c.href, c.name]));
     }
-    loadEv(); publish();
+    loadEv();
     paint();
     getWeather();
     ensureHolidays();
     // Eigene Änderungen (Antippen) sofort zeigen, Änderungen vom Server gesammelt
-    const off = onChange((t, src) => { if (t === 'docs' || t === 'exams') loadEv(); if (t !== '_status' && !dragging && !root.querySelector('#w-q:focus')) { src === 'remote' ? paintSoon() : paint(); publish(); } });
+    const off = onChange((t, src) => { if (t === 'docs' || t === 'exams') loadEv(); if (t !== '_status' && !dragging && !root.querySelector('#w-q:focus')) { src === 'remote' ? paintSoon() : paint(); } });
     // Nur laden, wenn das Widget auch zu sehen ist (spart Daten)
     const offNews = news.onNews(() => { if (getLayout(mode()).order.includes('news') && !root.querySelector('#w-q:focus')) paintSoon(); });
     if (getLayout(mode()).order.includes('news')) news.refresh({ auto: true });

@@ -1,5 +1,5 @@
 // Versteht kurze deutsche Sätze ("Mathe Hausaufgabe Seite 42 bis morgen") und macht daraus Einträge.
-// Wird von der App (Mikrofon-Knopf) UND vom Server (Siri-Kurzbefehl) benutzt – ohne KI, ohne Kosten.
+// Wird vom Mikrofon-Knopf in der App benutzt – ohne KI, ohne Kosten.
 
 const WD = ['sonntag', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag'];
 const WD_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];

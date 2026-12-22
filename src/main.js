@@ -1,24 +1,25 @@
 import './app.css';
 import { $, $$, esc, ls, today } from './lib/util.js';
-import { toast, closeAllSheets } from './lib/ui.js';
+import { toast, closeAllSheets, confirmBox } from './lib/ui.js';
 import './lib/install.js';
 import { refreshF1 } from './lib/calendar.js';
 import { refreshSubs } from './lib/cal-subs.js';
 import { bookSubs } from './lib/fin-subs.js';
 import { sb, isConfigured, getConfig, savedUser } from './lib/supabase.js';
-import { initStore, sync, syncIfDue, onChange, status, clearStore } from './lib/store.js';
+import { initStore, sync, syncIfDue, onChange, status, clearStore, isLocked, pendingCount, persistNow } from './lib/store.js';
 import { applyTheme, currentTheme, setThemePref, onTheme } from './lib/theme.js';
 import { ICONS, NAV_LABELS, RICH_EXTRA, positionNavIndicator, wireNavIndicator } from './lib/nav.js';
 import { MODULES, TABBAR, preloadModules } from './modules/index.js';
 
 applyTheme();
+ls.del('dash:widget:endpoint'); // Rest vom früheren Widget
 const app = $('#app');
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
 let voice = null; // schon geladen: direkt öffnen, damit das Mikrofon noch zum Antippen zählt (iPhone)
 const loadVoice = () => import('./lib/voice.js').then(m => voice = m);
 const openVoice = opt => voice ? voice.openVoice(opt) : loadVoice().then(m => m.openVoice(opt)).catch(() => toast('Konnte nicht geladen werden. Bitte die App neu öffnen.'));
 
-// ---------- Service Worker (offline + Windows-Widget) ----------
+// ---------- Service Worker (offline + Mitteilungen) ----------
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('./sw.js').then(reg => {
     reg.addEventListener('updatefound', () => {
@@ -190,8 +191,21 @@ function wireRefresh() {
   setInterval(check, 60000);
 }
 
+/** Auf einem anderen Gerät wurde die Verschlüsselung eingeschaltet: erst entsperren, dann weiter */
+async function lockScreen() {
+  const { renderLocked } = await import('./modules/crypt-ui.js');
+  renderLocked(app, async () => {
+    const n = pendingCount();
+    if (!(await confirmBox('Abmelden?', n ? `${n} Änderungen auf diesem Gerät sind noch nicht hochgeladen und gehen dabei verloren.` : 'In deinem Konto bleibt alles erhalten.', 'Abmelden', !!n))) return;
+    ls.set('dash:logout', true); const { error } = await (await sb()).auth.signOut({ scope: 'local' }).catch(e => ({ error: e }));
+    if (error) { ls.del('dash:logout'); toast('Abmelden hat nicht geklappt: ' + error.message); }
+  });
+}
+
 function start(user = null) {
   initStore({ demo: DEMO, user });
+  if (isLocked()) { lockScreen(); return; }
+  onChange(t => { if (t === '_status' && status.state !== 'syncing' && isLocked()) { persistNow(); location.reload(); } });
   renderShell();
   wireRefresh();
   syncIfDue().then(() => { bookSubs(); setTimeout(() => { refreshF1().then(refreshSubs).catch(e => console.warn('Kalender', e)); }, 3000); });

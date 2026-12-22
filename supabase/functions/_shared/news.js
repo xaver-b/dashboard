@@ -71,11 +71,6 @@ export async function loadNews(f = fetch) {
 }
 
 /* ---------- Mitteilungen ---------- */
-/** 18 Uhr: neueste Folge. null = es gibt gerade keine frische */
-export function audioMsg(news, nowMs) {
-  const a = news.audio; if (!a || nowMs - Date.parse(a.at) > 6 * 3600e3) return null;
-  return { title: 'Nachrichten in 100 Sekunden', body: `Neueste Folge von ${berlinTime(a.at)} Uhr. Antippen, dann auf Spotify anhören.`, url: '#/news', tag: 'news-100' };
-}
 /** 21 Uhr: Themen der heutigen Tagesschau. null = noch nicht da; mit last: dann die Schlagzeilen von heute */
 export function dayMsg(news, day, last = false) {
   const ok = news.topics?.day === day, list = ok ? news.topics.list : last ? news.items.filter(x => x.at && berlinDay(x.at) === day).map(x => x.title) : [];

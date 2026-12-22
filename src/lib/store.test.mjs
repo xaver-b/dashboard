@@ -2,20 +2,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 registerHooks({
   resolve(s, ctx, next) { return s === './supabase.js' ? { url: 'data:text/javascript,export const sb = async () => globalThis.fakeSb', shortCircuit: true } : next(s, ctx); }
 });
 
-const db = {}; let clock = 0, failWrites = false;
+const db = {}; let clock = 0, failWrites = false, failUpdates = 0;
+// Wie in der Datenbank (005_verschluesselung.sql): Ist die Verschlüsselung eingerichtet, kommt Privates nur noch verschlüsselt an
+const guard = (t, r) => { if (isSecret(t, r.id) && db.docs?.has('crypt') && !isEnc(r.data)) throw new Error('Dieser Bereich ist verschlüsselt'); };
 globalThis.fakeSb = {
   from(t) {
-    const T = db[t] ||= new Map();
-    const q = rows => ({ rows, order: () => q(rows.sort((a, b) => a.updated_at < b.updated_at ? -1 : 1)), limit: () => q(rows), gt: (_, v) => q(rows.filter(r => r.updated_at > v)),
-      in: (_, ids) => q(rows.filter(r => ids.includes(r.id))), select: () => q(rows), then: f => f({ data: structuredClone(rows), error: null }) });
+    const T = db[t] ||= new Map(), val = (r, c) => c === 'data->>enc' ? r.data?.enc ?? null : r[c];
+    const store = r => { guard(t, r); const x = { ...T.get(r.id), ...structuredClone(r), updated_at: String(++clock).padStart(9, '0') }; T.set(r.id, x); return x; };
+    const q = (rows, act) => { const w = p => q(rows.filter(p), act);
+      return { order: c => q(rows.sort((a, b) => a[c] < b[c] ? -1 : 1), act), limit: () => q(rows, act), select: () => q(rows, act), gt: (c, v) => w(r => r[c] > v), eq: (c, v) => w(r => r[c] === v), is: (c, v) => w(r => val(r, c) === v), in: (_, ids) => w(r => ids.includes(r.id)),
+        then: f => { let data; try { data = structuredClone(act ? rows.map(act) : rows); } catch (e) { return f({ data: null, error: e }); } return f({ data, error: null }); } }; };
     return {
-      select: () => q([...T.values()]),
-      upsert: list => q(list.map(r => { const x = { ...structuredClone(r), updated_at: String(++clock).padStart(9, '0') }; T.set(r.id, x); return x; }))
+      select: () => q([...T.values()]), upsert: list => q(list, store),
+      insert: r => q([r], x => { if (T.has(x.id)) throw new Error('duplicate key'); return store({ deleted: false, ...x }); }),
+      update: p => q([...T.values()], r => { if (failUpdates && !--failUpdates) throw new Error('Netz weg'); return store({ ...r, ...p }); })
     };
   }
 };
@@ -30,13 +36,14 @@ globalThis.matchMedia = () => ({ matches: false });
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
 const realInterval = globalThis.setInterval; globalThis.setInterval = noop;
 
+const { isSecret, isEnc, newCode, unlock, SECRET_DOCS, SECRET_TABLES } = await import('./crypt.js');
 let n = 0;
 async function device() {
   const store = new Storage(); globalThis.localStorage = store;
   const mod = await import('./store.js?d=' + ++n); mod.initStore();
   const on = fn => async (...a) => { globalThis.localStorage = store; return fn(...a); };
   const boot = async () => { globalThis.localStorage = store; const m = await import('./store.js?d=' + ++n); m.initStore(); return m; };
-  return { store, sync: on(mod.sync), put: on(mod.put), remove: on(mod.remove), persist: on(mod.persistNow), get: mod.get, list: mod.list, pending: mod.pendingCount, status: mod.status, boot };
+  return { store, sync: on(mod.sync), put: on(mod.put), remove: on(mod.remove), persist: on(mod.persistNow), get: mod.get, list: mod.list, pending: mod.pendingCount, status: mod.status, boot, locked: on(mod.isLocked), start: on(mod.startCrypt), change: on(mod.changeCrypt), again: on(mod.afterUnlock), unlock: on((x, code) => unlock(mod.cryptMeta(), x, code)) };
 }
 
 test('Buchungen von zwei Geräten gehen beim Sync nicht verloren', async () => {
@@ -89,5 +96,58 @@ test('Beim Tippen wird nichts heruntergeladen', async () => {
   document.activeElement = { type: 'text', matches: s => s === 'input' };
   await b.sync(); assert.equal(b.get('habits', 'h'), null); assert.equal(b.status.state, 'pending');
   document.activeElement = null; await b.sync(); assert.equal(b.get('habits', 'h').name, 'x');
+});
+
+// ---------- Verschlüsselung ----------
+const PW = 'ein langes Passwort', CODE = newCode(), wipe = () => { for (const k of Object.keys(db)) delete db[k]; };
+const FIN = { value: { setup: { bank: 100 }, tx: [{ id: '1', note: 'GEHEIM-Buchung' }] } }, onServer = () => JSON.stringify(Object.fromEntries(Object.entries(db).map(([t, m]) => [t, [...m.values()]])));
+async function filled() {
+  wipe(); const a = await device();
+  await a.put('docs', 'finanzen', FIN); await a.put('docs', 'ev_1', { title: 'GEHEIM-Termin' }); await a.put('docs', 'zk_b_1', { title: 'GEHEIM-Wunsch' }); await a.put('notes', 'n', { html: 'GEHEIM-Notiz' });
+  await a.put('notes', 'weg', { html: 'GEHEIM-gelöscht' }); await a.put('journal', 'd', { answer: 'GEHEIM-Tagebuch' }); await a.put('exams', 'k', { subject: 'GEHEIM-Klausur' }); await a.put('todos', 't', { title: 'offen' }); await a.put('docs', 'settings', { value: { ort: 'offen' } });
+  await a.sync(); await a.remove('notes', 'weg'); await a.sync(); return a;
+}
+test('Einschalten: auf dem Server ist nichts Privates mehr lesbar, auch nichts Gelöschtes', async () => {
+  const a = await filled(); assert.match(onServer(), /GEHEIM/);
+  await a.start(PW, CODE);
+  assert.doesNotMatch(onServer(), /GEHEIM/); assert.equal(db.todos.get('t').data.title, 'offen'); assert.equal(db.docs.get('settings').data.value.ort, 'offen');
+  assert.ok(!onServer().includes(PW) && !onServer().includes(CODE)); assert.equal(a.status.state, 'ok');
+  await a.sync(); assert.deepEqual(a.get('docs', 'finanzen').value, FIN.value); assert.equal(a.get('notes', 'n').html, 'GEHEIM-Notiz');
+  await a.put('notes', 'neu', { html: 'GEHEIM-neu' }); await a.sync(); assert.doesNotMatch(onServer(), /GEHEIM/); assert.equal(a.pending(), 0);
+  await assert.rejects(a.start(PW, CODE), /schon eingerichtet/);
+});
+test('Zweites Gerät: erst gesperrt, falsches Passwort zählt nicht, danach ist alles da', async () => {
+  const a = await filled(), b = await device(); await b.sync(); const c = await device();
+  await b.put('docs', 'finanzen', { value: { ...FIN.value, tx: [...FIN.value.tx, { id: 'b' }] } }); // noch nicht hochgeladen
+  await a.start(PW, CODE); await b.sync(); assert.ok((await b.locked())); assert.doesNotMatch(onServer(), /GEHEIM/);
+  assert.equal(await b.unlock('falsch falsch'), false); assert.ok((await b.locked())); assert.equal(await b.unlock(PW), true); await b.again(); await b.sync();
+  assert.ok(!(await b.locked())); assert.equal(b.pending(), 0); await a.sync(); assert.deepEqual(a.get('docs', 'finanzen').value.tx.map(t => t.id), ['1', 'b']);
+  await c.sync(); assert.ok((await c.locked())); assert.equal(c.get('docs', 'finanzen'), null); assert.equal(c.get('todos', 't').title, 'offen');
+  assert.equal(await c.unlock(CODE.toLowerCase().replaceAll('-', ' '), true), true); await c.again(); await c.sync();
+  for (const [t, id] of [['docs', 'finanzen'], ['docs', 'ev_1'], ['docs', 'zk_b_1'], ['notes', 'n'], ['journal', 'd'], ['exams', 'k']]) assert.ok(c.get(t, id), t + id);
+  await b.put('notes', 'n', { html: 'neu' }); await b.sync(); await c.sync(); assert.equal(c.get('notes', 'n').html, 'neu');
+});
+test('Alte App-Version kann nichts überschreiben, nach dem Update stimmt alles', async () => {
+  const a = await filled(); await a.start(PW, CODE); const enc = structuredClone(db.docs.get('finanzen')), s = new Storage();
+  s.setItem('dash:t:docs', JSON.stringify([{ id: 'finanzen', data: { value: { tx: [] } }, deleted: false, updated_at: 'x' }, structuredClone(db.docs.get('ev_1')), { id: 'ev_neu', data: { title: 'vom alten Gerät' }, deleted: false, updated_at: 'x' }]));
+  s.setItem('dash:outbox', JSON.stringify({ 'docs|finanzen': 1, 'docs|ev_neu': 2 })); s.setItem('dash:base', JSON.stringify({ 'docs|finanzen': enc, 'docs|ev_neu': null })); s.setItem('dash:cursors', JSON.stringify({ docs: '999999999' }));
+  assert.throws(() => guard('docs', { id: 'finanzen', data: { value: { tx: [] } } }), /verschlüsselt/);
+  globalThis.localStorage = s; const m = await import('./store.js?alt'); m.initStore(); assert.equal(m.pendingCount(), 1); await m.sync(); assert.ok(m.isLocked());
+  assert.ok(await unlock(m.cryptMeta(), PW)); m.afterUnlock(); await m.sync(); await m.sync();
+  assert.deepEqual(m.getDoc('finanzen'), FIN.value); assert.equal(m.get('docs', 'ev_1').title, 'GEHEIM-Termin'); await a.sync(); assert.equal(a.get('docs', 'ev_neu').title, 'vom alten Gerät');
+});
+test('Abbruch mitten im Umwandeln: der nächste Sync macht fertig', async () => {
+  const a = await filled(); failUpdates = 3; await assert.rejects(a.start(PW, CODE), /noch nicht alles/); failUpdates = 0; assert.match(onServer(), /GEHEIM/);
+  await a.sync(); assert.doesNotMatch(onServer(), /GEHEIM/); assert.equal(a.status.state, 'ok');
+});
+test('Neues Passwort und neuer Notfall-Code: die alten gelten nicht mehr', async () => {
+  const a = await filled(); await a.start(PW, CODE); const code = newCode(); await a.change({ password: 'ganz anderes Wort' }); await a.change({ code });
+  const b = await device(); await b.sync(); assert.equal(await b.unlock(PW), false); assert.equal(await b.unlock(CODE, true), false); assert.equal(await b.unlock('ganz anderes Wort'), true); await b.again(); await b.sync(); assert.equal(b.get('notes', 'n').html, 'GEHEIM-Notiz');
+  const c = await device(); await c.sync(); assert.equal(await c.unlock(code, true), true);
+});
+test('App und Datenbank schützen dieselben Einträge', () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/005_verschluesselung.sql', import.meta.url), 'utf8');
+  assert.ok(sql.includes(`!~ '${SECRET_DOCS}'`)); assert.ok(sql.includes(`array['docs', ${SECRET_TABLES.map(t => `'${t}'`).join(', ')}]`));
+  for (const id of ['settings', 'schedule_times', 'vertretungen', 'vertretung_kurse', 'push_prefs', 'fit_v_1', 'abi', 'crypt', 'home_layout']) assert.ok(!isSecret('docs', id), id);
 });
 test.after(() => { globalThis.setInterval = realInterval; });

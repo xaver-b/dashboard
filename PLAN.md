@@ -29,7 +29,7 @@ kann die alten Daten deshalb nicht einfach selbst lesen. Darum gibt es zwei Impo
 iPhone-PWA ─┐                         ┌─ Postgres-Tabellen (RLS: nur du)
             ├─ HTTPS ─► Supabase ─────┼─ Auth (E-Mail + Passwort, Registrierung aus)
 Windows-PWA ┘                         ├─ Edge Function `ical`    ─► fremde Kalender per Link
-                                      └─ Edge Function `summary` ─► JSON für Widgets (geheimer Token)
+                                      └─ Edge Function `push`    ─► Mitteilungen aufs iPhone
 GitHub Pages hostet nur die statische App (xaver-b.github.io/dashboard/)
 ```
 
@@ -63,16 +63,16 @@ Row Level Security ist überall an: Lesen und Schreiben nur, wenn `user_id = aut
 ```
 index.html              Einstieg
 vite.config.js          Build + PWA
-public/                 Icons, Manifest, Widget-Vorlagen
+public/                 Icons, Manifest
 src/
   main.js, router.js, app.css
   lib/                  supabase, sync (store), Datum, Markdown, UI-Helfer
   modules/              home, calendar, finanzen, abi, todos, schedule, notes, habits, settings
-  sw.js                 Service Worker (Offline + Windows-Widget)
+  sw.js                 Service Worker (Offline + Mitteilungen)
 supabase/
   migrations/001_schema.sql
   functions/ical/       Kalender per Link holen
-  functions/summary/    Widget-JSON
+  functions/push/       Mitteilungen
   functions/_shared/    gemeinsamer Code (Kalender, Mitteilungen)
 .github/workflows/deploy.yml   automatisches Deployment auf GitHub Pages
 ANLEITUNG.md            Schritt für Schritt, was du selbst tun musst
@@ -90,5 +90,5 @@ ANLEITUNG.md            Schritt für Schritt, was du selbst tun musst
 3. Kalender
 4. Finanzen und Abinoten mit Import
 5. To-dos, Stundenplan und Klausuren, Notizen, Habits und Tagebuch, Startseite mit Wetter
-6. Widget-Endpunkt und Windows-Widget
+6. Mitteilungen und Verschlüsselung
 7. Anleitung

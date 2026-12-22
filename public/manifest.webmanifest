@@ -21,21 +21,5 @@
     { "name": "Neues To-do", "url": "./#/todos?neu=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Neue Buchung", "url": "./#/finanzen?neu=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
     { "name": "Tagebuch", "url": "./#/habits", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
-  ],
-  "widgets": [
-    {
-      "name": "Dashboard – Heute",
-      "short_name": "Heute",
-      "description": "Nächste Termine, offene To-dos, nächste Klausur und Habits von heute",
-      "tag": "heute",
-      "template": "heute",
-      "ms_ac_template": "widgets/heute-template.json",
-      "data": "widgets/heute-data.json",
-      "type": "application/json",
-      "screenshots": [{ "src": "widgets/screenshot.png", "sizes": "600x400", "label": "Tagesüberblick" }],
-      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }],
-      "auth": false,
-      "update": 900
-    }
   ]
 }

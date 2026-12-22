@@ -9,10 +9,10 @@ Plane dafür etwa 45 Minuten ein. Arbeite die Schritte der Reihe nach ab und hak
 ## Stand: Was schon erledigt ist
 
 - ✅ Schritt 1, 2, 4, 7 und 8 hat Claude erledigt: Supabase-Projekt `dashboard` (Ref `byfpgweisrjnhxixupkk`),
-  Datenbank mit Row Level Security, Server-Funktionen `ical` und `summary`, App online unter
+  Datenbank mit Row Level Security, Server-Funktionen `ical`, `news`, `push` und `vertretung`, App online unter
   **https://xaver-b.github.io/dashboard/**
 - ⬜ **Du musst noch:** Schritt 3 (Login anlegen, Registrierung sperren), Schritt 6 (Secrets),
-  danach Schritt 9 bis 11. Überall, wo `DEINE_REF` steht, setzt du `byfpgweisrjnhxixupkk` ein.
+  danach Schritt 9 und 10. Überall, wo `DEINE_REF` steht, setzt du `byfpgweisrjnhxixupkk` ein.
 
 ---
 
@@ -65,22 +65,16 @@ Das Dashboard hat einen eigenen Kalender. Ein Passwort von Apple brauchst du nic
 
 ## Schritt 6: Secrets in Supabase setzen (5 Min.)
 
-1. Zuerst einen zufälligen **Widget-Token** erzeugen. Öffne PowerShell und führ aus:
-   ```powershell
-   $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); ($b | ForEach-Object { $_.ToString('x2') }) -join ''
-   ```
-   Das Ergebnis (64 Zeichen) in deinem Passwort-Manager speichern.
-2. In Supabase: **Edge Functions** → **Secrets** (oder **Project Settings → Edge Functions**) → **Add new secret**.
+1. In Supabase: **Edge Functions** → **Secrets** (oder **Project Settings → Edge Functions**) → **Add new secret**.
    Leg diese Einträge an:
 
    | Name | Wert |
    |---|---|
-   | `WIDGET_TOKEN` | der Token aus 6.1 |
    | `OWNER_USER_ID` | die User UID aus Schritt 3 |
    | `OWNER_EMAIL` | deine Dashboard-Login-E-Mail (zusätzliche Sicherung) |
    | `TIMEZONE` | `Europe/Berlin` (optional, das ist der Standard) |
 
-3. **Save**.
+2. **Save**.
 
 ## Schritt 7: Server-Funktionen hochladen (10 Min.)
 
@@ -92,20 +86,12 @@ Du brauchst Node.js (ist auf deinem PC schon installiert).
    npx supabase login
    ```
 3. Deine **Project Ref** findest du in der Project URL: bei `https://abcdefghijkl.supabase.co` ist sie `abcdefghijkl`.
-   Dann beide Funktionen hochladen (`DEINE_REF` ersetzen):
+   Dann die Funktionen hochladen (`DEINE_REF` ersetzen):
    ```powershell
    npx supabase functions deploy ical --project-ref DEINE_REF --use-api
    ```
-   ```powershell
-   npx supabase functions deploy summary --project-ref DEINE_REF --use-api --no-verify-jwt
-   ```
-   `--use-api` heißt: Du brauchst kein Docker. `--no-verify-jwt` ist nur beim Widget-Endpunkt richtig, denn der prüft selbst den geheimen Token.
-4. **Test des Widget-Endpunkts** (Token und Ref einsetzen):
-   ```powershell
-   Invoke-RestMethod "https://DEINE_REF.supabase.co/functions/v1/summary?token=DEIN_WIDGET_TOKEN" | ConvertTo-Json -Depth 6
-   ```
-   Es sollte JSON mit `generatedAt`, `events`, `todos`, `nextExam`, `grades` und `habits` kommen.
-   Ist `calendarError` gesetzt, konnte der Server den Kalender nicht lesen.
+   `news` genauso. Bei `push` und `vertretung` gehört am Ende noch `--no-verify-jwt` dazu, denn sie prüfen selbst, wer sie aufruft.
+   `--use-api` heißt: Du brauchst kein Docker.
 
 ## Schritt 8: Auf GitHub Pages veröffentlichen (10 Min.)
 
@@ -165,37 +151,23 @@ selbst. Öffne **Abinoten** bzw. **Finanzen** und klick auf **„Jetzt übernehm
 - **FINANZEN:** alte App öffnen → **„Mehr“** → **„Backup exportieren“** → **In Dateien sichern** →
   im Dashboard **Finanzen** → **Mehr** → **Backup importieren** (oder **Einstellungen → Backup-Datei wählen**) → Datei auswählen.
 
-Danach öffnest du einmal **Abinoten**, damit der Schnitt für Startseite und Widget berechnet wird.
+Danach öffnest du einmal **Abinoten**, damit der Schnitt für die Startseite berechnet wird.
 
-## Schritt 11: Widgets
+## Schritt 11: Verschlüsselung einschalten
 
-### iPhone-Widget (Claude-App)
-Der Endpunkt ist fertig:
-```
-https://DEINE_REF.supabase.co/functions/v1/summary?token=DEIN_WIDGET_TOKEN
-```
-Er liefert nur lesbares JSON (Termine der nächsten 7 Tage, offene To-dos, nächste Klausur, Abi-Schnitt, Habits von heute, Kontostand).
-Diese Adresse gibst du später beim Bau des Claude-Widgets an. Behandle sie wie ein Passwort: Wer sie kennt, sieht diese Zusammenfassung.
-Neuen Token gewünscht? Einfach `WIDGET_TOKEN` in Supabase ändern, dann funktioniert der alte nicht mehr.
+Verschlüsselt werden Finanzen, Tagebuch, Notizen, Zukunft und der Kalender samt Klausuren. Auf dem Server liegt davon dann nur noch Zeichensalat, lesen kannst du es nur auf deinen Geräten.
 
-### Windows-11-Widget (Widgets-Board, Win + W)
-**Eingebaut ist es:** Manifest-Eintrag, Adaptive-Card-Vorlage (`public/widgets/heute-template.json`) und Service-Worker-Code
-nach der Microsoft-Dokumentation. Es zeigt Termine, To-dos, nächste Klausur, Habits und Abi-Schnitt.
+1. Einmalig: `supabase/migrations/005_verschluesselung.sql` im SQL Editor ausführen (wie in Schritt 2).
+2. Die App auf **allen Geräten** einmal neu öffnen, damit überall die neue Version läuft.
+3. **Einstellungen → Verschlüsselung → Einschalten**, ein Passwort mit mindestens 10 Zeichen festlegen (nicht das vom Login).
+4. Den **Notfall-Code** aufschreiben. Ohne Passwort und ohne Code kann niemand die Daten zurückholen, wenn kein Gerät mehr entsperrt ist.
+5. Auf den anderen Geräten das Passwort einmal eingeben.
 
-**Der Haken (ehrlich):** Microsoft zeigt PWA-Widgets im Widgets-Board nur in zwei Fällen an:
-1. **Zum Testen:** Windows-Einstellungen → **System → Für Entwickler → Entwicklermodus** einschalten und die
-   **Windows App SDK Runtime** (Version 1.2 oder neuer) von Microsoft installieren. Dann die App in Edge installieren
-   und im Widgets-Board (Win + W) über **+** das Widget „Dashboard – Heute“ hinzufügen.
-2. **Dauerhaft ohne Entwicklermodus:** Die App mit **PWABuilder** (pwabuilder.com) als Windows-App verpacken und über den
-   Microsoft Store installieren. Dafür braucht man ein Entwicklerkonto (einmalig ca. 19 $), das ist nicht kostenlos.
+Nicht verschlüsselt sind To-dos, Stundenplan, Abinoten, Habits, Fitness und Einstellungen. Sichtbar bleibt auch, wie viele Einträge es gibt, wann sie geändert wurden und an welchen Tagen ein Tagebucheintrag existiert.
+Auf dem Gerät selbst liegen die Daten lesbar, dort schützt sie deine Gerätesperre.
 
-Damit das Widget aktuelle Daten vom Server holt (statt nur den Stand vom letzten Öffnen der App):
-im Dashboard **Einstellungen → Widgets** den Widget-Token eintragen (nur auf diesem PC gespeichert).
-Ich konnte das Widget nicht selbst im Widgets-Board testen. Wenn Variante 1 bei dir nicht klappt, sag Bescheid.
+## Schritt 12: Sprechen – Mikrofon in der App
 
-## Schritt 12: Sprechen – Mikrofon in der App und „Hey Siri, Dashboard“
-
-### In der App
 Oben rechts ist der Knopf **🎙️ Sag was** (am PC auch die Taste **/**). Beispiele:
 
 | Du sagst | Das passiert |
@@ -210,22 +182,6 @@ Oben rechts ist der Knopf **🎙️ Sag was** (am PC auch die Taste **/**). Beis
 
 Am iPhone kann es sein, dass das App-Mikrofon nicht geht. Dann tippst du ins Feld und nutzt das 🎙️ der Tastatur.
 
-### Siri-Kurzbefehl (einmal einrichten, ca. 5 Min.)
-1. **Neuen Schlüssel erzeugen** (wie in Schritt 6.1, mit dem PowerShell-Befehl) und in Supabase als Secret anlegen:
-   Name **`VOICE_TOKEN`**, Wert = der neue Schlüssel. **Nicht** denselben wie `WIDGET_TOKEN` nehmen: Dieser darf schreiben.
-   Optional: Secret `VOICE_CALENDAR` = Name des Kalenders für neue Termine (sonst der erste).
-2. Am iPhone die App **Kurzbefehle** öffnen → **+** (neuer Kurzbefehl) → oben auf den Namen tippen → **Dashboard** nennen.
-3. **Aktion hinzufügen** → suchen: **Text diktieren**. (Optional: auf den Pfeil tippen → „Zuhören beenden: Nach Pause“.)
-4. **Aktion hinzufügen** → **Inhalte von URL abrufen**:
-   - URL: `https://byfpgweisrjnhxixupkk.supabase.co/functions/v1/voice?format=text`
-   - Auf den Pfeil **›** tippen → **Methode: POST**
-   - **Header** → „Neuer Header“: Schlüssel `Authorization`, Text `Bearer ` + dein VOICE_TOKEN (mit Leerzeichen nach Bearer)
-   - **Anfragetext: JSON** → „Neues Feld“ → **Text**: Schlüssel `text`, als Wert die Variable **Diktierter Text** auswählen
-5. **Aktion hinzufügen** → **Text sprechen** → als Text **Inhalte der URL** wählen.
-6. Fertig. Jetzt: **„Hey Siri, Dashboard“** → Siri hört zu → du sagst z. B. „Mathe Hausaufgabe Seite 42 bis morgen“ → Siri antwortet „Hausaufgabe Mathematik … eingetragen“.
-
-Tipp: Den Kurzbefehl kannst du auch auf den Home-Bildschirm legen, auf die **Aktionstaste** (iPhone 15 Pro und neuer) oder als **Rückseiten-Tippen** (Einstellungen → Bedienungshilfen → Tippen → Auf Rückseite tippen).
-
 ---
 
 ## Schritt 13: Mitteilungen aufs iPhone
@@ -234,7 +190,7 @@ Tipp: Den Kurzbefehl kannst du auch auf den Home-Bildschirm legen, auf die **Akt
 2. **Einstellungen → Mitteilungen → Einschalten** und dann **Erlauben**.
 3. **Test schicken** antippen.
 
-Es kommen: Tagesüberblick um 7 Uhr, Vertretungsplan um 18 Uhr (vor Schultagen), To-dos zur eingestellten Uhrzeit, Training kurz vor Beginn, um 18 Uhr die „tagesschau in 100 Sekunden“ und um 21 Uhr die News vom Tag.
+Es kommen: Vertretungsplan um 18 Uhr (vor Schultagen), To-dos zur eingestellten Uhrzeit, Training kurz vor Beginn und um 21 Uhr die News vom Tag.
 Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `supabase/migrations/004_benachrichtigungen.sql`.
 
 ## News
@@ -260,7 +216,7 @@ Unter **Wiederholt sich** auf der Übersicht siehst du alles auf einen Blick und
 - [ ] Auf dem PC ein To-do anlegen → am iPhone die App neu öffnen → To-do ist da (oben rechts steht „Synchron“)
 - [ ] Neuer Termin am PC → erscheint nach dem Synchronisieren auch am iPhone
 - [ ] Alte Noten und Buchungen sind importiert (Schritt 10)
-- [ ] Der Widget-Test aus Schritt 7.4 liefert JSON
+- [ ] Verschlüsselung ist eingeschaltet, der Notfall-Code ist aufgeschrieben (Schritt 11)
 
 ## Wenn etwas nicht geht
 
@@ -269,7 +225,7 @@ Unter **Wiederholt sich** auf der Übersicht siehst du alles auf einen Blick und
 | „E-Mail oder Passwort falsch“ | Nutzer in Supabase → Authentication → Users prüfen. Ist er „confirmed“? |
 | Oben rechts „Sync-Fehler“ | Draufklicken, die Fehlermeldung lesen. Meist wurde Schritt 2 (SQL) nicht ausgeführt. |
 | Kalender per Link: „Failed to send a request to the Edge Function“ | Funktion `ical` nicht hochgeladen (Schritt 7) oder kein Internet. |
-| Widget-Endpunkt: „Token ungültig“ | Token in der URL und Secret `WIDGET_TOKEN` vergleichen (mindestens 16 Zeichen). |
+| „Dieser Bereich ist verschlüsselt“ | Auf diesem Gerät läuft noch eine alte Version: App ganz schließen und zweimal neu öffnen. |
 | App zeigt alte Version | App ganz schließen und neu öffnen; nach einem Update erscheint unten der Hinweis „Update geladen“. |
 | Offline | Alles außer News, Wetter und Kalendern per Link funktioniert offline. Änderungen werden später hochgeladen. |
 

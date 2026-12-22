@@ -8,6 +8,7 @@
 import { sb } from './supabase.js';
 import { ls, uid, debounce } from './util.js';
 import { merge, stable } from './merge.js';
+import { SECRET_TABLES, isSecret, isEnc, deviceKid, forgetKey, encode, decode, create, rewrap } from './crypt.js';
 
 export const TABLES = ['docs', 'todos', 'lessons', 'exams', 'notes', 'habits', 'habit_logs', 'journal'];
 
@@ -34,6 +35,7 @@ export function initStore({ demo = false, user = null } = {}) {
     // Fertig gelöschte Einträge braucht das Gerät nicht mehr (auf dem Server bleiben sie als gelöscht markiert)
     rows[t] = new Map(arr.filter(r => !r.deleted || outbox[t + '|' + r.id]).map(r => [r.id, r]));
   }
+  dropUnread();
   status.last = ls.get('dash:lastsync', null);
   if (!demo) {
     // Automatisch nur alle 2 Stunden herunterladen; Hochladen passiert nach Änderungen (3 s Pause) und beim Verlassen.
@@ -49,9 +51,76 @@ export function initStore({ demo = false, user = null } = {}) {
 }
 
 export function clearStore() {
+  forgetKey();
   for (const t of TABLES) { ls.del(keyRows(t)); rows[t] = new Map(); }
   outbox = {}; bases = {}; cursors = {}; savedCursors = {}; dirty.clear();
-  for (const k of ['dash:outbox', 'dash:base', 'dash:cursors', 'dash:lastsync', 'dash:uid', 'dash:f1:at', 'dash:subs:at', ...CACHES]) ls.del(k);
+  for (const k of ['dash:outbox', 'dash:base', 'dash:cursors', 'dash:lastsync', 'dash:uid', 'dash:f1:at', 'dash:subs:at', DONE, ...CACHES]) ls.del(k);
+}
+
+// ---------- Verschlüsselung (crypt.js) ----------
+// Auf dem Gerät liegen die Einträge lesbar, auf dem Server verschlüsselt. Ver- und entschlüsselt wird nur beim Hoch- und Herunterladen.
+const DONE = 'dash:crypt:done'; // dieses Gerät hat geprüft, dass auf dem Server nichts Lesbares mehr liegt
+export const cryptMeta = () => getDoc('crypt');
+/** Verschlüsselung ist eingerichtet, aber dieses Gerät kennt den Schlüssel (noch) nicht */
+export const isLocked = () => { const m = cryptMeta(); return !!m && deviceKid() !== m.kid; };
+const reload = ts => { for (const t of ts) { delete cursors[t]; delete savedCursors[t]; } ls.set('dash:cursors', savedCursors); ls.del('dash:lastsync'); status.last = null; };
+/** Nach dem Entsperren: alles Verschlüsselte noch einmal holen, diesmal lesbar */
+export const afterUnlock = () => reload(['docs', ...SECRET_TABLES]);
+/** Eine ältere App-Version auf diesem Gerät hat Verschlüsseltes geladen, ohne es zu verstehen: wegwerfen und neu holen */
+function dropUnread() {
+  const bad = new Set();
+  for (const t of TABLES) for (const [id, r] of rows[t]) {
+    const k = t + '|' + id;
+    if (!isEnc(r.data) && !isEnc(bases[k]?.data)) continue;
+    rows[t].delete(id); delete outbox[k]; delete bases[k]; bad.add(t); save(t);
+  }
+  if (bad.size) { reload(bad); persistNow(); }
+}
+function setMeta(r) { rows.docs.set('crypt', r); save('docs'); persistNow(); }
+const one = async q => { const { data, error } = await q; if (error) throw new Error(/duplicate|unique/i.test(error.message) ? 'Die Verschlüsselung ist schon eingerichtet. Synchronisiere und gib dort dein Passwort ein.' : error.message); if (!data?.length) throw new Error('Der Server hat nichts gespeichert'); return data[0]; };
+/** Verschlüsselung einschalten und alles auf dem Server umwandeln */
+export async function startCrypt(password, code) {
+  if (localOnly) throw new Error('Im Demo-Modus geht das nicht.');
+  await sync();
+  if (cryptMeta()) throw new Error('Die Verschlüsselung ist schon eingerichtet.');
+  if (status.state !== 'ok') throw new Error(status.state === 'offline' ? 'Dafür brauchst du Internet.' : status.error || 'Gerade ging das Synchronisieren nicht. Versuch es gleich noch einmal.');
+  const { meta, keep } = await create(password, code), db = await sb();
+  keep(); // erst auf dem Gerät sichern, dann auf dem Server
+  try { setMeta(await one(db.from('docs').insert({ id: 'crypt', data: { value: meta } }).select('id,data,deleted,updated_at'))); }
+  catch (e) { forgetKey(); throw e; }
+  await sync();
+  if (status.state === 'error') throw new Error('Eingerichtet, aber noch nicht alles umgewandelt. Tippe auf „Jetzt synchronisieren“. ' + status.error);
+}
+export const cryptDone = () => !!ls.get(DONE);
+/** Neues Passwort und/oder neuer Notfall-Code */
+export async function changeCrypt(o) {
+  const db = await sb(), now = await one(db.from('docs').select('id,data,deleted,updated_at').in('id', ['crypt']));
+  const value = await rewrap(now.data.value, o);
+  setMeta(await one(db.from('docs').update({ data: { value } }).eq('id', 'crypt').select('id,data,deleted,updated_at')));
+}
+/** Alles Private, das noch lesbar auf dem Server liegt (auch Gelöschtes), verschlüsseln. Bricht es ab, macht der nächste Sync weiter. */
+async function encryptRest() {
+  const db = await sb(), ask = async q => { const { data, error } = await q; if (error) throw new Error('Verschlüsseln: ' + error.message); return data || []; };
+  for (let round = 0; round < 4; round++) {
+    let open = 0;
+    for (const t of ['docs', ...SECRET_TABLES]) {
+      const ids = [];
+      for (let from = ''; ;) {
+        const got = await ask(db.from(t).select('id').is('data->>enc', null).gt('id', from).order('id', { ascending: true }).limit(1000));
+        ids.push(...got.map(r => r.id).filter(id => isSecret(t, id)));
+        if (got.length < 1000) break;
+        from = got[got.length - 1].id;
+      }
+      open += ids.length;
+      for (const part of chunks(ids, 10)) {
+        const got = await ask(db.from(t).select('id,data,updated_at').in('id', part));
+        // Nur ersetzen, wenn sich der Eintrag seit dem Lesen nicht geändert hat
+        await Promise.all(got.filter(r => !isEnc(r.data)).map(async r => ask(db.from(t).update({ data: await encode(t, r.id, r.data) }).eq('id', r.id).eq('updated_at', r.updated_at).select('id'))));
+      }
+    }
+    if (!open) { ls.set(DONE, true); return; }
+  }
+  throw new Error('Verschlüsseln: noch nicht ganz fertig, beim nächsten Synchronisieren geht es weiter');
 }
 
 // ---------- Auf dem Gerät speichern ----------
@@ -182,6 +251,7 @@ function run(full) {
       if (full) {
         if (await pull()) { status.last = new Date().toISOString(); ls.set('dash:lastsync', status.last); }
         else wantPull = true;
+        if (cryptMeta() && !isLocked() && !cryptDone()) await encryptRest();
       }
       if (err) throw err;
       setStatus(pendingCount() || wantPull ? 'pending' : 'ok');
@@ -201,7 +271,8 @@ const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) 
 async function flush() {
   const snap = { ...outbox }, byTable = {};
   let err = null;
-  for (const k of Object.keys(snap)) { const [t, id] = k.split(/\|(.*)/s); (byTable[t] ||= []).push(id); }
+  const locked = isLocked(); // ohne Schlüssel bleibt Privates auf dem Gerät und wartet
+  for (const k of Object.keys(snap)) { const [t, id] = k.split(/\|(.*)/s); if (!(locked && isSecret(t, id))) (byTable[t] ||= []).push(id); }
   for (const [t, ids] of Object.entries(byTable)) {
     try { for (const part of chunks(ids, 50)) await flushPart(t, part, snap); }
     catch (e) { err ||= new Error(`${t}: ${e.message}`); }
@@ -217,7 +288,8 @@ async function flushPart(t, ids, snap) {
   const foreign = heads.filter(h => key(h.id) in bases && bases[key(h.id)]?.updated_at !== h.updated_at).map(h => h.id);
   const held = new Set();
   if (foreign.length) {
-    const theirs = await ask(db.from(t).select('id,data,deleted,updated_at').in('id', foreign));
+    const raw = await ask(db.from(t).select('id,data,deleted,updated_at').in('id', foreign));
+    const theirs = (await Promise.all(raw.map(r => decode(t, r)))).filter((r, i) => r || !held.add(raw[i].id));
     await pressed();
     let changed = false;
     for (const r of theirs) { const x = resolve(t, r); if (x === 'wait') held.add(r.id); else if (x) changed = true; }
@@ -226,7 +298,8 @@ async function flushPart(t, ids, snap) {
   for (const id of ids) if (!rows[t].has(id)) { delete outbox[key(id)]; delete bases[key(id)]; metaDirty = true; }
   const sent = new Map(ids.filter(id => !held.has(id)).map(id => [id, rows[t].get(id)]).filter(([, r]) => r));
   if (!sent.size) return;
-  const done = await ask(db.from(t).upsert([...sent.values()].map(r => ({ id: r.id, data: r.data, deleted: !!r.deleted })), { onConflict: 'user_id,id' }).select('id,updated_at'));
+  const hide = !!cryptMeta(), out = await Promise.all([...sent.values()].map(async r => ({ id: r.id, data: hide && isSecret(t, r.id) ? await encode(t, r.id, r.data) : r.data, deleted: !!r.deleted })));
+  const done = await ask(db.from(t).upsert(out, { onConflict: 'user_id,id' }).select('id,updated_at'));
   for (const { id, updated_at } of done) {
     const k = key(id), r = sent.get(id); if (!r) continue;
     if (outbox[k] !== snap[k]) { bases[k] = { data: r.data, deleted: !!r.deleted, updated_at }; continue; } // während des Hochladens weiter geändert
@@ -263,7 +336,8 @@ async function fetchNew(db, t) {
     if (from) q = q.gt('updated_at', from);
     const { data, error } = await q;
     if (error) throw new Error(`${t}: ${error.message}`);
-    out.push(...data);
+    // Ohne Schlüssel (Gerät noch gesperrt) bleibt Verschlüsseltes draußen; nach dem Entsperren wird es neu geholt
+    out.push(...await Promise.all(data.map(async r => await decode(t, r) || { ...r, data: null })));
     if (data.length < 1000) return out;
     from = data[data.length - 1].updated_at;
   }
@@ -279,7 +353,7 @@ async function pull() {
     let diff = false;
     for (const r of got[i]) {
       cursors[t] = r.updated_at;
-      if (outbox[t + '|' + r.id]) continue;
+      if (outbox[t + '|' + r.id] || (!r.data && !r.deleted)) continue;
       const loc = rows[t].get(r.id);
       if (r.deleted) { if (rows[t].delete(r.id)) diff = true; }
       else if (loc && stable(loc.data) === stable(r.data)) rows[t].set(r.id, { ...loc, updated_at: r.updated_at }); // gleicher Inhalt: kein Neuzeichnen
@@ -296,6 +370,6 @@ async function pull() {
 /** Alles als JSON (für ein eigenes Backup). */
 export function exportAll() {
   const o = { exported: new Date().toISOString() };
-  for (const t of TABLES) o[t] = [...rows[t].values()].filter(r => !r.deleted);
+  for (const t of TABLES) o[t] = [...rows[t].values()].filter(r => !r.deleted && !(t === 'docs' && r.id === 'crypt'));
   return o;
 }

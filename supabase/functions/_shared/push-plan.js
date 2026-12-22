@@ -1,25 +1,20 @@
 // Wann kommt welche Benachrichtigung und was steht drin? Reine Logik (kein Netz, kein Speicher), geprüft in src/lib/push.test.mjs.
-//   07:00 Tagesüberblick, an Schultagen dazu der Vertretungsplan für heute
 //   18:00 Vertretungsplan für morgen (nur wenn morgen Schule ist)
-//   18:00 neueste „tagesschau in 100 Sekunden“, 21:00 Themen des Tages (Texte in news.js)
+//   21:00 Themen des Tages (Text in news.js)
 //   To-do zur eingestellten Uhrzeit am Fälligkeitstag        Training und Sport kurz vor Beginn
 import { stateFrom, daySlot, shiftDay, weekday } from '../../../src/lib/fitness.js';
 import { kindOf, hours, isMine, real } from '../../../src/lib/vertretung-core.js';
-import { wmo } from '../../../src/lib/wmo.js';
 
-export const PREFS = { morning: true, evening: true, todos: true, training: true, news100: true, newsDay: true, lead: 15 };
-export const MORNING = 7 * 60, EVENING = 18 * 60, NEWS_DAY = 21 * 60;
+export const PREFS = { evening: true, todos: true, training: true, newsDay: true, lead: 15 };
+export const EVENING = 18 * 60, NEWS_DAY = 21 * 60;
 const LATE = 30; // so viele Minuten wird nachgeholt, falls der Server zur genauen Minute nicht erreichbar war
 export const toMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
 const inLate = (now, at) => at != null && now >= at && now < at + LATE;
-const dateText = day => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); };
 
 /** Was ist jetzt dran? now = { day, min } in deutscher Zeit; todos = offene, heute fällige mit Uhrzeit; fit = Fitness-Dokumente */
 export function dueNow({ now, prefs = {}, todos = [], fit = [] }) {
   const p = { ...PREFS, ...prefs }, out = [];
-  if (p.morning && inLate(now.min, MORNING)) out.push({ key: 'morgen:' + now.day, type: 'morning' });
   if (p.evening && inLate(now.min, EVENING)) out.push({ key: 'abend:' + now.day, type: 'evening' });
-  if (p.news100 && inLate(now.min, EVENING)) out.push({ key: 'news100:' + now.day, type: 'news100' });
   // Die Themenliste kommt erst nach der 20-Uhr-Sendung. Fehlt sie noch, wird 20 Minuten lang gewartet, danach kommen die Schlagzeilen.
   if (p.newsDay && inLate(now.min, NEWS_DAY)) out.push({ key: 'newstag:' + now.day, type: 'newsDay', last: now.min >= NEWS_DAY + 20 });
   if (p.todos) for (const t of todos) if (!t.done && t.due === now.day && inLate(now.min, toMin(t.time))) {
@@ -69,34 +64,4 @@ function planMsg(title, day, d) {
   if (!d.codes.length) return { ...base, body: 'Wähle im Stundenplan unter „Vertretungen“ zuerst deine Kurse aus.' };
   const lines = d.fetched ? planLines(day, d) : [];
   return { ...base, body: [...(lines.length ? lines : d.fetched ? ['Für deine Kurse ist nichts eingetragen.'] : []), old].filter(Boolean).join('\n') };
-}
-
-const tm = iso => new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
-const dayOf = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' });
-const some = (list, n) => list.slice(0, n).join(', ') + (list.length > n ? ` und ${list.length - n} weitere` : '');
-/** 7 Uhr: eine oder zwei Nachrichten (Vertretungsplan nur, wenn sich heute etwas ändert; sonst steht es im Überblick) */
-export function morningMsgs(day, d) {
-  const out = [], lines = [], school = isSchoolDay(day, d);
-  const w = d.weather;
-  if (w) lines.push(`${wmo(w.code)[0]} ${wmo(w.code)[1]}, ${Math.round(w.min)} bis ${Math.round(w.max)} Grad${w.rain >= 30 ? `, Regen ${w.rain} %` : ''}`);
-  if (school) {
-    const L = lessonsOn(d.lessons, day), T = d.times, last = L.reduce((m, l) => Math.max(m, +l.period + (+l.len || 1) - 1), 0);
-    const a = L.length && T[L[0].period - 1], b = L.length && T[last - 1];
-    const plan = planMsg('Vertretungsplan heute', day, d), changes = d.codes.length && d.fetched ? planLines(day, d).length : 0;
-    if (changes) out.push(plan);
-    const note = changes ? `${changes} ${changes === 1 ? 'Änderung' : 'Änderungen'} im Plan` : plan.body.replace('Für deine Kurse ist nichts eingetragen.', 'keine Vertretungen').replace(/\n/g, '. ');
-    lines.push([a && b ? `Schule ${a[0]} bis ${b[1]}` : 'Schule', note].filter(Boolean).join(' · '));
-  }
-  const exams = d.exams.filter(e => e.date === day);
-  for (const e of exams) lines.push((e.cat === 'termin' ? e.title || e.subject || 'Schultermin' : `${e.kind || 'Klausur'} ${e.subject || ''}`.trim()) + (e.time ? ` um ${e.time}` : ''));
-  const ev = d.events.filter(e => (e.allDay ? e.start <= day && day < e.end : dayOf(e.start) === day));
-  ev.sort((a, b) => (a.allDay === b.allDay ? (a.start < b.start ? -1 : 1) : a.allDay ? -1 : 1));
-  if (ev.length) lines.push(some(ev.map(e => (e.allDay ? e.title : `${tm(e.start)} ${e.title}`)), 4));
-  const sport = trainings(d.fit, day); if (sport.length) lines.push(sport.map(x => `${x.time} ${x.name}`).join(', '));
-  const due = d.todos.filter(t => !t.done && t.due === day), over = d.todos.filter(t => !t.done && t.due && t.due < day);
-  if (due.length) lines.push(`Fällig: ${some(due.map(t => (t.time ? `${t.title} (${t.time})` : t.title)), 3)}`);
-  if (over.length) lines.push(`${over.length} ${over.length === 1 ? 'To-do' : 'To-dos'} überfällig`);
-  if (d.calendarError) lines.push('Kalender gerade nicht erreichbar');
-  out.push({ title: `Dein Tag: ${dateText(day)}`, body: lines.join('\n') || 'Heute steht nichts an.', url: '#/heute', tag: 'tag-' + day });
-  return out;
 }

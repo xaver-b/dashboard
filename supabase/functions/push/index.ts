@@ -4,12 +4,11 @@
 // und liegt im Supabase-Tresor (vault). Secrets: OWNER_USER_ID, dazu die von "vertretung".
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { cors, json, admin, requireUser } from '../_shared/http.ts';
-import { loadCalendar } from '../_shared/cal-data.ts';
 import { TZ } from '../../../src/lib/cal-core.js';
 import { aktualisiereVertretungen } from '../_shared/vertretung.ts';
 import { sendPush, newVapid, allowedEndpoint, unb64u } from '../_shared/webpush.js';
-import { dueNow, morningMsgs, eveningMsg } from '../_shared/push-plan.js';
-import { loadNews, audioMsg, dayMsg } from '../_shared/news.js';
+import { dueNow, eveningMsg } from '../_shared/push-plan.js';
+import { loadNews, dayMsg } from '../_shared/news.js';
 import { shiftDay } from '../../../src/lib/fitness.js';
 
 type Msg = { title: string; body: string; url: string; tag: string };
@@ -70,40 +69,24 @@ async function freeDays(day: string) {
   const [s, p] = await Promise.all([one('SchoolHolidays'), one('PublicHolidays')].map(x => x.catch(e => { console.error(e); return []; })));
   return [...s, ...p.filter(h => h.nationwide || (h.subdivisions || []).some((x: { code: string }) => x.code === 'DE-BY'))].map(h => ({ from: h.startDate, to: h.endDate }));
 }
-async function weather(place: { lat: number; lon: number } | null, day: string) {
-  if (!place) return null;
-  try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2`, { signal: AbortSignal.timeout(8000) });
-    const d = (await r.json()).daily, i = d.time.indexOf(day);
-    return i < 0 ? null : { code: d.weather_code[i], min: d.temperature_2m_min[i], max: d.temperature_2m_max[i], rain: d.precipitation_probability_max[i] ?? 0 };
-  } catch (e) { console.error('Wetter', e); return null; }
-}
 
-/** Alles für den Überblick um 7 und den Vertretungsplan um 18 Uhr laden. Fällt ein Teil aus, kommt der Rest trotzdem. */
-async function overview(db: SupabaseClient, owner: string, type: string, day: string, fit: unknown[]) {
+/** Vertretungsplan um 18 Uhr. Fällt ein Teil aus, kommt der Rest trotzdem. */
+async function planTomorrow(db: SupabaseClient, owner: string, day: string) {
   const rows = (t: string) => db.from(t).select('id,data').eq('user_id', owner).eq('deleted', false);
-  const morning = type === 'morning';
   const [docs, lessons, free, plan] = await Promise.all([
-    rows('docs').in('id', ['settings', 'schedule_times', 'vertretung_kurse', 'vertretungen']).then(must), rows('lessons').then(must), freeDays(day),
+    rows('docs').in('id', ['schedule_times', 'vertretung_kurse', 'vertretungen']).then(must), rows('lessons').then(must), freeDays(day),
     withTimeout(aktualisiereVertretungen(db, owner), 25000).catch(e => { console.error('Vertretungsplan', e); return null; })
   ]);
   // deno-lint-ignore no-explicit-any
   const doc = (k: string): any => (docs as any[]).find(x => x.id === k)?.data?.value ?? null;
   const v = plan || doc('vertretungen');
   const base = { nowMs: Date.now(), lessons: flat(lessons as never), free, times: doc('schedule_times') || [], codes: doc('vertretung_kurse') || [], items: v?.items || [], fetched: v?.fetched || null };
-  if (!morning) { const msg = eveningMsg(day, base); return msg ? [msg] : []; }
-  let calendarError = false;
-  const [todos, exams, events, wx] = await Promise.all([
-    rows('todos').or('data->>done.is.null,data->>done.neq.true').lte('data->>due', day).then(must), rows('exams').eq('data->>date', day).then(must),
-    loadCalendar(db, owner, day, day).catch(e => { console.error('Kalender', e); calendarError = true; return []; }),
-    weather(doc('settings')?.place || null, day)
-  ]);
-  return morningMsgs(day, { ...base, fit, todos: flat(todos as never), exams: flat(exams as never), events, weather: wx, calendarError });
+  const msg = eveningMsg(day, base); return msg ? [msg] : [];
 }
 
 /** News. Ist noch nichts Frisches da, Fehler werfen: dann versucht es der nächste Lauf noch einmal. */
-async function newsMsgs(job: { type: string; last?: boolean }, day: string): Promise<Msg[]> {
-  const n = await loadNews(), m = job.type === 'news100' ? audioMsg(n, Date.now()) : dayMsg(n, day, job.last);
+async function newsMsgs(job: { last?: boolean }, day: string): Promise<Msg[]> {
+  const n = await loadNews(), m = dayMsg(n, day, job.last);
   if (!m) throw new Error('noch keine frischen News');
   return [m];
 }
@@ -124,7 +107,7 @@ async function tick() {
     if (!got.length) continue;
     let ok = false;
     try {
-      const msgs = (job.type === 'msg' ? [job.msg] : job.type.startsWith('news') ? await newsMsgs(job, now.day) : await overview(db, owner, job.type, now.day, fit)) as Msg[];
+      const msgs = (job.type === 'msg' ? [job.msg] : job.type === 'newsDay' ? await newsMsgs(job, now.day) : await planTomorrow(db, owner, now.day)) as Msg[];
       ok = true;
       for (const m of msgs) ok = (await sendAll(db, subs, m, job.ttl || 4 * 3600)) && ok;
     } catch (e) { console.error(job.key, e); ok = false; }

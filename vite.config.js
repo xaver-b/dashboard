@@ -11,7 +11,7 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.js',
       injectRegister: false,
-      manifest: false, // eigenes Manifest in public/manifest.webmanifest (mit Windows-Widget)
+      manifest: false, // eigenes Manifest in public/manifest.webmanifest
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,json,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024

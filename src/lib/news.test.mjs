@@ -1,7 +1,7 @@
 // Ausführen: node --test src/lib/news.test.mjs   (alle Texte sind erfunden)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAudio, parseTopics, parseItems, splitTopics, loadNews, audioMsg, dayMsg, FEEDS } from '../../supabase/functions/_shared/news.js';
+import { parseAudio, parseTopics, parseItems, splitTopics, loadNews, dayMsg, FEEDS } from '../../supabase/functions/_shared/news.js';
 import { dueNow } from '../../supabase/functions/_shared/push-plan.js';
 
 const DAY = '2026-03-03', at = (h, m = 0) => ({ day: DAY, min: h * 60 + m });
@@ -29,13 +29,12 @@ test('Ein Feed fällt aus: der Rest kommt; alle aus: Fehler', async () => {
 });
 test('Mitteilungen: Zeiten und Schalter', () => {
   const ty = (now, prefs) => dueNow({ now, prefs: { evening: false, ...prefs } }).map(x => x.type);
-  assert.deepEqual(ty(at(17, 59)), []); assert.deepEqual(ty(at(18)), ['news100']); assert.deepEqual(ty(at(18), { news100: false }), []);
+  assert.deepEqual(ty(at(18)), []);
   assert.deepEqual(ty(at(21)), ['newsDay']); assert.deepEqual(ty(at(21), { newsDay: false }), []); assert.deepEqual(ty(at(21, 30)), []);
   assert.equal(dueNow({ now: at(21, 19) })[0].last, false); assert.equal(dueNow({ now: at(21, 20) })[0].last, true);
 });
 test('Mitteilungen: Inhalt, nichts Veraltetes', async () => {
   const n = await loadNews(net());
-  assert.match(audioMsg(n, Date.parse('2026-03-03T17:00:00Z')).body, /17:40 Uhr/); assert.equal(audioMsg(n, Date.parse('2026-03-04T17:00:00Z')), null);
   assert.match(dayMsg(n, DAY).body, /^• Erstes Thema/);
   const old = { ...n, topics: { day: '2026-03-02', list: ['gestern', 'alt'] } };
   assert.equal(dayMsg(old, DAY), null); assert.equal(dayMsg(old, DAY, true).title, 'Schlagzeilen von heute'); assert.doesNotMatch(dayMsg(old, DAY, true).body, /gestern/);

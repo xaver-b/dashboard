@@ -7,7 +7,7 @@ import { detectLegacy, parseAbi } from '../lib/importer.js';
 
 const clone = o => JSON.parse(JSON.stringify(o));
 
-/** Kurzfassung für Startseite und Widget */
+/** Kurzfassung für die Startseite */
 export function abiSummary(M) {
   if (!M) return null;
   const P = M.P;

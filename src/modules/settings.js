@@ -1,6 +1,6 @@
 import { esc, ls } from '../lib/util.js';
 import { toast, confirmBox } from '../lib/ui.js';
-import { sb, getConfig } from '../lib/supabase.js';
+import { sb } from '../lib/supabase.js';
 import { install } from '../lib/install.js';
 import { allCalendars, calPrefs, setCalPrefs, refreshF1, subscriptions, exportCalendar } from '../lib/calendar.js';
 import { addSub, removeSub, refreshSub, lastLoaded } from '../lib/cal-subs.js';
@@ -10,7 +10,7 @@ import { GLASS_COLORS } from '../lib/glass.js';
 import { status, sync, pendingCount, exportAll, getDoc, putDoc, onChange } from '../lib/store.js';
 import { getThemePref, setThemePref, getGlassColor, setGlassColor, onTheme } from '../lib/theme.js';
 import { detectLegacy, parseAbi, parseFin, saveFin } from '../lib/importer.js';
-import { publishWidgetData } from '../lib/summary.js';
+import { cryptCard, openPassword } from './crypt-ui.js';
 import { getPlace, setPlace } from '../lib/weather.js';
 import { wifiOnly, setWifiOnly, network } from '../lib/news.js';
 import * as push from '../lib/push.js';
@@ -50,15 +50,13 @@ export default {
       const body = !push.supported() ? `<p class="muted" style="margin:0">${isIOS && !standalone() ? 'Auf dem iPhone geht das nur in der installierten App: Leg das Dashboard auf den Home-Bildschirm (siehe „App installieren“) und öffne es von dort.' : 'Dieser Browser kann keine Mitteilungen empfangen. Auf dem iPhone brauchst du mindestens iOS 16.4.'}</p>`
         : push.denied() ? `<p class="muted" style="margin:0">Mitteilungen sind gesperrt. ${isIOS ? 'Öffne die iPhone-Einstellungen → Mitteilungen → Dashboard und schalte „Mitteilungen erlauben“ ein.' : 'Erlaube sie im Browser über das Symbol links neben der Adresse.'} Danach die App neu öffnen.</p>`
         : on ? `<p class="small" style="margin:0 0 4px">Auf diesem Gerät eingeschaltet. Die Auswahl gilt für alle deine Geräte.</p>
-          ${row('morning', 'Tagesüberblick um 7 Uhr', 'Wetter, Schule, Termine, To-dos und Training. An Schultagen auch, was heute ausfällt.')}
           ${row('evening', 'Vertretungsplan um 18 Uhr', 'Was morgen ausfällt. Kommt nur, wenn am nächsten Tag Schule ist.')}
-          ${row('news100', 'Nachrichten in 100 Sekunden um 18 Uhr', 'Erinnert dich an die neueste Folge der Tagesschau auf Spotify.')}
           ${row('newsDay', 'News vom Tag um 21 Uhr', 'Die Themen der 20-Uhr-Tagesschau zum Nachlesen.')}
           ${row('todos', 'To-dos mit Uhrzeit', 'Am Fälligkeitstag zu der Uhrzeit, die du beim To-do einstellst.')}
           ${row('training', 'Training und Sport', 'Kurz bevor es losgeht.')}
           ${p.training ? `<label class="f"><span>Wie lange vor dem Training?</span><select id="st-lead">${[5, 10, 15, 30, 45, 60].map(n => `<option value="${n}" ${+p.lead === n ? 'selected' : ''}>${n} Minuten</option>`).join('')}</select></label>` : ''}
           <div class="btn-row"><button class="btn ghost" data-push-test ${pushBusy ? 'disabled' : ''}>Test schicken</button><button class="btn ghost" data-push-off ${pushBusy ? 'disabled' : ''}>Hier ausschalten</button></div>`
-        : `<p class="muted" style="margin:0">Tagesüberblick, Vertretungsplan, To-dos, Training und News als Mitteilung, auch wenn die App zu ist.</p><div class="btn-row"><button class="btn" data-push-on ${pushBusy ? 'disabled' : ''}>${pushBusy ? 'Moment…' : 'Einschalten'}</button></div>`;
+        : `<p class="muted" style="margin:0">Vertretungsplan, To-dos, Training und News als Mitteilung, auch wenn die App zu ist.</p><div class="btn-row"><button class="btn" data-push-on ${pushBusy ? 'disabled' : ''}>${pushBusy ? 'Moment…' : 'Einschalten'}</button></div>`;
       root.querySelector('#st-push').innerHTML = `<div class="card-h"><h2>Mitteilungen</h2></div>${body}${pushErr ? `<p class="err">${esc(pushErr)}</p>` : ''}`;
     }
     function paintCal() {
@@ -99,8 +97,7 @@ export default {
       pushBusy = false; if (root.isConnected) paintPush();
     }
     function paint() {
-      const lg = detectLegacy(), cfg = getConfig(), place = getPlace();
-      const ep = ls.get('dash:widget:endpoint', '');
+      const lg = detectLegacy(), place = getPlace();
       root.innerHTML = `<div style="max-width:760px;margin:0 auto" class="grid">
       <div class="card" id="st-theme"></div>
       <div class="card" id="st-push"></div>
@@ -109,6 +106,7 @@ export default {
         <label class="check st-check"><input type="checkbox" id="st-wifi" ${wifiOnly() ? 'checked' : ''}><span>News nur im WLAN laden<small>Gilt nur auf diesem Gerät.</small></span></label>
         <p class="small" style="margin:4px 0 0">${network() === 'unbekannt' ? 'Dieses Gerät verrät der App nicht, ob du im WLAN bist. Deshalb lädt dann nichts von selbst, und die App fragt dich vorher.' : 'Unterwegs lädt dann nichts, im WLAN geht es von selbst.'} Die News brauchen nur wenige Kilobyte. Eine Folge „100 Sekunden“ auf Spotify braucht etwa 2 MB, das regelst du in Spotify.</p></div>
       <div class="card" id="st-sync"></div>
+      <div class="card" id="st-crypt"></div>
 
       <div class="card"><div class="card-h"><h2>Alte Daten übernehmen</h2></div>
         <p class="small">Die alten Apps werden dabei nicht verändert. Ein Import ersetzt die Daten im jeweiligen Modul.</p>
@@ -126,13 +124,6 @@ export default {
         <p class="muted" style="margin:0">${place ? esc(place.name) + (place.region ? ', ' + esc(place.region) : '') : 'Noch nicht festgelegt – auf der Startseite auswählen.'}</p>
         ${place ? '<div class="btn-row"><button class="btn ghost" data-place>Ort ändern</button></div>' : ''}</div>
 
-      <div class="card"><div class="card-h"><h2>Widgets</h2></div>
-        <p class="small">Widget-Endpunkt für das iPhone-Widget (Claude-App) und das Windows-Widget:</p>
-        <code style="display:block;word-break:break-all;background:var(--surface-2);padding:8px 10px;border-radius:10px;font-size:13px">${esc(cfg.url || 'https://DEIN-PROJEKT.supabase.co')}/functions/v1/summary?token=DEIN_WIDGET_TOKEN</code>
-        <label class="f"><span>Widget-Token (nur auf diesem Gerät gespeichert, für das Windows-Widget)</span><input id="st-tok" type="password" autocomplete="off" placeholder="WIDGET_TOKEN aus Supabase" value="${ep ? '••••••••' : ''}"></label>
-        <div class="btn-row"><button class="btn ghost" data-tok-save>Speichern</button><button class="btn ghost" data-tok-test>Endpunkt testen</button></div>
-        <pre id="st-out" class="small" style="white-space:pre-wrap;max-height:260px;overflow:auto;background:var(--surface-2);padding:8px;border-radius:10px;display:none"></pre></div>
-
       <div class="card"><div class="card-h"><h2>App installieren</h2></div>
         ${standalone() ? '<p class="muted" style="margin:0">✅ Läuft als installierte App.</p>' : isIOS ? '<ol class="muted" style="padding-left:20px;margin:0"><li>Diese Seite in <b>Safari</b> öffnen</li><li>Unten auf <b>Teilen</b> (□↑) tippen</li><li><b>Zum Home-Bildschirm</b> → Hinzufügen</li></ol>'
           : `<p class="muted" style="margin:0">In Edge oder Chrome: Menü <b>⋯</b> → <b>Apps</b> → <b>Diese Website als App installieren</b>.</p>${install.event ? '<div class="btn-row"><button class="btn" data-install>Jetzt installieren</button></div>' : ''}`}</div>
@@ -141,8 +132,9 @@ export default {
         <p class="muted" style="margin:0">Angemeldet als <b id="st-mail">${esc(email)}</b></p>
         <div class="btn-row"><button class="btn ghost" data-export>Alle Daten exportieren</button><button class="btn ghost" data-logout>Abmelden</button></div></div>
       </div>`;
-      paintTheme(); paintPush(); paintCal(); paintSync();
+      paintTheme(); paintPush(); paintCal(); paintSync(); paintCrypt = cryptCard(root.querySelector('#st-crypt'));
     }
+    let paintCrypt = () => {};
     root.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.pref) setThemePref(b.dataset.pref);
@@ -176,21 +168,6 @@ export default {
       }
       else if (b.hasAttribute('data-imp-fin')) root.querySelector('#st-fin').click();
       else if (b.hasAttribute('data-place')) { setPlace(null); location.hash = '#/heute'; }
-      else if (b.hasAttribute('data-tok-save')) {
-        const v = root.querySelector('#st-tok').value.trim();
-        if (v.startsWith('••')) return toast('Unverändert');
-        const cfg = getConfig();
-        if (!v) { ls.del('dash:widget:endpoint'); toast('Token entfernt'); }
-        else { ls.set('dash:widget:endpoint', `${cfg.url}/functions/v1/summary?token=${encodeURIComponent(v)}`); toast('Gespeichert'); }
-        publishWidgetData([]); paint();
-      }
-      else if (b.hasAttribute('data-tok-test')) {
-        const out = root.querySelector('#st-out'); out.style.display = 'block'; out.textContent = 'Lädt…';
-        const ep = ls.get('dash:widget:endpoint', '');
-        if (!ep) { out.textContent = 'Erst den Token speichern.'; return; }
-        try { const r = await fetch(ep); const j = await r.json(); out.textContent = `HTTP ${r.status}\n` + JSON.stringify(j, null, 2); }
-        catch (err) { out.textContent = 'Fehler: ' + err.message; }
-      }
       else if (b.hasAttribute('data-install') && install.event) { install.event.prompt(); install.event = null; }
       else if (b.hasAttribute('data-export')) {
         const blob = new Blob([JSON.stringify(exportAll(), null, 2)], { type: 'application/json' });
@@ -230,8 +207,9 @@ export default {
       };
       rd.readAsText(f);
     });
-    const off = onChange(t => { if (t === '_status') paintSync(); });
+    const off = onChange(t => { if (t === '_status') { paintSync(); paintCrypt(); } });
     paint();
+    if (sessionStorage.getItem('dash:crypt:renew')) { sessionStorage.removeItem('dash:crypt:renew'); openPassword(paintCrypt); } // mit Notfall-Code entsperrt: gleich ein neues Passwort
     const offTheme = onTheme(() => { if (!picking) paintTheme(); }); // auch wenn oben über den Knopf gewechselt wird
     return () => { off(); offTheme(); };
   }
