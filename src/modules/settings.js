@@ -4,8 +4,7 @@ import { sb, getConfig } from '../lib/supabase.js';
 import { install } from '../lib/install.js';
 import { allCalendars, calPrefs, setCalPrefs, refreshF1, subscriptions, exportCalendar } from '../lib/calendar.js';
 import { addSub, removeSub, refreshSub, lastLoaded } from '../lib/cal-subs.js';
-import { importDone, fromApple, deleteFromApple } from '../lib/apple-import.js';
-import { runImport } from './cal-import.js';
+import { fromApple, deleteFromApple } from '../lib/apple-entries.js';
 import { openColors } from './cal-colors.js';
 import { GLASS_COLORS } from '../lib/glass.js';
 import { status, sync, pendingCount, exportAll, getDoc, putDoc, onChange } from '../lib/store.js';
@@ -63,7 +62,7 @@ export default {
       root.querySelector('#st-push').innerHTML = `<div class="card-h"><h2>Mitteilungen</h2></div>${body}${pushErr ? `<p class="err">${esc(pushErr)}</p>` : ''}`;
     }
     function paintCal() {
-      const p = calPrefs(), subs = subscriptions(), imp = importDone(), f1 = getDoc('f1_data')?.years || {}, years = Object.keys(f1).filter(y => +y >= new Date().getFullYear());
+      const p = calPrefs(), subs = subscriptions(), f1 = getDoc('f1_data')?.years || {}, years = Object.keys(f1).filter(y => +y >= new Date().getFullYear());
       const at = id => { const t = lastLoaded(id); return t ? `Zuletzt geladen: ${new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : 'Vom anderen Gerät übernommen'; };
       const url = root.querySelector('#st-ical')?.value || '', name = root.querySelector('#st-ical-n')?.value || '';
       root.querySelector('#st-cal').innerHTML = `<div class="card-h"><h2>Kalender</h2></div>
@@ -83,7 +82,7 @@ export default {
         <div class="btn-row"><button class="btn" data-sub-add ${calBusy ? 'disabled' : ''}>${calBusy ? 'Lädt…' : 'Kalender einfügen'}</button></div>
         <h3 style="font-size:15px;margin-top:18px">Mitnehmen</h3>
         <p class="small">Speichert deine Termine, Geburtstage und Klausuren als Kalenderdatei. Die kannst du bei Apple, Google oder Outlook importieren.</p>
-        <div class="btn-row"><button class="btn ghost" data-cal-export>Kalender exportieren</button>${!imp || imp.skipped ? '<button class="btn ghost" data-apple>Aus Apple übernehmen</button>' : ''}</div>
+        <div class="btn-row"><button class="btn ghost" data-cal-export>Kalender exportieren</button></div>
         ${fromApple().length ? `<h3 style="font-size:15px;margin-top:18px">Aus Apple übernommen</h3>
         <p class="small">${fromApple().length} Einträge. Einzeln löschst du sie im Kalender durch Antippen, oder hier alle auf einmal.</p>
         <div class="btn-row"><button class="btn ghost" data-apple-del>Alle löschen</button></div>` : ''}`;
@@ -164,7 +163,6 @@ export default {
         const n = fromApple().length;
         if (await confirmBox('Alles aus Apple löschen?', `${n} übernommene Termine und Geburtstage werden aus dem Dashboard gelöscht. Was du seitdem geändert oder selbst eingetragen hast, bleibt.`, 'Alle löschen')) { deleteFromApple(); paintCal(); toast('Gelöscht'); }
       }
-      else if (b.hasAttribute('data-apple')) { await runImport(b); if (root.isConnected) paintCal(); }
       else if (b.hasAttribute('data-imp-abi-auto') || b.hasAttribute('data-imp-abi')) {
         const d = b.hasAttribute('data-imp-abi-auto') ? detectLegacy().abi : parseAbi(root.querySelector('#st-abi').value);
         if (!d) return toast('Keine gültigen Abi-Rechner-Daten');

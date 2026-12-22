@@ -1,9 +1,6 @@
 # Minimale Konfiguration für die Supabase CLI (nur fürs Deployen der Edge Functions nötig)
 project_id = "dashboard"
 
-[functions.caldav]
-verify_jwt = true
-
 [functions.summary]
 # Der Widget-Endpunkt prüft selbst einen geheimen Token (kein Login möglich im Widget)
 verify_jwt = false

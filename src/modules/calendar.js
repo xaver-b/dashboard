@@ -6,8 +6,6 @@ import { layoutBars } from '../lib/cal-core.js';
 import { openEntry } from '../lib/cal-form.js';
 import { openColors } from './cal-colors.js';
 import { FERIEN } from '../lib/cal-core.js';
-import { importDone } from '../lib/apple-import.js';
-import { runImport, dismissImport } from './cal-import.js';
 import { periodTimes, lessonsOn } from './schedule.js';
 import { toggleTodo, editTodo } from './todos.js';
 import { subjectColor } from '../lib/subjects.js';
@@ -151,7 +149,6 @@ export default {
           <div class="cal-nav"><button class="icon-btn" data-nav="-1" aria-label="Zurück">‹</button><button class="btn ghost small" data-nav="0">Heute</button><button class="icon-btn" data-nav="1" aria-label="Weiter">›</button></div>
         </div>
         <h2 class="cal-title">${esc(title())}</h2>
-        ${importDone() ? '' : `<div class="card" style="margin-bottom:12px"><b>Termine aus Apple übernehmen</b><p class="small" style="margin:4px 0 0">Kopiert deine Termine und Geburtstage einmal hierher. Im Apple-Kalender wird nichts geändert oder gelöscht.</p><div class="btn-row"><button class="btn" data-apple>Jetzt übernehmen</button><button class="btn ghost" data-apple-no>Brauche ich nicht</button></div></div>`}
         <div class="cal-body">${st.view === 'tag' ? dayView() : st.view === 'woche' ? weekView() : monthView()}</div>
       </div><button class="fab" data-new aria-label="Neuer Termin">+</button>`;
     }
@@ -201,8 +198,6 @@ export default {
       else if (b.dataset.day) { st.day = b.dataset.day; st.view = 'tag'; fetch(); }
       else if (b.dataset.ev) openEvent(b.dataset.ev);
       else if (b.hasAttribute('data-new')) openNew();
-      else if (b.hasAttribute('data-apple')) runImport(b);
-      else if (b.hasAttribute('data-apple-no')) dismissImport();
     }, sig);
     root.addEventListener('change', e => { if (e.target.matches('[data-lessons]')) { putDoc('cal_show_lessons', e.target.checked); paint(); } }, sig);
     const off = onChange(t => { if (['exams', 'docs'].includes(t)) fetch(); else if (['todos', 'lessons'].includes(t)) paint(); });

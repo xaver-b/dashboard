@@ -9,7 +9,7 @@ Plane dafür etwa 45 Minuten ein. Arbeite die Schritte der Reihe nach ab und hak
 ## Stand: Was schon erledigt ist
 
 - ✅ Schritt 1, 2, 4, 7 und 8 hat Claude erledigt: Supabase-Projekt `dashboard` (Ref `byfpgweisrjnhxixupkk`),
-  Datenbank mit Row Level Security, Server-Funktionen `caldav` und `summary`, App online unter
+  Datenbank mit Row Level Security, Server-Funktionen `ical` und `summary`, App online unter
   **https://xaver-b.github.io/dashboard/**
 - ⬜ **Du musst noch:** Schritt 3 (Login anlegen, Registrierung sperren), Schritt 6 (Secrets),
   danach Schritt 9 bis 11. Überall, wo `DEINE_REF` steht, setzt du `byfpgweisrjnhxixupkk` ein.
@@ -247,7 +247,7 @@ Mobile Daten sparen: **Einstellungen → News und mobile Daten → News nur im W
 Termine und Geburtstage trägst du über das **+** im Kalender ein. Antippen zum Ändern oder Löschen.
 Unter **Einstellungen → Kalender** kannst du Ferien, Geburtstage und Formel 1 ein- und ausschalten, fremde Kalender per iCal-Link einfügen (Funktion `ical`) und alles als `.ics`-Datei exportieren.
 Farben änderst du unter der Monatsansicht oder in den Einstellungen über **Farben ändern**.
-Einmalige Übernahme aus Apple: Kalender öffnen → **Jetzt übernehmen**. Danach die Secrets `ICLOUD_USERNAME` und `ICLOUD_APP_PASSWORD` in Supabase löschen und das app-spezifische Passwort bei Apple widerrufen.
+Eine Verbindung zu Apple gibt es nicht mehr. Was am Anfang übernommen wurde, kannst du in den Einstellungen auf einmal löschen.
 
 ## Buchungen wiederholen
 

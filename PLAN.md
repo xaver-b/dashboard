@@ -28,7 +28,7 @@ kann die alten Daten deshalb nicht einfach selbst lesen. Darum gibt es zwei Impo
 ```
 iPhone-PWA ─┐                         ┌─ Postgres-Tabellen (RLS: nur du)
             ├─ HTTPS ─► Supabase ─────┼─ Auth (E-Mail + Passwort, Registrierung aus)
-Windows-PWA ┘                         ├─ Edge Function `caldav`  ─► iCloud CalDAV (Passwort nur als Secret)
+Windows-PWA ┘                         ├─ Edge Function `ical`    ─► fremde Kalender per Link
                                       └─ Edge Function `summary` ─► JSON für Widgets (geheimer Token)
 GitHub Pages hostet nur die statische App (xaver-b.github.io/dashboard/)
 ```
@@ -71,9 +71,9 @@ src/
   sw.js                 Service Worker (Offline + Windows-Widget)
 supabase/
   migrations/001_schema.sql
-  functions/caldav/     Kalender lesen und anlegen
+  functions/ical/       Kalender per Link holen
   functions/summary/    Widget-JSON
-  functions/_shared/    gemeinsamer CalDAV-/iCal-Code
+  functions/_shared/    gemeinsamer Code (Kalender, Mitteilungen)
 .github/workflows/deploy.yml   automatisches Deployment auf GitHub Pages
 ANLEITUNG.md            Schritt für Schritt, was du selbst tun musst
 ```
