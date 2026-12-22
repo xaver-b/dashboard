@@ -4,7 +4,7 @@ import { sb, getConfig } from '../lib/supabase.js';
 import { install } from '../lib/install.js';
 import { calPrefs, setCalPrefs, refreshF1, subscriptions, exportCalendar } from '../lib/calendar.js';
 import { addSub, removeSub, refreshSub, lastLoaded } from '../lib/cal-subs.js';
-import { importDone } from '../lib/apple-import.js';
+import { importDone, fromApple, deleteFromApple } from '../lib/apple-import.js';
 import { runImport } from './cal-import.js';
 import { GLASS_COLORS } from '../lib/glass.js';
 import { status, sync, pendingCount, exportAll, getDoc, putDoc, onChange } from '../lib/store.js';
@@ -79,7 +79,10 @@ export default {
         <div class="btn-row"><button class="btn" data-sub-add ${calBusy ? 'disabled' : ''}>${calBusy ? 'Lädt…' : 'Kalender einfügen'}</button></div>
         <h3 style="font-size:15px;margin-top:18px">Mitnehmen</h3>
         <p class="small">Speichert deine Termine, Geburtstage und Klausuren als Kalenderdatei. Die kannst du bei Apple, Google oder Outlook importieren.</p>
-        <div class="btn-row"><button class="btn ghost" data-cal-export>Kalender exportieren</button>${!imp || imp.skipped ? '<button class="btn ghost" data-apple>Aus Apple übernehmen</button>' : ''}</div>`;
+        <div class="btn-row"><button class="btn ghost" data-cal-export>Kalender exportieren</button>${!imp || imp.skipped ? '<button class="btn ghost" data-apple>Aus Apple übernehmen</button>' : ''}</div>
+        ${fromApple().length ? `<h3 style="font-size:15px;margin-top:18px">Aus Apple übernommen</h3>
+        <p class="small">${fromApple().length} Einträge. Einzeln löschst du sie im Kalender durch Antippen, oder hier alle auf einmal.</p>
+        <div class="btn-row"><button class="btn ghost" data-apple-del>Alle löschen</button></div>` : ''}`;
     }
     let calErr = '', calBusy = false;
     async function calDo(fn) {
@@ -152,6 +155,10 @@ export default {
       else if (b.dataset.subLoad) calDo(async () => { await refreshSub(b.dataset.subLoad); toast('Neu geladen'); });
       else if (b.dataset.subRm) { if (await confirmBox('Kalender entfernen?', 'Seine Termine verschwinden aus deinem Dashboard. Der ursprüngliche Kalender bleibt, wie er ist.', 'Entfernen')) { removeSub(b.dataset.subRm); paintCal(); } }
       else if (b.hasAttribute('data-cal-export')) { const n = await exportCalendar(); if (n >= 0) toast(n ? `Exportiert: ${n} Einträge` : 'Dein Kalender ist noch leer'); }
+      else if (b.hasAttribute('data-apple-del')) {
+        const n = fromApple().length;
+        if (await confirmBox('Alles aus Apple löschen?', `${n} übernommene Termine und Geburtstage werden aus dem Dashboard gelöscht. Was du seitdem geändert oder selbst eingetragen hast, bleibt.`, 'Alle löschen')) { deleteFromApple(); paintCal(); toast('Gelöscht'); }
+      }
       else if (b.hasAttribute('data-apple')) { await runImport(b); if (root.isConnected) paintCal(); }
       else if (b.hasAttribute('data-imp-abi-auto') || b.hasAttribute('data-imp-abi')) {
         const d = b.hasAttribute('data-imp-abi-auto') ? detectLegacy().abi : parseAbi(root.querySelector('#st-abi').value);
