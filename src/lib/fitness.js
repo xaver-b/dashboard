@@ -4,12 +4,13 @@
 //   changes:  [{ id, sportId?, date?, sick?, hist: [{ at, … }] }]  Ausfälle einzelner Termine (off), einmalige Termine (data / gone),
 //             Krankheits-Pausen (sick; from, to oder to = null für „bis ich wieder fit bin“)
 //   logs:     { 'JJJJ-MM-TT': Training }  Momentaufnahme eines begonnenen/fertigen Trainings
-//   weights:  [{ date, kg }]             today: 'JJJJ-MM-TT'
+//   weights:  [{ date, kg }]    tests: [{ date, push?, pull? }] Bestwerte am Stück    today: 'JJJJ-MM-TT'
+// profile.gk = immer Ganzkörper, gesteuert durch die Bestwerte (fitness-skills.js). Ältere Einstellungen ohne gk rechnen wie früher.
 // Jeder vergangene Tag wird nur mit dem Wissen von damals berechnet (from/at <= Tag), darum ändert sich nichts rückwirkend.
 import { EX, WARM, COOL } from './fitness-exercises.js';
+import { SKILL_EX, NO_GLUTES, FULL, DAY_TYPE, prescribe, strength, needFor, bestOn, levelOf } from './fitness-skills.js';
 
 export const GOALS = { muskeln: 'Muskeln aufbauen', abnehmen: 'Abnehmen', zunehmen: 'Zunehmen', ausdauer: 'Ausdauer', fit: 'Fit bleiben' };
-export const LEVELS = ['Anfänger', 'Etwas Erfahrung', 'Fortgeschritten'];
 export const EQUIP = {
   kh: 'Kurzhanteln', kb: 'Kettlebell', lh: 'Langhantel', sch: 'Hantelscheiben', bank: 'Bank', klimm: 'Klimmzugstange', dips: 'Dip-Station',
   band: 'Bänder', matte: 'Matte', seil: 'Springseil', kabel: 'Kabelzug / Multistation', laufband: 'Laufband', rad: 'Fahrrad / Heimtrainer'
@@ -33,15 +34,16 @@ const uniqNum = a => [...new Set((a || []).map(Number).filter(n => n > 0 && n < 
 
 /** Zustand für die Planlogik aus den gespeicherten Dokumenten (fit_v_…, fit_c_…, fit_log_…, fit_w_…) */
 export function stateFrom(docs, today) {
-  const s = { versions: [], changes: [], logs: {}, weights: [], today };
+  const s = { versions: [], changes: [], logs: {}, weights: [], tests: [], today };
   for (const d of docs) {
     if (!d.id.startsWith('fit_')) continue;
     if (d.id.startsWith('fit_v_')) s.versions.push({ from: d.id.slice(6), profile: d.profile || {}, sports: d.sports || [] });
     else if (d.id.startsWith('fit_c_')) s.changes.push(d);
     else if (d.id.startsWith('fit_log_')) s.logs[d.id.slice(8)] = d;
     else if (d.id.startsWith('fit_w_') && d.kg > 0) s.weights.push({ date: d.id.slice(6), kg: +d.kg });
+    else if (d.id.startsWith('fit_m_')) s.tests.push({ date: d.id.slice(6), ...(d.push != null ? { push: +d.push } : {}), ...(d.pull != null ? { pull: +d.pull } : {}) });
   }
-  s.weights.sort((a, b) => (a.date < b.date ? -1 : 1));
+  for (const l of [s.weights, s.tests]) l.sort((a, b) => (a.date < b.date ? -1 : 1));
   return s;
 }
 
@@ -120,6 +122,11 @@ const lowBmi = age => age == null || age >= 18 ? 18.5 : ({ 17: 18, 16: 17.5, 15:
 const isCardioGoal = g => g.includes('ausdauer') || g.includes('abnehmen');
 const isPowerGoal = g => g.includes('muskeln') || g.includes('zunehmen');
 
+/** Bestwerte an einem Tag; fehlt einer, wird vorsichtig geschätzt */
+function bests(state, p, day) {
+  const l = clamp(+p.level || 0, 0, 2), g = (k, d) => { const b = bestOn(state.tests, k, day); return b ? b.n : d[l]; };
+  return { push: g('push', [3, 12, 25]), pull: g('pull', [0, 1, 5]) };
+}
 /** Persönliche Rahmenwerte für einen Tag: wirksame Ziele, Anpassungen durch den Gewichtstrend, Hinweise. */
 export function context(state, v, day) {
   const p = v.profile, age = ageOn(p, day), minor = age != null && age < 18, kg = weightOn(state.weights, day), notes = [];
@@ -140,7 +147,7 @@ export function context(state, v, day) {
   }
   const { areas, unknown } = injuriesOf(p);
   if (unknown.length) notes.push(`„${unknown.join(', ')}“ kann der Plan keiner Körperstelle zuordnen. Sprünge sind darum aus. Lass alles weg, was dir nicht guttut, und frag im Zweifel vorher einen Arzt.`);
-  return { p, day, age, minor, kg, goals, cardio, vol, notes, areas, noJump: unknown.length > 0 || (bmi != null && bmi >= 30), eq: equipSet(p), level: clamp(+p.level || 0, 0, 2) };
+  return { p, day, age, minor, kg, goals, cardio, vol, notes, areas, noJump: unknown.length > 0 || (bmi != null && bmi >= 30), eq: equipSet(p), level: p.gk ? levelOf(bests(state, p, day).push, bests(state, p, day).pull) : clamp(+p.level || 0, 0, 2) };
 }
 
 /* ---------- Sporttermine eines Tages (mit Ausfällen und einmaligen Terminen) ---------- */
@@ -214,8 +221,9 @@ function planWeek(state, mon, start, known) {
   const free = usable.filter(d => d.day >= start && !d.fixed && !d.sick).map(d => d.i);
 
   // Regeln gegen Stapeln
-  const maxRun = N <= 4 ? 2 : N === 5 ? 3 : 6, maxLoad = +p.level ? 6 : 5;
-  const pairOk = N >= 4 || mostWithGap(usable.map(d => d.i)) < N - sportN; // Folgetage nur, wenn es sonst grundsätzlich nicht geht
+  const maxRun = N <= 4 ? 2 : N === 5 ? 3 : 6, maxLoad = p.gk || +p.level ? 6 : 5;
+  // Ganzkörper braucht einen Tag Pause dazwischen, auch bei vielen Einheiten
+  const pairOk = p.gk ? mostWithGap(usable.map(d => d.i)) < Math.min(3, N - sportN) : N >= 4 || mostWithGap(usable.map(d => d.i)) < N - sportN; // Folgetage nur, wenn es sonst grundsätzlich nicht geht
   const before = n => { const day = shiftDay(mon, -n), l = logs[day]; return { train: !!(l && l.status === 'fertig' && day < known), hard: sportsOn(state, day, known).some(s => !s.off && isHard(s)) }; };
   const prev = [1, 2, 3, 4, 5, 6].map(before);
   const trainAt = (i, pick) => i < 0 ? (prev[-i - 1] || {}).train : i < 7 && (!!W[i].fixed || pick.includes(i));
@@ -248,8 +256,8 @@ function planWeek(state, mon, start, known) {
   const days = Array(7).fill(null), size = clamp(fixed.length + pick.length, 1, 6);
   if (pick.length) {
     let win = null, winCost = Infinity;
-    [templateOf(goals), 'split'].forEach((tpl, t) => {
-      const pool = [...TEMPLATES[tpl][size]]; let base = t * 3;
+    (p.gk ? ['gk'] : [templateOf(goals), 'split']).forEach((tpl, t) => {
+      const pool = p.gk ? Array(size).fill('GK') : [...TEMPLATES[tpl][size]]; let base = t * 3;
       for (const d of fixed) { const i = pool.indexOf(d.fixed.kind); if (i >= 0) pool.splice(i, 1); else base += 4; }
       for (const kinds of permutations(pool, Math.min(pick.length, pool.length))) {
         const at = {}; fixed.forEach(d => { at[d.i] = d.fixed.kind; }); pick.forEach((d, i) => { at[d] = kinds[i] || 'MOB'; });
@@ -294,7 +302,8 @@ function startLoad(ex, loads, c) {
   return { kg, heavy: ex.load !== 'band' && kg > target * 1.7, tiny: ex.load !== 'band' && loads[loads.length - 1] < target * 0.4 };
 }
 function pickExercise(pattern, variant, c, used, known, indoor) {
-  const base = EX.filter(x => x.p === pattern && !used.has(x.id) && (x.lv || 0) <= c.level && okArea(x, c.areas) && !(x.jump && c.noJump) && !(x.out && indoor)
+  const pool = c.p.gk ? [...SKILL_EX, ...EX.filter(x => !NO_GLUTES.has(x.id))] : EX;
+  const base = pool.filter(x => x.p === pattern && (x.mp || 0) <= (c.pull || 0) && !used.has(x.id) && (x.lv || 0) <= c.level && okArea(x, c.areas) && !(x.jump && c.noJump) && !(x.out && indoor)
     && (x.eq || []).every(k => c.eq.has(k)) && !(x.load === 'lh' && c.age != null && c.age < 14));
   const fits = strict => base.filter(x => {
     if (!x.load) return true;
@@ -371,7 +380,7 @@ const SLOTS = {
   MOB: ['core:0 core:1 mob:0 mob:1 mob:2 mob:3 mob:4 mob:5 mob:6', 'core:1 core:2 mob:2 mob:3 mob:4 mob:5 mob:6 mob:0']
 };
 const LEGS = ['knie', 'huefte', 'waden', 'cardio', 'intervall'];
-const REST = { mob: 15, intervall: 30, core: 40, cardio: 60 };
+const REST = { skill: 45, mob: 15, intervall: 30, core: 40, cardio: 60 };
 const WARM_SEC = 300, COOL_SEC = 180;
 function setSec(it) {
   const work = it.unit === 'min' ? it.reps * 60 : it.unit === 'sec' ? it.reps : it.reps * (it.tier >= 2 ? 5 : 3);
@@ -400,52 +409,90 @@ function buildTraining(state, c, slot) {
   if (gentle) { less = 1; notes.unshift('Du hattest eine Pause, weil es dir nicht gut ging. Darum fängst du sanft wieder an: weniger Sätze, keine Sprünge. Trainiere erst, wenn du dich wieder ganz gesund fühlst.'); }
   if (logs[0] && logs[0].pain) notes.push('Letztes Mal hat dir etwas wehgetan. Es wird nichts gesteigert. Tut es noch weh, mach Pause und trag die Stelle in den Einstellungen ein.');
 
-  const cc = { ...c, noJump: c.noJump || near.length > 0 || gentle, cardio: gentle ? Math.min(c.cardio, -5) : c.cardio }, used = new Set(), items = [];
+  // Ganzkörper nach Können: Stand aus Bestwerten und wirklich gemachten Krafttrainings
+  const S = p.gk ? strength(state.tests, [...logs].reverse(), day, needFor(p.perWeek), diffDays, bests(state, p, day)) : null;
+  if (S && S.push.date && diffDays(S.push.date < S.pull.date ? S.push.date : S.pull.date, day) >= 28) notes.push('Dein letzter Test ist über 4 Wochen her. Trag unter „Veränderungen“ neue Bestwerte ein, dann passt der Plan wieder genau.');
+  const cc = { ...c, pull: S ? S.pull.now : 0, noJump: c.noJump || near.length > 0 || gentle, cardio: gentle ? Math.min(c.cardio, -5) : c.cardio }, used = new Set(), items = [];
   const make = (pattern, variant, { fin = false, hiMin } = {}) => {
     const keyOf = id => fin ? id + ':fin' : id;
     const ex = pickExercise(pattern, variant, cc, used, id => last(keyOf(id)), fin); if (!ex) return null;
     used.add(ex.id);
     const L = last(keyOf(ex.id)); let st;
-    if (L) st = progress(ex, L.e, { feedback: L.l.feedback, pain: L.l.pain, gentle, gap: diffDays(L.l.date, known) }, cc, hiMin);
+    if (L) {
+      const how = { feedback: L.l.feedback, pain: L.l.pain, gentle, gap: diffDays(L.l.date, known) };
+      st = progress(ex, L.e, how, cc, hiMin);
+      if (S && st.dir === 'up' && S.stage <= (L.e.stage ?? -99)) st = { ...progress(ex, L.e, { ...how, gentle: true }, cc, hiMin), dir: '', why: '' }; // schwerer erst mit der nächsten Stufe
+    }
     else {
       let step = ex.steps ? (ex.start || [0, 0, 0])[c.level] : 0; while (step > 0 && !stepOk(ex, step, cc, 0)) step--;
       st = { step, kg: ex.load ? startLoad(ex, loadsFor(ex.load, p), c).kg : null, reps: Math.max(rangeOf(ex, step, cc, hiMin).lo, pattern === 'cardio' && !fin ? Math.round(rangeOf(ex, step, cc, hiMin).hi * 0.6) : 0), bonus: 0, tier: 0, dir: '', why: '' };
     }
-    const S = stepOf(ex, st.step), { u } = rangeOf(ex, st.step, cc, hiMin), reps = u === 'min' ? Math.max(5, st.reps + cc.cardio) : st.reps;
+    const V = stepOf(ex, st.step), { u } = rangeOf(ex, st.step, cc, hiMin), reps = u === 'min' ? Math.max(5, st.reps + cc.cardio) : st.reps;
     const legCut = near.length > 0 && LEGS.includes(pattern), cut = !!less || legCut || st.bonus < 0;
     const sets = pattern === 'cardio' || pattern === 'mob' ? 1 : cut ? 1 + (st.tier ? 1 : 0) : 2 + (st.tier ? 1 : 0);
-    const eq = [...(ex.eq || []), ...(S.eq || [])], per = eq.includes('kh2') ? 'je Hantel' : eq.includes('kb2') ? 'je Kettlebell' : ex.load === 'lh' ? 'mit Stange' : '';
+    const eq = [...(ex.eq || []), ...(V.eq || [])], per = eq.includes('kh2') ? 'je Hantel' : eq.includes('kb2') ? 'je Kettlebell' : ex.load === 'lh' ? 'mit Stange' : '';
     const tempo = u !== 'wdh' ? '' : st.tier >= 3 ? '3 Sekunden ablassen, 2 Sekunden halten.' : st.tier === 2 ? '3 Sekunden ablassen.' : '';
-    return { key: keyOf(ex.id), id: ex.id, p: pattern, name: S.n || ex.n, hint: S.h || ex.h || '', tempo, sets, reps, unit: u, uni: !!(S.uni ?? ex.uni), kg: st.kg, load: ex.load || '', per,
-      step: st.step, tier: st.tier, bonus: st.bonus, adj: reps - st.reps, rest: Math.round((REST[pattern] ?? 60) * (st.tier >= 4 ? 0.65 : 1)), dir: st.dir, why: st.why, cut };
+    return { key: keyOf(ex.id), id: ex.id, p: pattern, name: V.n || ex.n, hint: V.h || ex.h || '', tempo, sets, reps, unit: u, uni: !!(V.uni ?? ex.uni), kg: st.kg, load: ex.load || '', per,
+      ...(S ? { stage: S.stage } : {}), step: st.step, tier: st.tier, bonus: st.bonus, adj: reps - st.reps, rest: Math.round((REST[pattern] ?? 60) * (st.tier >= 4 ? 0.65 : 1)), dir: st.dir, why: st.why, cut };
+  };
+  /** Liegestütze, Klimmzüge, Überkopf, Dips: Vorgabe direkt aus dem Bestwert */
+  const makeMax = (kind, type) => {
+    const base = kind === 'pull' ? S.pull : S.push, q = kind === 'pull' && !c.eq.has('klimm') ? null
+      : prescribe(kind, c.age != null && c.age < 16 && type === 'S' ? 'M' : type, base.now * (gentle ? 0.8 : 1), x => !used.has(x.id) && okArea(x, c.areas) && (!x.hs || (last('g_hs')?.e.step || 0) >= 3) && (x.eq || []).every(k => c.eq.has(k)));
+    if (!q) return kind === 'dips' ? null : make({ push: 'druckH', pull: 'zugV', kopf: 'druckV' }[kind], 0);
+    used.add(q.id);
+    const L = last(q.id), name = kind === 'pull' ? 'Klimmzüge' : 'Liegestütze'; let { reps, sets } = q, dir = '', why = base.date ? `Berechnet aus deinem Bestwert: ${base.best} ${name} am Stück.` : '';
+    if (L && L.l.date >= base.date) {
+      const n = (L.e.done || []).length || 1, ok = (L.e.done || []).filter(Boolean).length, hard = L.l.feedback === 'schwer'; why = '';
+      if (ok && ok < n && (hard || ok / n < 0.5)) { const r = Math.min(reps, Math.max(1, Math.floor(L.e.reps * 0.85))); if (r >= L.e.reps) sets = Math.max(2, L.e.sets - 1); reps = r; dir = 'down'; why = `Letztes Mal ${ok} von ${n} Sätzen geschafft: etwas weniger.`; }
+      else if (ok < n || hard || L.l.pain) { if (reps >= L.e.reps) { reps = L.e.reps; sets = Math.min(sets, Math.max(2, L.e.sets)); } dir = 'hold'; why = L.l.pain ? 'Bleibt gleich, weil dir letztes Mal etwas wehgetan hat.' : hard ? 'Bleibt gleich, weil es letztes Mal schwer war.' : 'Bleibt gleich, bis du alle Sätze schaffst.'; }
+      else { reps = Math.min(reps, L.e.reps + (kind === 'push' ? 2 : 1)); if (S.stage > (L.e.stage ?? -99) && reps * sets > L.e.reps * L.e.sets) { dir = 'up'; why = 'Etwas mehr als letztes Mal, weil du deine Krafttrainings gemacht hast.'; } }
+    }
+    if (less) sets = Math.min(sets, 2);
+    return { key: q.id, id: q.id, p: kind, name: q.n, hint: q.h, tempo: '', sets, reps, unit: 'wdh', uni: !!q.uni, kg: null, load: '', per: '', stage: S.stage, step: 0, tier: 0, bonus: 0, adj: 0, rest: q.rest, dir, why, cut: !!less, fix: true };
   };
   const total = () => WARM_SEC + COOL_SEC + items.reduce((a, i) => a + itemSec(i), 0);
 
   // Ausdauer-Abschluss bei passendem Ziel
   let finisher = null;
-  if (['GK', 'OK', 'UK'].includes(slot.kind) && isCardioGoal(c.goals) && cc.cardio >= 0 && dur >= 30) finisher = make('cardio', 0, { fin: true, hiMin: dur >= 45 ? 8 : 5 });
-  const room = budget - (finisher ? itemSec(finisher) : 0), list = SLOTS[slot.kind][slot.variant % SLOTS[slot.kind].length].split(' ').map(s => s.split(':'));
+  if (['GK', 'OK', 'UK'].includes(slot.kind) && isCardioGoal(c.goals) && cc.cardio >= 0 && dur >= (S ? 60 : 30)) finisher = make('cardio', 0, { fin: true, hiMin: dur >= 45 ? 8 : 5 });
+  const hand = S ? make('skill', 0) : null; if (hand) hand.sets = hand.cut || dur < 30 ? 2 : 3;
+  const room = budget - (finisher ? itemSec(finisher) : 0) - (hand ? itemSec(hand) : 0), list = (S ? FULL[slot.variant % FULL.length].split(' ') : SLOTS[slot.kind][slot.variant % SLOTS[slot.kind].length].split(' ')).map(s => s.split(':'));
+  const most = !S ? 99 : dur < 40 ? 5 : dur < 55 ? 7 : 10; // lieber weniger Übungen mit genug Sätzen
   for (const [pat, variant] of list) {
-    const it = make(pat, +variant, pat === 'cardio' ? { hiMin: clamp(Math.round((dur - 8) * 0.6), 5, 30) } : {}); if (!it) continue;
-    if (total() + itemSec(it) > room) {
+    if (items.length >= most) break;
+    const it = DAY_TYPE[variant] ? makeMax(pat, variant) : make(pat, +variant, pat === 'cardio' ? { hiMin: clamp(Math.round((dur - 8) * 0.6), 5, 30) } : {}); if (!it) continue;
+    while (it.fix && it.sets > 2 && total() + itemSec(it) > room) it.sets--;
+    if (S && !it.fix && total() + itemSec(it) > room) { if (items.length >= 5) continue; it.sets = 1; }
+    else if (total() + itemSec(it) > room) {
       if (items.length >= 3 || pat === 'mob') continue;
       it.sets = 1;
     }
     items.push(it);
   }
   // Rest der Zeit: zusätzliche Sätze (3, Fortgeschrittene 4; eine Stufe „Satz mehr“ kommt oben drauf)
-  const strength = items.filter(i => i.p !== 'cardio' && i.p !== 'mob');
-  for (let round = 0; round < 2; round++) for (const it of strength) {
+  const force = items.filter(i => i.p !== 'cardio' && i.p !== 'mob' && !i.fix);
+  for (let round = 0; round < 2; round++) for (const it of force) {
     if (it.cut || it.sets >= (c.level === 2 ? 4 : 3) + (it.tier ? 1 : 0)) continue;
     if (total() + setSec(it) <= room) it.sets++;
   }
-  if (c.vol) for (const it of strength.filter(i => i.p !== 'core' && !i.cut).slice(0, 2)) it.sets = Math.min(5, it.sets + 1);
+  if (c.vol) for (const it of force.filter(i => i.p !== 'core' && !i.cut).slice(0, 2)) it.sets = Math.min(5, it.sets + 1);
   if (finisher) items.push(finisher);
+  if (hand) items.push(hand);
+  if (S && items[1] && items[0].fix && items[1].fix) { items[0].pair = items[1].name; items[1].pair = items[0].name; } // abwechselnd: spart Pausen
   for (const it of items) it.done = Array(it.sets).fill(false);
   const names = (src, n) => src.filter(x => okArea(x, c.areas)).slice(0, n).map(x => x.n);
-  const warm = names(WARM, 4), first = items.find(i => i.load && i.load !== 'band' && i.unit === 'wdh');
-  if (first) warm.push(loadsFor(first.load, p)[0] < first.kg ? `Ein leichter Satz „${first.name}“ zum Eingewöhnen` : `„${first.name}“ ein paar Mal ohne Gewicht zum Eingewöhnen`);
-  return { kind: slot.kind, variant: slot.variant, title: slot.title, time: p.time || '17:00', dur, est: estimateMin(items), warm, cool: names(COOL, 4), items, notes };
+  const warm = names(WARM, S ? 3 : 4), first = items.find(i => i.load && i.load !== 'band' && i.unit === 'wdh');
+  if (S) { if (!c.areas.has('handgelenk')) warm.push('1 Minute Handgelenke kreisen und vorsichtig dehnen'); if (items[0] && items[0].fix) warm.push(`2 bis 3 lockere Wiederholungen „${items[0].name}“ oder eine leichtere Form davon`); }
+  else if (first) warm.push(loadsFor(first.load, p)[0] < first.kg ? `Ein leichter Satz „${first.name}“ zum Eingewöhnen` : `„${first.name}“ ein paar Mal ohne Gewicht zum Eingewöhnen`);
+  return { kind: slot.kind, variant: slot.variant, title: slot.title, ...(S ? { gk: true } : {}), time: p.time || '17:00', dur, est: estimateMin(items), warm, cool: names(COOL, 4), items, notes };
+}
+
+/** Trainingsstand für die Anzeige: { stage, need, open, push, pull }, null ohne Ganzkörper-Plan */
+export function standing(state, day = state.today) {
+  const v = versionFor(state.versions, day); if (!v || !v.profile.gk) return null;
+  const next = shiftDay(day, 1); // das heutige Training zählt schon mit
+  return strength((state.tests || []).filter(t => t.date <= day), doneBefore(state, next).reverse(), next, needFor(v.profile.perWeek), diffDays, bests(state, v.profile, day));
 }
 
 /* ---------- Tagesansicht ---------- */

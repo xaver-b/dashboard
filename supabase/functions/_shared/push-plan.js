@@ -1,12 +1,13 @@
 // Wann kommt welche Benachrichtigung und was steht drin? Reine Logik (kein Netz, kein Speicher), geprüft in src/lib/push.test.mjs.
+//   07:00 Vertretungsplan für heute (nur wenn heute Schule ist)
 //   18:00 Vertretungsplan für morgen (nur wenn morgen Schule ist)
 //   20:30 Themen der 20-Uhr-Tagesschau (Text in news.js)
 //   To-do zur eingestellten Uhrzeit am Fälligkeitstag        Training und Sport kurz vor Beginn
 import { stateFrom, daySlot, shiftDay, weekday } from '../../../src/lib/fitness.js';
 import { kindOf, hours, isMine, real } from '../../../src/lib/vertretung-core.js';
 
-export const PREFS = { evening: true, todos: true, training: true, newsDay: true, lead: 15 };
-export const EVENING = 18 * 60, NEWS_DAY = 20 * 60 + 30;
+export const PREFS = { evening: true, planMorning: true, todos: true, training: true, newsDay: true, lead: 15 };
+export const MORNING = 7 * 60, EVENING = 18 * 60, NEWS_DAY = 20 * 60 + 30;
 const LATE = 30; // so viele Minuten wird nachgeholt, falls der Server zur genauen Minute nicht erreichbar war
 export const toMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
 const inLate = (now, at, late = LATE) => at != null && now >= at && now < at + late;
@@ -14,6 +15,7 @@ const inLate = (now, at, late = LATE) => at != null && now >= at && now < at + l
 /** Was ist jetzt dran? now = { day, min } in deutscher Zeit; todos = offene, heute fällige mit Uhrzeit; fit = Fitness-Dokumente */
 export function dueNow({ now, prefs = {}, todos = [], fit = [] }) {
   const p = { ...PREFS, ...prefs }, out = [];
+  if (p.planMorning && inLate(now.min, MORNING)) out.push({ key: 'morgen:' + now.day, type: 'planMorning' });
   if (p.evening && inLate(now.min, EVENING)) out.push({ key: 'abend:' + now.day, type: 'evening' });
   // Die Themenliste erscheint meistens genau um 20:30. Fehlt sie noch, wird jede Minute nachgesehen, höchstens bis 22 Uhr.
   if (p.newsDay && inLate(now.min, NEWS_DAY, 90)) out.push({ key: 'newstag:' + now.day, type: 'newsDay' });
@@ -58,6 +60,10 @@ const stale = (fetched, nowMs) => (!fetched ? 'Der Vertretungsplan konnte nicht 
 export function eveningMsg(day, d) {
   const next = shiftDay(day, 1); if (!isSchoolDay(next, d)) return null;
   return planMsg('Vertretungsplan morgen', next, d);
+}
+export function morningMsg(day, d) {
+  if (!isSchoolDay(day, d)) return null;
+  return { ...planMsg('Vertretungsplan heute', day, d), tag: 'plan-heute-' + day }; // eigene Kennung, sonst ersetzt sie die vom Vorabend ohne Ton
 }
 function planMsg(title, day, d) {
   const old = stale(d.fetched, d.nowMs), base = { title, url: '#/stundenplan?tab=vertretungen', tag: 'plan-' + day };

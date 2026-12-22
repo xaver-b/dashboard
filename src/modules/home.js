@@ -111,7 +111,7 @@ export default {
         ${ex ? tile(2, '#/stundenplan?tab=klausuren', 'Nächste Klausur', n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${n}<small> Tage</small>`, `${esc(ex.subject || ex.kind || 'Klausur')} · ${esc(fmtDate(ex.date))}`)
           : `<button class="hm-kpi" data-newexam><span class="hm-kpi-l">Nächste Klausur</span><b class="hm-kpi-v">–</b><span class="hm-kpi-c">Klausur eintragen</span></button>`}
         ${tile(3, '#/abi', 'Abi-Schnitt', abiNote ?? '–', abi?.punkte != null ? `${abi.punkte} Punkte` : 'noch keine Noten')}
-        ${tile(4, '#/finanzen', 'Kontostand', bal != null ? esc(eur(bal)) : '–', bal != null ? 'Bank und bar' : 'nicht eingerichtet')}
+        ${tile(4, '#/finanzen', 'Kontostand', bal != null ? esc(eur(bal)) : '–', bal != null ? 'alle Konten zusammen' : 'nicht eingerichtet')}
       </section>`;
     }
 

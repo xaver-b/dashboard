@@ -6,7 +6,7 @@ export const FIN_KEY = 'haushaltsbuch_v1';
 const raw = k => { try { return localStorage.getItem(k); } catch { return null; } };
 
 export const validAbi = d => !!(d && d.v === 1 && Array.isArray(d.subs));
-export const validFin = s => !!(s && typeof s === 'object' && Array.isArray(s.tx) && s.setup && isFinite(s.setup.bankStart) && isFinite(s.setup.cashStart)
+export const validFin = s => !!(s && typeof s === 'object' && Array.isArray(s.tx) && s.setup && isFinite(s.setup.bankStart) && isFinite(s.setup.cashStart) && isFinite(s.setup.paypalStart ?? 0)
   && s.tx.every(t => t && t.id && ['expense', 'income', 'transfer', 'correction'].includes(t.type) && isFinite(t.amount) && /^\d{4}-\d{2}-\d{2}$/.test(t.date || '')));
 
 /** Liegen Daten der alten Apps auf demselben Gerät/Browser (gleiche Herkunft xaver-b.github.io)? */

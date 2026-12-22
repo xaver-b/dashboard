@@ -69,7 +69,7 @@ export function renderLocked(app, logout) {
   const paint = () => {
     const n = pendingCount();
     app.innerHTML = `<div class="auth"><form class="card"><img src="./icon-192.png" alt=""><h1>Entsperren</h1>
-      <p class="muted">Deine Daten sind verschlüsselt. Gib ${byCode ? 'deinen Notfall-Code' : 'dein Verschlüsselungs-Passwort'} ein, auf diesem Gerät nur einmal.</p>${byCode
+      <p class="muted">Deine Daten sind verschlüsselt. Gib ${byCode ? 'deinen Notfall-Code' : 'dein Verschlüsselungs-Passwort'} ein, auf diesem Gerät nur einmal.${byCode ? '' : ' Das ist nicht dein Anmelde-Passwort, sondern das, das du beim Einschalten der Verschlüsselung festgelegt hast.'}</p>${byCode
       ? '<label class="f"><span>Notfall-Code</span><input name="s" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>'
       : `${USER}<label class="f"><span>Verschlüsselungs-Passwort</span><input name="s" type="password" autocomplete="current-password" required></label>`}
       <p class="err" role="alert"></p><div class="btn-row"><button class="btn" type="submit">Entsperren</button></div>
@@ -79,7 +79,7 @@ export function renderLocked(app, logout) {
     f.querySelector('[data-mode]').onclick = () => { byCode = !byCode; paint(); };
     f.querySelector('[data-out]').onclick = logout;
     wire(f, async () => {
-      if (!(await unlock(cryptMeta(), f.s.value, byCode))) throw new Error(byCode ? 'Der Notfall-Code stimmt nicht.' : 'Das Passwort stimmt nicht.');
+      if (!(await unlock(cryptMeta(), f.s.value, byCode))) throw new Error(byCode ? 'Der Notfall-Code stimmt nicht.' : 'Das Passwort stimmt nicht. Hat dein Gerät vielleicht das Anmelde-Passwort eingefüllt? Lösch das Feld und tipp das Verschlüsselungs-Passwort von Hand ein.');
       afterUnlock(); await sync();
       if (byCode) { sessionStorage.setItem('dash:crypt:renew', '1'); location.hash = '#/einstellungen'; }
       location.reload();

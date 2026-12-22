@@ -190,7 +190,7 @@ Am iPhone kann es sein, dass das App-Mikrofon nicht geht. Dann tippst du ins Fel
 2. **Einstellungen → Mitteilungen → Einschalten** und dann **Erlauben**.
 3. **Test schicken** antippen.
 
-Es kommen: Vertretungsplan um 18 Uhr (vor Schultagen), To-dos zur eingestellten Uhrzeit, Training kurz vor Beginn und um 20:30 Uhr die Themen der 20-Uhr-Tagesschau.
+Es kommen: Vertretungsplan um 7 Uhr (für heute) und um 18 Uhr (für morgen), jeweils nur wenn Schule ist, To-dos zur eingestellten Uhrzeit, Training kurz vor Beginn und um 20:30 Uhr die Themen der 20-Uhr-Tagesschau.
 Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `supabase/migrations/004_benachrichtigungen.sql`.
 
 ## News

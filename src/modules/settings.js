@@ -50,6 +50,7 @@ export default {
       const body = !push.supported() ? `<p class="muted" style="margin:0">${isIOS && !standalone() ? 'Auf dem iPhone geht das nur in der installierten App: Leg das Dashboard auf den Home-Bildschirm (siehe „App installieren“) und öffne es von dort.' : 'Dieser Browser kann keine Mitteilungen empfangen. Auf dem iPhone brauchst du mindestens iOS 16.4.'}</p>`
         : push.denied() ? `<p class="muted" style="margin:0">Mitteilungen sind gesperrt. ${isIOS ? 'Öffne die iPhone-Einstellungen → Mitteilungen → Dashboard und schalte „Mitteilungen erlauben“ ein.' : 'Erlaube sie im Browser über das Symbol links neben der Adresse.'} Danach die App neu öffnen.</p>`
         : on ? `<p class="small" style="margin:0 0 4px">Auf diesem Gerät eingeschaltet. Die Auswahl gilt für alle deine Geräte.</p>
+          ${row('planMorning', 'Vertretungsplan um 7 Uhr', 'Was heute ausfällt. Kommt nur, wenn heute Schule ist.')}
           ${row('evening', 'Vertretungsplan um 18 Uhr', 'Was morgen ausfällt. Kommt nur, wenn am nächsten Tag Schule ist.')}
           ${row('newsDay', 'Tagesschau um 20:30 Uhr', 'Die Themen der 20-Uhr-Tagesschau, zu einigen mit kurzem Text.')}
           ${row('todos', 'To-dos mit Uhrzeit', 'Am Fälligkeitstag zu der Uhrzeit, die du beim To-do einstellst.')}

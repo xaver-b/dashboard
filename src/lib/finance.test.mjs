@@ -26,3 +26,8 @@ test('Wochen und Einnahmen', () => {
   assert.equal(perMonth([lohn, abo()], 'income'), 304.38); assert.equal(perMonth([lohn, abo()]), 9.99);
 });
 test('Kosten pro Monat', () => { assert.equal(perMonth([abo(), abo({ every: 12, amount: 60 }), abo({ paused: true })]), 14.99); assert.equal(nextDue(abo({ every: 12, from: '2028-02-29', done: '2028-02-29' })), '2029-02-28'); });
+
+test('Gesamtstand mit PayPal; ohne PayPal-Startwert bleibt alles wie vorher', () => {
+  const tx = [{ id: '1', type: 'expense', amount: 5, account: 'paypal', date: '2027-01-01' }, { id: '2', type: 'transfer', amount: 20, from: 'bank', to: 'paypal', date: '2027-01-01' }];
+  assert.equal(finBalance({ setup: { bankStart: 100, cashStart: 10, paypalStart: 30 }, tx }), 135); assert.equal(finBalance({ setup: { bankStart: 100, cashStart: 10 }, tx: [] }), 110);
+});

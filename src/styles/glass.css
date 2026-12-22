@@ -32,7 +32,7 @@ html[data-theme=glass] .sheet, html[data-theme=glass] .nt-slash, html[data-theme
 /* Stellen, die eine deckende Farbe brauchen */
 html[data-theme=glass] :is(select, .hm-w-grip, .nt-tools, .hm-tray .chip) { background-color: var(--g-solid-2); }
 html[data-theme=glass] option { background: var(--g-solid); color: var(--ink); }
-html[data-theme=glass] :is(.hm-w-rm, .fin .acc:not(.cash)) { color: var(--g-solid); }
+html[data-theme=glass] :is(.hm-w-rm, .fin .acc.bank) { color: var(--g-solid); }
 html[data-theme=glass] :is(.btn.danger, .nt-mic.rec, .fin .btn.danger, .abi .btn.r, .abi .inst, .abi nav i) { color: var(--g-on-bad); }
 html[data-theme=glass] .abi .inst button { background: var(--g-on-bad); }
 html[data-theme=glass] .abi :is(.seg button:not(.on), select, .res, .kp div, input[type=text], textarea) { background-color: var(--surface-2); }

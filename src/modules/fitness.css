@@ -1,5 +1,6 @@
 .ft { max-width: 960px; margin: 0 auto; }
-.ft-seg { margin-bottom: 14px; }
+.ft-seg { display: flex; margin-bottom: 14px; }
+.ft-seg button { flex: 1 1 auto; padding-inline: 10px; }
 
 .ft p { margin: 8px 0 0; }
 .ft p.ft-intro { margin: 0 4px 14px; }
@@ -49,9 +50,6 @@
 /* Woche */
 .ft-weeknav { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 12px; }
 .ft-weeknav b { min-width: 11em; text-align: center; }
-.ft-cols { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-.ft-cols > .card + .card { margin-top: 0; }
-@media (min-width: 900px) { .ft-cols { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
 .ft-day { border-bottom: 1px solid var(--line); padding: 4px 0; }
 .ft-day:last-child { border-bottom: 0; }
 .ft-day-m { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 4px; border: 0; background: none; text-align: left; border-radius: var(--r-inner); }
@@ -65,14 +63,24 @@
 .ft-chart circle { fill: var(--accent); }
 .ft-axis { display: flex; justify-content: space-between; gap: 8px; }
 
+/* Veränderungen */
+.ft-vals { display: grid; gap: 12px; margin-top: 12px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); align-items: start; }
+.ft-vals > .card + .card { margin-top: 0; }
+.ft-val { font-size: 22px; letter-spacing: -.02em; }
+.ft-hist { margin-top: 12px; } .ft-hist summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.ft form .btn.block { margin-top: 14px; min-height: 48px; }
+.ft-new { margin-bottom: 12px; }
+
 /* Einrichtung und Blätter */
 .ft-field { margin-top: 18px; }
 .ft-field > .small, .sheet .ft-field > .small { margin: 8px 2px 0; }
+label.ft-field, label.ft-field .ft-label { display: block; }
 .ft-label { font-size: 14px; font-weight: 600; margin: 0 2px 8px; }
 .ft-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .ft-chips + input { margin-top: 10px; }
 .ft-chip { min-height: 44px; padding: 8px 16px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); font-weight: 500; }
 .ft-chip.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.ft-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
 .ft-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
 .ft-sub { margin-top: 16px; padding: 14px; border-radius: var(--r-inner); box-shadow: inset 0 0 0 1px var(--line); }
 .ft-sub .ft-field:first-of-type { margin-top: 10px; }

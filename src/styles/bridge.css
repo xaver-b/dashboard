@@ -14,6 +14,8 @@ html[data-theme] .fin {
   --sunken: var(--surface-2);
   --bank: var(--ink);
   --cash: var(--ink-3);
+  --paypal: #4b82f0;
+  --head-paypal: #4b82f0;
   --in: var(--good);
   --out: var(--bad);
   --head: var(--accent);
@@ -51,6 +53,8 @@ html .fin h2 { font-weight: 700; letter-spacing: -.02em; }
 /* Konto-Tags: Bank = Tinte, Bar = gedämpft */
 html .fin .acc, html[data-theme] .fin .acc { background: var(--ink); color: var(--surface); border-radius: var(--r-pill); }
 html .fin .acc.cash, html[data-theme] .fin .acc.cash { background: var(--surface-2); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); }
+
+html .fin .acc.paypal, html[data-theme] .fin .acc.paypal { background: color-mix(in srgb, var(--paypal) 24%, var(--surface)); color: var(--ink); }
 
 /* Auswahl-Kacheln: aktiver Zustand immer Tinte */
 html .fin .pick button { border-radius: var(--r-inner); }

@@ -1,26 +1,28 @@
-// Fitness: Trainingsplan für zu Hause. Ansichten „Heute“ (Training abhaken), „Woche“ (Übersicht, Gewicht) und „Einstellungen“.
+// Fitness: Trainingsplan für zu Hause. Ansichten „Heute“ (Training abhaken), „Woche“ (Übersicht), „Veränderungen“ (Gewicht und Bestwerte) und Einstellungen.
 // Planlogik: lib/fitness.js (rein regelbasiert), Daten: lib/fitness-data.js, Eingabe-Blätter: fitness-setup.js
 import { esc, ls, today, fmtDate, WD } from '../lib/util.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { onChange } from '../lib/store.js';
-import { FEEDBACK, dayPlan, daySlot, dayStatus, nextTraining, weekInfo, targetText, loadText, loadsFor, versionFor, sickPeriods, mondayOf, shiftDay } from '../lib/fitness.js';
-import { fitState, saveLog, removeLog, saveWeight, removeWeight, endSick, removeSick } from '../lib/fitness-data.js';
-import { setupView, onceSheet, occurrenceSheet, sickSheet, num } from './fitness-setup.js';
+import { FEEDBACK, dayPlan, daySlot, dayStatus, nextTraining, weekInfo, targetText, loadText, loadsFor, versionFor, sickPeriods, mondayOf, shiftDay, diffDays, standing } from '../lib/fitness.js';
+import { fitState, saveLog, removeLog, saveWeight, removeWeight, saveBest, removeBest, saveVersion, currentVersion, endSick, removeSick } from '../lib/fitness-data.js';
+import { setupView, onceSheet, occurrenceSheet, sickSheet, num, bestFields, readBest } from './fitness-setup.js';
 import './zukunft.css'; // Fortschrittsbalken
 import './fitness.css';
 
-const TABS = [['heute', 'Heute'], ['woche', 'Woche'], ['plan', 'Einstellungen']];
+const TABS = [['heute', 'Heute'], ['woche', 'Woche'], ['werte', 'Veränderungen'], ['plan', '⚙']];
 const STATUS = { fertig: ['Geschafft', 'good'], angefangen: ['Angefangen', 'warn'], verpasst: ['Verpasst', ''], heute: ['Heute', 'accent'], geplant: ['Geplant', ''], krank: ['Pause', 'warn'] };
 const longDay = day => fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' });
 
-/** Gewichtsverlauf als kleine Kurve (Abstände nach Datum) */
-function weightChart(all) {
+/** Was unter „Veränderungen“ eingetragen wird: Feld, Titel, Einheit, erlaubter Bereich */
+const VALUES = [['kg', 'Gewicht', 'kg', 25, 300], ['pull', 'Klimmzüge am Stück', '', 0, 60], ['push', 'Liegestütze am Stück', '', 0, 200]];
+/** Verlauf als kleine Kurve (Abstände nach Datum); all = [{ date, v }] */
+function chart(all, name, unit) {
   const pts = all.slice(-30); if (pts.length < 2) return '';
   const W = 320, H = 110, P = 10, t = d => Date.parse(d + 'T12:00'), t0 = t(pts[0].date), t1 = t(pts[pts.length - 1].date);
-  const lo = Math.min(...pts.map(p => p.kg)), hi = Math.max(...pts.map(p => p.kg)), span = Math.max(hi - lo, 1), mid = (hi + lo) / 2;
-  const xy = pts.map(p => [P + (t(p.date) - t0) / (t1 - t0 || 1) * (W - 2 * P), H / 2 - (p.kg - mid) / span * (H - 2 * P)].map(n => n.toFixed(1)));
-  return `<svg class="ft-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gewicht von ${num(pts[0].kg)} auf ${num(pts[pts.length - 1].kg)} kg"><polyline points="${xy.map(p => p.join(',')).join(' ')}"/>${xy.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join('')}</svg>
-    <div class="ft-axis small num"><span>${esc(fmtDate(pts[0].date, { day: 'numeric', month: 'short' }))}</span><span>${num(lo)} bis ${num(hi)} kg</span><span>${esc(fmtDate(pts[pts.length - 1].date, { day: 'numeric', month: 'short' }))}</span></div>`;
+  const lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v)), u = unit ? ' ' + unit : '', span = Math.max(hi - lo, 1), mid = (hi + lo) / 2;
+  const xy = pts.map(p => [P + (t(p.date) - t0) / (t1 - t0 || 1) * (W - 2 * P), H / 2 - (p.v - mid) / span * (H - 2 * P)].map(n => n.toFixed(1)));
+  return `<svg class="ft-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${name}: von ${num(pts[0].v)} auf ${num(pts[pts.length - 1].v)}${u}"><polyline points="${xy.map(p => p.join(',')).join(' ')}"/>${xy.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join('')}</svg>
+    <div class="ft-axis small num"><span>${esc(fmtDate(pts[0].date, { day: 'numeric', month: 'short' }))}</span><span>${num(lo)} bis ${num(hi)}${u}</span><span>${esc(fmtDate(pts[pts.length - 1].date, { day: 'numeric', month: 'short' }))}</span></div>`;
 }
 
 export default {
@@ -28,7 +30,7 @@ export default {
   mount(root, { params }) {
     const pd = params.get('d');
     let tab = pd ? 'heute' : ls.get('dash:fit:tab', 'heute'), day = /^\d{4}-\d\d-\d\d$/.test(pd || '') && pd !== today() ? pd : null, week = null, setup = null;
-    if (!['heute', 'woche'].includes(tab)) tab = 'heute';
+    if (!['heute', 'woche', 'werte'].includes(tab)) tab = 'heute';
     const cur = () => day || today();
     const canEdit = d => d <= today() && d >= shiftDay(today(), -6);
     const thisWeekOn = d => d >= mondayOf(today());
@@ -48,8 +50,8 @@ export default {
       const btn = (n, sign, label) => `<button class="icon-btn" data-kg="${i}" data-to="${L[n] ?? ''}" ${L[n] == null ? 'disabled' : ''} aria-label="${label}">${sign}</button>`;
       return `<div class="ft-ex ${it.done.every(Boolean) ? 'done' : ''}"><div class="ft-ex-h"><b>${esc(it.name)}</b><span class="ft-target num">${esc(targetText(it))}</span></div>
         ${it.load ? `<div class="ft-load">${move ? btn(k - 1, '−', 'Weniger Gewicht') : ''}<span class="num">${esc(loadText(it.load, it.kg))}${it.per ? ' ' + esc(it.per) : ''}</span>${move ? btn(k + 1, '+', 'Mehr Gewicht') : ''}</div>` : ''}
-        <p class="small">${esc(it.hint)}${it.tempo ? ` <b>Tempo: ${esc(it.tempo)}</b>` : ''}${it.sets > 1 ? ` Pause: ${it.rest} Sek.` : ''}</p>
-        ${it.why ? `<p class="ft-why ${esc(it.dir)}">${it.dir === 'up' ? '↑' : it.dir === 'down' ? '↓' : '='} ${esc(it.why)}</p>` : ''}
+        <p class="small">${esc(it.hint)}${it.tempo ? ` <b>Tempo: ${esc(it.tempo)}</b>` : ''}${it.sets > 1 ? ` Pause: ${it.rest} Sek.` : ''}${it.pair ? ` Im Wechsel mit „${esc(it.pair)}“.` : ''}</p>
+        ${it.why ? `<p class="ft-why ${esc(it.dir)}">${it.dir === 'up' ? '↑ ' : it.dir === 'down' ? '↓ ' : it.dir === 'hold' ? '= ' : ''}${esc(it.why)}</p>` : ''}
         <div class="ft-sets">${it.done.map((x, n) => `<button class="ft-set num ${x ? 'on' : ''}" data-set="${i}:${n}" ${edit ? '' : 'disabled'} aria-pressed="${x}" aria-label="${esc(it.name)}, Satz ${n + 1}">${x ? '✓' : n + 1}</button>`).join('')}</div></div>`;
     }
     function trainingCard(t, d) {
@@ -70,13 +72,14 @@ export default {
       const nextLine = n ? `<button class="btn ghost" data-go="${n.day}">Nächstes: ${esc(n.training.title)}, ${esc(n.day === today() ? 'heute' : fmtDate(n.day, { weekday: 'long' }))}</button>` : '';
       const none = p.sick ? ['Pause', 'Ruh dich aus. Danach geht es sanft wieder los, und du musst nichts nachholen.'] : p.sports.some(x => !x.off) ? ['Heute reicht dein Sport', 'Kein zusätzliches Training an diesem Tag.'] : ['Pausentag', 'Pausen gehören dazu. Deine Muskeln erholen sich.'];
       return `${day ? `<div class="ft-dayhead"><button class="btn ghost small" data-go="">‹ Heute</button><b>${esc(longDay(d))}</b>${STATUS[st] ? `<span class="chip ${STATUS[st][1]}">${STATUS[st][0]}</span>` : ''}</div>` : quick(sickNow)}
+        ${day || currentVersion().profile.gk ? '' : `<form class="card ft-new" data-best novalidate><h2>Neuer Plan nach deinem Können</h2><p class="muted">Trag ein, was du gerade am Stück schaffst. Daraus entsteht dein Ganzkörper-Plan mit Calisthenics und Handstand.</p>${bestFields()}<button class="btn block">Plan erstellen</button></form>`}
         ${p.sports.map(x => sportCard(x, d)).join('')}
         ${p.training ? trainingCard(p.training, d) : `<div class="card ft-rest"><h2>${none[0]}</h2><p class="muted">${none[1]}</p>${p.sick ? '' : nextLine}</div>`}`;
     }
 
     /* ---------- Woche ---------- */
     function paintWeek() {
-      const s = fitState(), mon = week || mondayOf(today()), info = weekInfo(s, mon), w = s.weights;
+      const s = fitState(), mon = week || mondayOf(today()), info = weekInfo(s, mon);
       const rows = Array.from({ length: 7 }, (_, i) => {
         const d = shiftDay(mon, i), x = daySlot(s, d), st = dayStatus(s, d), [label, cls] = STATUS[st] || ['', ''];
         const lines = [...x.sports.map(q => `<span class="${q.off ? 'ft-off' : ''}">${esc(q.name)}${q.off ? ' (fällt aus)' : ` · ${esc(q.time)}`}</span>`), x.training ? `<span>${esc(x.training.title)} · ${esc(x.training.time)}</span>` : x.sick ? '<span>Pause, nicht fit</span>' : ''].filter(Boolean);
@@ -85,14 +88,30 @@ export default {
           ${sp || x.sick ? `<div class="ft-day-a">${sp}${x.sick ? `<button class="btn ghost small" data-unsick="${d}">Pause entfernen</button>` : ''}</div>` : ''}</div>`;
       }).join('');
       return `<div class="ft-weeknav"><button class="icon-btn" data-week="-7" aria-label="Vorherige Woche">‹</button><b>${esc(fmtDate(mon, { day: 'numeric', month: 'short' }))} bis ${esc(fmtDate(shiftDay(mon, 6), { day: 'numeric', month: 'short' }))}</b><button class="icon-btn" data-week="7" aria-label="Nächste Woche">›</button></div>
-        <div class="ft-cols"><div class="card"><div class="card-h"><h2>Wochenplan</h2><span class="small num">${info.done} von ${info.target} geschafft</span></div>
+        <div class="card"><div class="card-h"><h2>Wochenplan</h2><span class="small num">${info.done} von ${info.target} geschafft</span></div>
           ${info.hints.map(h => `<div class="ft-notes"><p>${esc(h)}</p></div>`).join('')}<div>${rows}</div>
-          <div class="btn-row"><button class="btn ghost" data-once="done">Sport nachtragen</button><button class="btn ghost" data-once="plan">Sport planen</button></div></div>
-        <div class="card"><div class="card-h"><h2>Gewicht</h2>${w.length ? `<b class="num">${num(w[w.length - 1].kg)} kg</b>` : ''}</div>
-          <form class="row" data-weight><input name="kg" inputmode="decimal" maxlength="5" placeholder="Heute in kg" aria-label="Gewicht heute in Kilogramm" autocomplete="off"><button class="btn" style="flex:none">Eintragen</button></form>
-          ${weightChart(w) || '<p class="small">Ab zwei Einträgen siehst du hier deinen Verlauf.</p>'}
-          <div class="list">${w.slice(-4).reverse().map(x => `<div class="item"><span class="main"><span class="t num">${num(x.kg)} kg</span><span class="s">${esc(fmtDate(x.date))}</span></span><button class="icon-btn" data-delw="${x.date}" aria-label="Eintrag löschen">✕</button></div>`).join('')}</div>
-          <p class="small">Wiege dich höchstens einmal pro Woche. Kleine Schwankungen sind normal. Der Plan reagiert erst auf einen Trend über mehrere Wochen.</p></div></div>`;
+          <div class="btn-row"><button class="btn ghost" data-once="done">Sport nachtragen</button><button class="btn ghost" data-once="plan">Sport planen</button></div></div>`;
+    }
+
+    /* ---------- Veränderungen ---------- */
+    const history = (s, k) => (k === 'kg' ? s.weights : s.tests).filter(x => x[k] != null).map(x => ({ date: x.date, v: x[k] }));
+    function paintValues() {
+      const s = fitState(), st = standing(s), lastDay = [...s.weights, ...s.tests].map(x => x.date).sort().pop(), ago = lastDay ? diffDays(lastDay, today()) : null;
+      const when = ago == null ? 'Einmal pro Woche reicht.' : ago === 0 ? 'Heute schon eingetragen. Nächste Woche wieder.' : `Zuletzt vor ${ago} ${ago === 1 ? 'Tag' : 'Tagen'}. ${ago >= 7 ? 'Zeit für neue Werte.' : 'Einmal pro Woche reicht.'}`;
+      const now = v => String(Math.max(0, Math.floor(v + 1e-6)));
+      const card = ([k, name, unit]) => {
+        const h = history(s, k), cur = h[h.length - 1], diff = h.length > 1 ? Math.round((cur.v - h[0].v) * 10) / 10 : 0, u = unit ? ' ' + unit : '';
+        return `<div class="card"><div class="card-h"><h2>${name}</h2>${cur ? `<b class="num ft-val">${num(cur.v)}${u}</b>` : ''}</div>
+          ${h.length > 1 ? `<p class="small">${diff ? `${diff > 0 ? '+' : '−'}${num(Math.abs(diff))}${u}` : 'Unverändert'} seit ${esc(fmtDate(h[0].date, { day: 'numeric', month: 'long' }))}</p>${chart(h, name, unit)}` : `<p class="small">${h.length ? 'Ab dem zweiten Eintrag siehst du hier deinen Verlauf.' : 'Noch nichts eingetragen.'}</p>`}
+          ${h.length ? `<details class="ft-hist"><summary>Einträge</summary><div class="list">${h.slice(-12).reverse().map(x => `<div class="item"><span class="main"><span class="t num">${num(x.v)}${u}</span><span class="s">${esc(fmtDate(x.date))}</span></span><button class="icon-btn" data-del="${k}" data-date="${x.date}" aria-label="Eintrag löschen">✕</button></div>`).join('')}</div></details>` : ''}</div>`;
+      };
+      return `<form class="card" data-values novalidate><div class="card-h"><h2>Heute eintragen</h2></div><p class="small">${when} Du musst nicht alles ausfüllen.</p>
+          <div class="ft-3">${VALUES.map(([k, name, unit]) => `<label class="ft-field"><span class="ft-label">${name.replace(' am Stück', '')}${unit ? ` (${unit})` : ''}</span><input name="${k}" inputmode="${k === 'kg' ? 'decimal' : 'numeric'}" maxlength="5" autocomplete="off"></label>`).join('')}</div>
+          <button class="btn block">Eintragen</button><p class="small">Liegestütze und Klimmzüge ausgeruht und sauber testen, so viele wie am Stück gehen. Der Plan rechnet ab dann mit den neuen Werten.</p></form>
+        ${st ? `<div class="card"><div class="card-h"><h2>Nächste Steigerung</h2><span class="small num">${st.open} von ${st.need}</span></div><div class="zk-bar"><i style="width:${st.open / st.need * 100}%"></i></div>
+          <p>${st.open ? `Noch ${st.need - st.open} ${st.need - st.open === 1 ? 'Krafttraining' : 'Krafttrainings'}, dann wird es ein bisschen schwerer.` : `Nach ${st.need} Krafttrainings wird es ein bisschen schwerer.`}</p>
+          <p class="small">Volleyball, Basketball und ausgelassene Trainings zählen dafür nicht. Die Trainings müssen innerhalb von zwei Wochen liegen. Dein Plan rechnet gerade mit etwa ${now(st.push.now)} Liegestützen und ${now(st.pull.now)} Klimmzügen am Stück.</p></div>` : ''}
+        <div class="ft-vals">${VALUES.map(card).join('')}</div>`;
     }
 
     function paint() {
@@ -103,15 +122,26 @@ export default {
         return;
       }
       setup = null;
-      root.innerHTML = `<div class="ft">${tabs()}${tab === 'woche' ? paintWeek() : paintDay()}</div>`;
-      const f = root.querySelector('[data-weight]');
+      root.innerHTML = `<div class="ft">${tabs()}${tab === 'woche' ? paintWeek() : tab === 'werte' ? paintValues() : paintDay()}</div>`;
+      const f = root.querySelector('[data-values]'), nb = root.querySelector('[data-best]');
       if (f) f.onsubmit = e => {
-        e.preventDefault(); const kg = parseFloat(f.kg.value.replace(',', '.'));
-        if (!(kg >= 25 && kg <= 300)) return toast('Bitte ein Gewicht in kg eingeben');
-        saveWeight(Math.round(kg * 10) / 10); toast('Gewicht eingetragen');
+        e.preventDefault(); const o = {};
+        for (const [k, name, , min, max] of VALUES) {
+          const t = f.elements[k].value.trim(); if (!t) continue;
+          const n = Number(t.replace(',', '.')); if (!(n >= min && n <= max)) return toast(`${name}: Bitte eine Zahl von ${min} bis ${max} eingeben`);
+          o[k] = k === 'kg' ? Math.round(n * 10) / 10 : Math.round(n);
+        }
+        const { kg, ...best } = o; if (!Object.keys(o).length) return toast('Trag mindestens einen Wert ein');
+        if (kg != null) saveWeight(kg);
+        if (Object.keys(best).length) saveBest(best);
+        toast('Eingetragen');
+      };
+      if (nb) nb.onsubmit = e => {
+        e.preventDefault(); const r = readBest(nb.elements.push.value, nb.elements.pull.value); if (r.error) return toast(r.error);
+        const v = currentVersion(); saveBest(r); saveVersion({ ...v.profile, gk: true }, v.sports); toast('Dein neuer Plan ist fertig');
       };
     }
-    const tabs = () => `<div class="seg ft-seg">${TABS.map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    const tabs = () => `<div class="seg ft-seg">${TABS.map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}"${k === 'plan' ? ' aria-label="Einstellungen"' : ''}>${n}</button>`).join('')}</div>`;
 
     /** Training des Tages als bearbeitbare Kopie; beim ersten Abhaken wird der Plan als Momentaufnahme gespeichert */
     function editLog(d, fn) {
@@ -152,7 +182,7 @@ export default {
       else if (b.hasAttribute('data-sick')) sickSheet();
       else if (b.hasAttribute('data-fit')) { endSick(); toast('Schön! Der Plan fängt sanft wieder an'); }
       else if (x.unsick) { if (await confirmBox('Pause entfernen?', 'Die ganze Pause wird gelöscht, als hättest du sie nie eingetragen.', 'Entfernen')) sickPeriods(fitState()).filter(p => p.from <= x.unsick && (!p.to || p.to >= x.unsick)).forEach(p => removeSick(p.id)); }
-      else if (x.delw) { if (await confirmBox('Gewicht löschen?', `Der Eintrag vom ${fmtDate(x.delw)} wird gelöscht.`)) removeWeight(x.delw); }
+      else if (x.del) { if (await confirmBox('Eintrag löschen?', `Der Eintrag vom ${fmtDate(x.date)} wird gelöscht.`)) x.del === 'kg' ? removeWeight(x.date) : removeBest(x.date, x.del); }
     });
 
     // Während der Einrichtung nicht neu zeichnen, sonst gehen Eingaben verloren

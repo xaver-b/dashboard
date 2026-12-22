@@ -1,8 +1,8 @@
 // Fitness: Einrichtung/Einstellungen zum Anklicken und die Eingabe-Blätter (Sport eintragen, krank melden).
 import { esc, uid, ls, today, fmtDate, WD, WD_LONG } from '../lib/util.js';
 import { sheet, toast } from '../lib/ui.js';
-import { GOALS, LEVELS, EQUIP, BANDS, INJURIES, INTENSITY, DEFAULT_PROFILE, ageOn, weightOn, injuriesOf, sportsOn, mondayOf, shiftDay } from '../lib/fitness.js';
-import { fitState, currentVersion, saveVersion, saveWeight, setSportOff, saveOnce, removeOnce, startSick } from '../lib/fitness-data.js';
+import { GOALS, EQUIP, BANDS, INJURIES, INTENSITY, DEFAULT_PROFILE, ageOn, weightOn, injuriesOf, sportsOn, mondayOf, shiftDay } from '../lib/fitness.js';
+import { fitState, currentVersion, saveVersion, saveWeight, saveBest, setSportOff, saveOnce, removeOnce, startSick } from '../lib/fitness-data.js';
 
 export const num = v => String(v ?? '').replace('.', ',');
 const toNum = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
@@ -17,13 +17,23 @@ const field = (label, body, hint = '') => `<div class="ft-field"><div class="ft-
 const toggleIn = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
 export const sportLine = s => `${(s.days || []).map(d => WD[d]).join(', ')} · ${s.time} · ${s.dur} Min.${s.counts === false ? ' · zählt nicht mit' : ''}`;
 
+/** Bestwerte am Stück: Felder und Prüfung (Einrichtung, Einstellungen, Umstieg auf den neuen Plan) */
+export const bestFields = (push = '', pull = '') => `<div class="ft-2"><label class="ft-field"><span class="ft-label">Liegestütze am Stück</span><input name="push" data-in="push" value="${esc(push)}" inputmode="numeric" maxlength="3" placeholder="z. B. 20" autocomplete="off"></label>
+  <label class="ft-field"><span class="ft-label">Klimmzüge am Stück</span><input name="pull" data-in="pull" value="${esc(pull)}" inputmode="numeric" maxlength="2" placeholder="z. B. 5" autocomplete="off"></label></div>
+  <p class="small">Normale, saubere Wiederholungen ohne Pause. Schaffst du noch keinen, trag 0 ein.</p>`;
+export function readBest(push, pull) {
+  const n = (v, max) => /^\d{1,3}$/.test(String(v).trim()) && +v <= max ? +v : null, a = n(push, 200), b = n(pull, 60);
+  return a == null ? { error: 'Bitte trag ein, wie viele Liegestütze du am Stück schaffst.' } : b == null ? { error: 'Bitte trag ein, wie viele Klimmzüge du am Stück schaffst (0 ist okay).' } : { push: a, pull: b };
+}
+const lastBest = k => { const t = fitState().tests.filter(x => x[k] != null); return t.length ? String(t[t.length - 1][k]) : ''; };
+
 /** Entwurf für die Einrichtung: gespeicherte Einstellungen oder ein angefangener Entwurf */
 function newDraft() {
   const v = currentVersion(), st = fitState();
   if (!v) { const d = ls.get(DRAFT); if (d && d.p) return d; }
   const p = structuredClone(v ? v.profile : DEFAULT_PROFILE);
   return { p: { ...p, eqd: { kh: [], khPair: true, kb: [], kbPair: false, lhBar: 20, rack: false, plates: {}, band: [1], kabel: { min: 5, max: 50, step: 5 }, own: '', ...p.eqd } },
-    age: num(ageOn(p, today())), height: num(p.height), weight: num(weightOn(st.weights, today())), sports: structuredClone(v ? v.sports : []), step: 0 };
+    age: num(ageOn(p, today())), height: num(p.height), weight: num(weightOn(st.weights, today())), push: lastBest('push'), pull: lastBest('pull'), sports: structuredClone(v ? v.sports : []), step: 0 };
 }
 
 /** Einrichtung (Schritt für Schritt) bzw. Einstellungen (alles auf einer Seite). done() nach dem Speichern. */
@@ -34,10 +44,11 @@ export function setupView(root, { done }) {
 
   const you = () => `<div class="ft-3">${field('Alter', input('age', d.age, 'inputmode="numeric" maxlength="2" placeholder="Jahre" aria-label="Alter in Jahren"'))}
       ${field('Größe (cm)', input('height', d.height, 'inputmode="numeric" maxlength="3" placeholder="cm" aria-label="Größe in Zentimeter"'))}
-      ${field('Gewicht (kg)', input('weight', d.weight, 'inputmode="decimal" maxlength="5" placeholder="kg" aria-label="Gewicht in Kilogramm"'))}</div>
+      ${!first ? '' : field('Gewicht (kg)', input('weight', d.weight, 'inputmode="decimal" maxlength="5" placeholder="kg" aria-label="Gewicht in Kilogramm"'))}</div>
     ${field('Geschlecht (freiwillig)', chips('sex', [['m', 'Männlich'], ['w', 'Weiblich'], ['d', 'Divers']], v => d.p.sex === v), 'Wird nur für vorsichtige Startgewichte benutzt.')}`;
   const goal = () => `${field('Was willst du erreichen? (mehrere möglich)', chips('goal', Object.entries(GOALS), v => d.p.goals.includes(v)))}
-    ${field('Wie viel Erfahrung hast du?', chips('level', LEVELS.map((l, i) => [i, l]), v => d.p.level === v))}`;
+    ${field('Was schaffst du gerade?', bestFields(d.push, d.pull))}
+    <p class="small">Dein Plan ist immer Ganzkörper: Oberkörper, Beine und Bauch, dazu Calisthenics und Handstand. Schwerer wird es nur, wenn du die Krafttrainings wirklich machst.</p>`;
   const when = () => `${field('Wie oft pro Woche willst du dich insgesamt bewegen?', chips('per', [[2, '2-mal'], [3, '3-mal'], [4, '4-mal'], [5, '5-mal'], [6, '6-mal']], v => d.p.perWeek === v), 'Sporttermine wie Volleyball zählen dabei mit. Fällt einer aus, bekommst du dafür ein Training.')}
     ${field('An welchen Tagen kannst du trainieren?', chips('day', WD.map((w, i) => [i, w]), v => d.p.days.includes(v)))}
     <div class="ft-3">${field('Uhrzeit', input('time', d.p.time, 'type="time" aria-label="Uhrzeit"'))}</div>
@@ -59,7 +70,7 @@ export function setupView(root, { done }) {
   const unknownHint = () => { const u = injuriesOf(d.p).unknown; return u.length ? `„${esc(u.join(', '))}“ kann der Plan keiner Stelle zuordnen. Klick zusätzlich die Stelle an, wenn es passt, und frag im Zweifel vorher einen Arzt.` : 'Übungen, die diese Stellen belasten, werden weggelassen.'; };
   const health = () => `${field('Verletzungen oder Beschwerden?', chips('inj', Object.entries(INJURIES), v => d.p.inj.includes(v)))}
     ${field('Etwas anderes?', input('injText', d.p.injText, 'maxlength="200" placeholder="freiwillig"'), `<span data-unknown>${unknownHint()}</span>`)}`;
-  const STEPS = [['Über dich', you], ['Ziel', goal], ['Zeit', when], ['Equipment', equip], ['Sport und Gesundheit', () => sport() + health()]];
+  const STEPS = [['Über dich', you], ['Ziel und Können', goal], ['Zeit', when], ['Equipment', equip], ['Sport und Gesundheit', () => sport() + health()]];
 
   function paint() {
     if (first) root.innerHTML = `<div class="card ft-setup"><div class="card-h"><h2>${STEPS[d.step][0]}</h2><span class="small">Schritt ${d.step + 1} von ${STEPS.length}</span></div>
@@ -74,9 +85,10 @@ export function setupView(root, { done }) {
     if (i === 0) {
       if (!between(toNum(d.age), 10, 99)) return 'Bitte gib dein Alter ein (10 bis 99).';
       if (!between(toNum(d.height), 120, 230)) return 'Bitte gib deine Größe in cm ein.';
-      if (!between(toNum(d.weight), 25, 300)) return 'Bitte gib dein Gewicht in kg ein.';
+      if (first && !between(toNum(d.weight), 25, 300)) return 'Bitte gib dein Gewicht in kg ein.';
     }
     if (i === 1 && !d.p.goals.length) return 'Bitte wähle mindestens ein Ziel.';
+    if (i === 1) { const r = readBest(d.push ?? '', d.pull ?? ''); if (r.error) return r.error; }
     if (i === 2) { if (!d.p.days.length) return 'Bitte wähle mindestens einen Tag.'; if (!d.p.time) return 'Bitte gib eine Uhrzeit ein.'; }
     if (i === 3) {
       const e = d.p.eqd, has = k => d.p.eq.includes(k);
@@ -92,11 +104,12 @@ export function setupView(root, { done }) {
     for (let i = 0; i < STEPS.length; i++) { const m = check(i); if (m) { if (first && d.step !== i) { d.step = i; paint(); } fail(m); return; } }
     const v = currentVersion(), old = v && v.profile, age = Math.round(toNum(d.age)), e = d.p.eqd, k = e.kabel;
     const same = old && ageOn(old, today()) === age;
-    const p = { ...d.p, age: same ? old.age : age, ageAt: same ? old.ageAt : today(), height: Math.round(toNum(d.height)), injText: d.p.injText.trim(),
+    const p = { ...d.p, gk: true, age: same ? old.age : age, ageAt: same ? old.ageAt : today(), height: Math.round(toNum(d.height)), injText: d.p.injText.trim(),
       eqd: { ...e, lhBar: toNum(e.lhBar) || 20, own: e.own.trim(), kabel: { min: toNum(k.min) || 5, max: toNum(k.max) || 50, step: toNum(k.step) || 5 } } };
-    const kg = Math.round(toNum(d.weight) * 10) / 10;
+    const kg = Math.round(toNum(d.weight) * 10) / 10, best = readBest(d.push, d.pull);
     ls.del(DRAFT);
-    if (kg !== weightOn(fitState().weights, today())) saveWeight(kg);
+    if (first && kg !== weightOn(fitState().weights, today())) saveWeight(kg);
+    if (String(best.push) !== lastBest('push') || String(best.pull) !== lastBest('pull')) saveBest(best);
     saveVersion(p, d.sports);
     toast(first ? 'Dein Plan ist fertig' : 'Gespeichert, der Plan ist angepasst');
     done();
@@ -115,7 +128,6 @@ export function setupView(root, { done }) {
     }
     if (act === 'sex') p.sex = p.sex === v ? '' : v;
     else if (act === 'goal') { p.goals = toggleIn(p.goals, v); if (p.goals.includes(v)) { const other = { abnehmen: 'zunehmen', zunehmen: 'abnehmen' }[v]; p.goals = p.goals.filter(g => g !== other); } }
-    else if (act === 'level') p.level = n;
     else if (act === 'per') p.perWeek = n;
     else if (act === 'day') p.days = toggleIn(p.days, n).sort((a, b) => a - b);
     else if (act === 'dur') p.dur = n;
@@ -133,7 +145,7 @@ export function setupView(root, { done }) {
   const onInput = e => {
     const k = e.target.dataset.in; if (!k) return;
     const v = e.target.value;
-    if (k === 'age' || k === 'height' || k === 'weight') d[k] = v;
+    if (['age', 'height', 'weight', 'push', 'pull'].includes(k)) d[k] = v;
     else if (k === 'time' || k === 'injText') d.p[k] = v;
     else if (k.startsWith('kabel.')) d.p.eqd.kabel[k.slice(6)] = v;
     else d.p.eqd[k] = v;

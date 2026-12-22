@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EX } from './fitness-exercises.js';
-import { dayPlan, daySlot, dayStatus, nextTraining, progress, context, versionFor, loadsFor, injuriesOf, weightTrend, weekInfo, sportsOn, shiftDay, weekday, estimateMin } from './fitness.js';
+import { SKILL_EX, NO_GLUTES, LADDER, prescribe } from './fitness-skills.js';
+import { dayPlan, daySlot, dayStatus, nextTraining, progress, context, versionFor, loadsFor, injuriesOf, weightTrend, weekInfo, sportsOn, shiftDay, weekday, estimateMin, standing } from './fitness.js';
 
 const MON = '2026-03-02'; // ein Montag
 const D = n => shiftDay(MON, n);
@@ -246,4 +247,71 @@ test('Krank bis auf Weiteres, wieder fit, und rückgängig', () => {
 test('Geplanter Sport fällt bei Krankheit aus, vorher gemachter zählt', () => {
   const s = mk({}, [], { today: D(2), changes: [sick(D(2), D(3)), once('p', D(3), D(1)), once('g', D(2), D(2))] });
   assert.ok(sportsOn(s, D(3))[0].off); assert.ok(!sportsOn(s, D(2))[0].off);
+});
+
+/* ---------- Ganzkörper-Plan nach Können (profile.gk) ---------- */
+const gk = (push, pull, p = {}, sports = [VOLLEY], extra = {}) => mk({ ...HOME, gk: true, age: 18, ...p }, sports, { tests: [{ date: MON, push, pull }], ...extra });
+const ANY = id => [...SKILL_EX, ...EX, ...Object.values(LADDER).flat()].find(e => e.id === id);
+/** Wochen durchspielen; plan(d, s) -> 'passt' | 'leicht' | 'schwer' | null (ausgelassen) */
+function play(s, days, plan = () => 'passt', ratio = 1) {
+  for (let d = 0; d < days; d++) { s = fresh({ ...s, today: D(d) }); const f = daySlot(s, D(d)).training && plan(d, s); if (f) s = finish(s, D(d), f, ratio); }
+  return fresh({ ...s, today: D(days) });
+}
+
+test('Immer Ganzkörper, mit Pausentag dazwischen, Handstand als letzte Übung', () => {
+  for (const perWeek of [2, 3, 4, 5, 6]) for (const sports of [[], [VOLLEY]]) {
+    const s = gk(20, 5, { perWeek }, sports), t = trainDays(s);
+    assert.equal(t.length, Math.min(perWeek - sports.length, 4), perWeek + ' pro Woche');
+    t.forEach((d, i) => { assert.ok(!i || d - t[i - 1] > 1); const x = dayPlan(s, D(d)).training; assert.equal(x.kind, 'GK'); assert.equal(x.items.at(-1).id, 'g_hs'); assert.ok(x.gk); });
+  }
+});
+test('Können bestimmt die Übungen: 0, 5 und 12 Klimmzüge, 3 bis 70 Liegestütze', () => {
+  const main = (push, pull) => { const t = dayPlan(gk(push, pull), D(trainDays(gk(push, pull))[0])).training; return t.items.slice(0, 2); };
+  assert.equal(main(20, 0)[0].id, 's_pneg'); assert.equal(main(20, 5)[0].id, 's_pull'); assert.ok(main(20, 12)[0].id !== 's_pull');
+  for (const push of [0, 1, 3, 6, 10, 20, 35, 50, 70, 120]) for (const pull of [0, 1, 2, 4, 8, 15, 25]) for (const type of ['S', 'M', 'V']) for (const [k, m] of [['push', push], ['pull', pull]]) {
+    const q = prescribe(k, type, m, () => true); assert.ok(q || k === 'pull', k + type + m); if (!q) continue;
+    assert.ok(q.reps >= 1 && q.reps <= Math.max(1, q.a + q.f * m), 'nie mehr als das Maximum: ' + k + type + m); assert.ok(q.sets >= 3 && q.sets <= 5);
+  }
+});
+test('Keine Po-Übungen, nur vorhandenes Equipment, keine verletzte Stelle, Zeit passt', () => {
+  for (const e of [HOME, { eq: [], eqd: {} }, { eq: ['kh', 'dips'], eqd: { kh: [6, 10] } }]) for (const dur of [20, 30, 45, 60]) for (const [push, pull] of [[2, 0], [20, 5], [60, 18]]) for (const inj of [[], ['schulter'], ['knie'], ['ruecken'], ['handgelenk'], ['huefte']]) {
+    const p = { ...e, dur, inj }, s = gk(push, pull, p, []);
+    for (const d of trainDays(s)) {
+      const t = dayPlan(s, D(d)).training; assert.ok(t.items.length >= 3, `${e.eq} ${dur} ${inj}: ${t.items.length}`); assert.ok(t.est <= dur * 1.25 + 2, `${dur}: ${t.est}`);
+      assert.equal(new Set(t.items.map(x => x.key)).size, t.items.length);
+      for (const it of t.items) {
+        const x = ANY(it.id); assert.ok(!NO_GLUTES.has(it.id), it.name); assert.ok(!x.st.some(a => inj.includes(a)), inj + ' ' + it.name);
+        for (const k of [...(x.eq || []), ...((x.steps && x.steps[it.step].eq) || [])]) assert.ok(e.eq.includes(k.replace('2', '')), it.name);
+      }
+    }
+  }
+});
+test('Schwerer nur nach 3 gemachten Krafttrainings; Sport und Auslassen zählen nicht', () => {
+  const s0 = gk(20, 5, {}, []);
+  assert.equal(standing(play(s0, 7)).stage, 1, 'eine volle Woche'); assert.equal(standing(play(s0, 28)).stage, 4, 'jede Woche ein bisschen');
+  assert.ok(standing(play(s0, 28)).push.now > 25 && standing(play(s0, 28)).pull.now < 8, 'realistisch');
+  assert.equal(standing(play(s0, 14, () => null)).stage, 0, 'nichts gemacht');
+  const ball = play(gk(20, 5, {}, [VOLLEY, { ...VOLLEY, id: 'b', name: 'Basketball', days: [1, 3] }]), 28); assert.equal(standing(ball).stage, 0); assert.equal(standing(ball).push.now, 20);
+  assert.equal(standing(play(s0, 28, d => (d % 14 < 1 ? 'passt' : null))).stage, 0, 'nur ab und zu');
+  assert.equal(standing(play(s0, 7, () => 'schwer')).stage, 0, 'alles schwer: noch einmal gleich'); assert.equal(standing(play(s0, 7, () => 'leicht')).stage, 2);
+  assert.equal(standing(play(s0, 7, () => 'passt', 0.4)).stage, 0, 'abgebrochen');
+  const two = play(gk(20, 5), 28); assert.ok(standing(two).stage >= 2, 'mit Volleyball: 2 pro Woche geht auch voran');
+});
+test('Innerhalb einer Stufe bleibt alles gleich, danach mehr', () => {
+  const s0 = gk(20, 5, {}, []), at = n => { const s = play(s0, n * 7), d = Array.from({ length: 7 }, (_, i) => n * 7 + i).find(i => daySlot(s, D(i)).training); return dayPlan(s, D(d)).training; };
+  const vol = (t, id) => { const i = t.items.find(x => x.id === id); return i.sets * i.reps; }, a = at(0), b = at(1), c = at(4);
+  assert.equal(a.title, b.title); assert.ok(b.items.some(x => x.dir === 'up')); assert.ok(vol(c, 's_pull') > vol(a, 's_pull'));
+  let s = play(s0, 1); s = fresh({ ...s, today: D(2) }); assert.ok(dayPlan(s, D(2)).training.items.every(i => i.dir !== 'up'));
+});
+test('Neuer Bestwert, lange Pause, Krankheit; Vergangenes bleibt', () => {
+  let s = play(gk(20, 5, {}, []), 21); const old = [0, 1, 2, 3, 4].map(i => JSON.stringify(dayPlan(s, D(i))));
+  s = fresh({ ...s, tests: [...s.tests, { date: D(21), push: 33 }] });
+  assert.equal(standing(s).push.now, 33); assert.ok(standing(s).pull.now > 5, 'Klimmzüge laufen weiter'); assert.deepEqual([0, 1, 2, 3, 4].map(i => JSON.stringify(dayPlan(s, D(i)))), old);
+  assert.ok(standing(fresh({ ...s, today: D(60) })).push.now < 33, 'nach Pause leichter');
+  const ill = fresh({ ...s, today: D(28), changes: [{ id: 's', sick: true, hist: [{ at: D(21), from: D(21), to: D(27) }] }] }), t = dayPlan(ill, nextTraining(ill).day).training;
+  assert.ok(t.notes[0].includes('sanft')); assert.ok(t.items.every(i => i.sets <= 2));
+});
+test('Handstand baut sich auf, Handstand-Liegestütze erst danach', () => {
+  const s = gk(50, 12, { dur: 60 }, []); for (const d of trainDays(s)) assert.ok(!dayPlan(s, D(d)).training.items.some(i => ANY(i.id).hs));
+  const step = n => { const x = play(gk(20, 5, {}, []), n); return Math.max(...Object.values(x.logs).map(l => l.items.at(-1).step)); }; assert.equal(step(7), 1); assert.ok(step(112) >= 3);
 });

@@ -2,6 +2,7 @@
 //   fit_v_<Tag>    Einstellungen + feste Sporttermine, gültig ab diesem Tag
 //   fit_c_<id>     Ausfall eines Termins, einmaliger Sport oder Krankheits-Pause (mit Verlauf "hist", nie rückwirkend)
 //   fit_log_<Tag>  begonnenes oder fertiges Training (Momentaufnahme)      fit_w_<Tag>  Gewicht
+//   fit_m_<Tag>    Bestwerte am Stück { push, pull }
 import { pickColor, FIT_COLORS } from './cal-colors.js';
 import { list, get, put, remove, onChange } from './store.js';
 import { today, uid } from './util.js';
@@ -18,6 +19,12 @@ export const currentVersion = () => versionFor(fitState().versions, today());
 
 export const saveVersion = (profile, sports) => put('docs', 'fit_v_' + today(), { profile, sports });
 export const saveWeight = (kg, day = today()) => put('docs', 'fit_w_' + day, { kg });
+/** Bestwerte eintragen; nicht genannte Werte desselben Tages bleiben */
+export const saveBest = (o, day = today()) => { const { push, pull } = { ...get('docs', 'fit_m_' + day), ...o }; put('docs', 'fit_m_' + day, { ...(push != null ? { push } : {}), ...(pull != null ? { pull } : {}) }); };
+export function removeBest(day, key) {
+  const d = get('docs', 'fit_m_' + day), other = key === 'push' ? 'pull' : 'push';
+  if (d && d[other] != null) put('docs', 'fit_m_' + day, { [other]: d[other] }); else remove('docs', 'fit_m_' + day);
+}
 export const removeWeight = day => remove('docs', 'fit_w_' + day);
 export const saveLog = (day, log) => { const { log: _l, ...clean } = log; put('docs', 'fit_log_' + day, clean); };
 export const removeLog = day => remove('docs', 'fit_log_' + day);

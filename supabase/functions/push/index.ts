@@ -7,7 +7,7 @@ import { cors, json, admin, requireUser } from '../_shared/http.ts';
 import { TZ } from '../../../src/lib/cal-core.js';
 import { aktualisiereVertretungen } from '../_shared/vertretung.ts';
 import { sendPush, newVapid, allowedEndpoint, unb64u } from '../_shared/webpush.js';
-import { dueNow, eveningMsg } from '../_shared/push-plan.js';
+import { dueNow, eveningMsg, morningMsg } from '../_shared/push-plan.js';
 import { loadNews, dayMsg } from '../_shared/news.js';
 import { shiftDay } from '../../../src/lib/fitness.js';
 
@@ -70,8 +70,8 @@ async function freeDays(day: string) {
   return [...s, ...p.filter(h => h.nationwide || (h.subdivisions || []).some((x: { code: string }) => x.code === 'DE-BY'))].map(h => ({ from: h.startDate, to: h.endDate }));
 }
 
-/** Vertretungsplan um 18 Uhr. Fällt ein Teil aus, kommt der Rest trotzdem. */
-async function planTomorrow(db: SupabaseClient, owner: string, day: string) {
+/** Vertretungsplan: um 7 Uhr für heute, um 18 Uhr für morgen. Fällt ein Teil aus, kommt der Rest trotzdem. */
+async function planMsgs(db: SupabaseClient, owner: string, day: string, morning: boolean) {
   const rows = (t: string) => db.from(t).select('id,data').eq('user_id', owner).eq('deleted', false);
   const [docs, lessons, free, plan] = await Promise.all([
     rows('docs').in('id', ['schedule_times', 'vertretung_kurse', 'vertretungen']).then(must), rows('lessons').then(must), freeDays(day),
@@ -81,7 +81,7 @@ async function planTomorrow(db: SupabaseClient, owner: string, day: string) {
   const doc = (k: string): any => (docs as any[]).find(x => x.id === k)?.data?.value ?? null;
   const v = plan || doc('vertretungen');
   const base = { nowMs: Date.now(), lessons: flat(lessons as never), free, times: doc('schedule_times') || [], codes: doc('vertretung_kurse') || [], items: v?.items || [], fetched: v?.fetched || null };
-  const msg = eveningMsg(day, base); return msg ? [msg] : [];
+  const msg = (morning ? morningMsg : eveningMsg)(day, base); return msg ? [msg] : [];
 }
 
 /** Themen der Tagesschau. Sind sie noch nicht da, Fehler werfen: dann versucht es der nächste Lauf noch einmal. */
@@ -107,7 +107,7 @@ async function tick() {
     if (!got.length) continue;
     let ok = false;
     try {
-      const msgs = (job.type === 'msg' ? [job.msg] : job.type === 'newsDay' ? await newsMsgs(now.day) : await planTomorrow(db, owner, now.day)) as Msg[];
+      const msgs = (job.type === 'msg' ? [job.msg] : job.type === 'newsDay' ? await newsMsgs(now.day) : await planMsgs(db, owner, now.day, job.type === 'planMorning')) as Msg[];
       ok = true;
       for (const m of msgs) ok = (await sendAll(db, subs, m, job.ttl || 4 * 3600)) && ok;
     } catch (e) { console.error(job.key, e); ok = false; }
