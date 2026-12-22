@@ -4,6 +4,7 @@ import { list, get, getDoc, put, putDoc, remove } from './store.js';
 import { ls, uid, isoDate, parseDate, addDays } from './util.js';
 import { DEFAULT_CALS, BDAY, F1, FERIEN, CAL_PREFS, eventsFromDocs, examEvent, sortEvents, parseF1, toIcs, plusDays } from './cal-core.js';
 import { holidayEvents } from './holidays.js';
+import { pickColor, FIT_COLORS } from './cal-colors.js';
 import { deliver } from './deliver.js';
 
 for (const k of ['dash:cal:cache', 'dash:cal:list']) ls.del(k); // Reste der früheren Apple-Verbindung
@@ -14,11 +15,15 @@ const OLD = { privat: '#2563eb', schule: '#e5484d' }; // frühere Standardfarben
 export const ownCalendars = () => { const l = getDoc('cal_list'); return Array.isArray(l) && l.length ? l.map(c => OLD[c.id] === c.color ? { ...c, color: DEFAULT_CALS.find(d => d.id === c.id).color } : c) : DEFAULT_CALS; };
 export const subscriptions = () => list('docs').filter(d => d.id.startsWith('sub_')).sort((a, b) => (a.name < b.name ? -1 : 1));
 /** Alle Kalender mit Name und Farbe */
-export const allCalendars = () => [...ownCalendars().map(c => ({ href: c.id, name: c.name, color: c.color })), ...subscriptions().map(s => ({ href: s.id, name: s.name, color: s.color })), BDAY, F1, FERIEN];
+const baseCalendars = () => [...ownCalendars().map(c => ({ href: c.id, name: c.name, color: c.color })), ...subscriptions().map(s => ({ href: s.id, name: s.name, color: s.color })), BDAY, F1, FERIEN];
+export const allCalendars = () => baseCalendars().map(c => ({ ...c, color: pickColor(c.href, c.color) }));
+/** Alles, was eine eigene Farbe haben kann: { key, name, color, std } */
+export const colorList = () => [...baseCalendars().map(c => [c.href, c.name, c.color]), ...Object.entries(EXAM_CATS).map(([k, c]) => ['x_' + k, c.plural, c.color]), ['fit_training', 'Training', FIT_COLORS.fit_training], ['fit_sport', 'Sport', FIT_COLORS.fit_sport]]
+  .map(([key, name, std]) => ({ key, name, std, color: pickColor(key, std) }));
 
 /** Alle Termine zwischen zwei Tagen (inklusive). holidays = auch Ferien und Feiertage */
 export function eventsBetween(fromDay, toDay, { holidays = false } = {}) {
-  const ex = list('exams').filter(e => e.date >= fromDay && e.date <= toDay).map(e => ({ ...examEvent(e, examTitle(e)), color: examColor(e) }));
+  const ex = list('exams').filter(e => e.date >= fromDay && e.date <= toDay).map(e => ({ ...examEvent(e, examTitle(e)), color: examColor(e), cat: examCat(e) }));
   return sortEvents([...eventsFromDocs(list('docs'), fromDay, toDay), ...ex, ...(holidays && calPrefs().ferien ? holidayEvents(fromDay, toDay) : [])]);
 }
 
@@ -124,5 +129,5 @@ export const EXAM_CATS = {
 export const TEST_KINDS = ['Test', 'Ex', 'Kurzarbeit'];
 export const KLAUSUR_KINDS = ['Schulaufgabe', 'Klausur', 'Abiturprüfung', 'Referat'];
 export const examCat = e => (e && EXAM_CATS[e.cat] ? e.cat : e && TEST_KINDS.includes(e.kind) ? 'test' : 'klausur');
-export const examColor = e => EXAM_CATS[examCat(e)].color;
+export const examColor = e => { const c = examCat(e); return pickColor('x_' + c, EXAM_CATS[c].color); };
 export const examTitle = e => examCat(e) === 'termin' ? (e.title || e.subject || 'Schultermin') : `${e.kind || 'Klausur'} ${e.subject || ''}`.trim();

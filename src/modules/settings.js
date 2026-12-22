@@ -2,10 +2,11 @@ import { esc, ls } from '../lib/util.js';
 import { toast, confirmBox } from '../lib/ui.js';
 import { sb, getConfig } from '../lib/supabase.js';
 import { install } from '../lib/install.js';
-import { calPrefs, setCalPrefs, refreshF1, subscriptions, exportCalendar } from '../lib/calendar.js';
+import { allCalendars, calPrefs, setCalPrefs, refreshF1, subscriptions, exportCalendar } from '../lib/calendar.js';
 import { addSub, removeSub, refreshSub, lastLoaded } from '../lib/cal-subs.js';
 import { importDone, fromApple, deleteFromApple } from '../lib/apple-import.js';
 import { runImport } from './cal-import.js';
+import { openColors } from './cal-colors.js';
 import { GLASS_COLORS } from '../lib/glass.js';
 import { status, sync, pendingCount, exportAll, getDoc, putDoc, onChange } from '../lib/store.js';
 import { getThemePref, setThemePref, getGlassColor, setGlassColor, onTheme } from '../lib/theme.js';
@@ -70,9 +71,12 @@ export default {
         <label class="check st-check"><input type="checkbox" data-cal="ferien" ${p.ferien ? 'checked' : ''}><span>Ferien und Feiertage in Bayern<small>Kommen automatisch aus dem Internet, auch die nächsten Jahre.</small></span></label>
         <label class="f"><span>Formel 1</span><select id="st-f1">${[['main', 'Rennen, Qualifying und Sprints'], ['race', 'Nur Rennen'], ['all', 'Alles, auch Trainings'], ['off', 'Nicht anzeigen']].map(([k, n]) => `<option value="${k}" ${p.f1 === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <p class="small" style="margin:4px 0 0">${p.f1 === 'off' ? 'Ausgeschaltet.' : years.length ? `Geladen: Saison ${years.join(' und ')}. Neue Saisons kommen von selbst.` : 'Noch nicht geladen, das passiert mit Internet von selbst.'}</p>
+        <h3 style="font-size:15px;margin-top:18px">Farben</h3>
+        <p class="small">Jeder Kalender kann seine eigene Farbe haben, auch Klausuren, Training und Sport.</p>
+        <div class="btn-row"><button class="btn ghost" data-colors>Farben ändern</button></div>
         <h3 style="font-size:15px;margin-top:18px">Kalender per Link</h3>
         <p class="small">Füge den iCal-Link eines Kalenders ein, zum Beispiel von einem Verein. Er endet meist auf .ics oder beginnt mit webcal://. Neue Termine werden einmal am Tag geholt.</p>
-        ${subs.length ? `<div class="list">${subs.map(s => `<div class="item"><span style="color:${esc(s.color)}">●</span><span class="main"><span class="t">${esc(s.name)}</span><span class="s">${esc(at(s.id))}</span></span><button class="btn ghost small" data-sub-load="${esc(s.id)}">Neu laden</button><button class="icon-btn" data-sub-rm="${esc(s.id)}" aria-label="${esc(s.name)} entfernen">✕</button></div>`).join('')}</div>` : ''}
+        ${subs.length ? `<div class="list">${subs.map(s => `<div class="item"><span style="color:${esc(allCalendars().find(c => c.href === s.id)?.color || s.color)}">●</span><span class="main"><span class="t">${esc(s.name)}</span><span class="s">${esc(at(s.id))}</span></span><button class="btn ghost small" data-sub-load="${esc(s.id)}">Neu laden</button><button class="icon-btn" data-sub-rm="${esc(s.id)}" aria-label="${esc(s.name)} entfernen">✕</button></div>`).join('')}</div>` : ''}
         <label class="f"><span>Link</span><input id="st-ical" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://…/kalender.ics" value="${esc(url)}"></label>
         <label class="f"><span>Name</span><input id="st-ical-n" autocomplete="off" maxlength="60" placeholder="optional" value="${esc(name)}"></label>
         ${calErr ? `<p class="err">${esc(calErr)}</p>` : ''}
@@ -154,6 +158,7 @@ export default {
       });
       else if (b.dataset.subLoad) calDo(async () => { await refreshSub(b.dataset.subLoad); toast('Neu geladen'); });
       else if (b.dataset.subRm) { if (await confirmBox('Kalender entfernen?', 'Seine Termine verschwinden aus deinem Dashboard. Der ursprüngliche Kalender bleibt, wie er ist.', 'Entfernen')) { removeSub(b.dataset.subRm); paintCal(); } }
+      else if (b.hasAttribute('data-colors')) openColors();
       else if (b.hasAttribute('data-cal-export')) { const n = await exportCalendar(); if (n >= 0) toast(n ? `Exportiert: ${n} Einträge` : 'Dein Kalender ist noch leer'); }
       else if (b.hasAttribute('data-apple-del')) {
         const n = fromApple().length;

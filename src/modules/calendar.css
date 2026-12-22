@@ -92,10 +92,11 @@
 .dots i, .cal-key i { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
 .cal-key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 14px 6px 0; font-size: 13px; color: var(--ink-2); }
 .cal-key span { display: inline-flex; align-items: center; gap: 7px; }
+.cal-colors { border: 0; background: none; padding: 10px 0; margin: -10px 0; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .cal-key i { width: 10px; height: 10px; border-radius: 50%; }
 .mcell.out .dots { opacity: .5; }
-.mcell.holi { background: color-mix(in srgb, #7cc8ff 24%, transparent); }
-.mcell.holi:hover { background: color-mix(in srgb, #7cc8ff 34%, transparent); }
+.mcell.holi { background: color-mix(in srgb, var(--holi, #7cc8ff) 24%, transparent); }
+.mcell.holi:hover { background: color-mix(in srgb, var(--holi, #7cc8ff) 34%, transparent); }
 @media (min-width: 768px) {
   .mcell { min-height: 108px; align-items: stretch; }
   .mcell .dn { align-self: flex-start; }

@@ -152,4 +152,6 @@ button.item:last-child { border-bottom: 0; }
 /* Einstellungen → Mitteilungen */
 .st-check { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; }
 .st-check input { margin: 3px 0 0; width: 18px; height: 18px; flex: none; }
+.list .item .cc-row { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 14px; cursor: pointer; }
+.list .item .cc-row input { width: 48px; height: 36px; padding: 3px; flex: none; cursor: pointer; }
 .st-check small { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }

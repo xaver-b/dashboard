@@ -1,9 +1,11 @@
 import { esc, isoDate, today, parseDate, addDays, startOfWeek, wdIndex, WD, MONTHS, fmtTime, fmtDate, ls, pad } from '../lib/util.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
-import { eventsBetween, allCalendars, eventsOn, deleteEntry, skipDay, colorVars, LESSON_VARS, LESSON_DOT } from '../lib/calendar.js';
+import { eventsBetween, allCalendars, eventsOn, deleteEntry, skipDay, colorVars, LESSON_VARS, LESSON_DOT, EXAM_CATS } from '../lib/calendar.js';
 import { ensureHolidays, onHolidaysChange, isSchoolFree } from '../lib/holidays.js';
 import { layoutBars } from '../lib/cal-core.js';
 import { openEntry } from '../lib/cal-form.js';
+import { openColors } from './cal-colors.js';
+import { FERIEN } from '../lib/cal-core.js';
 import { importDone } from '../lib/apple-import.js';
 import { runImport, dismissImport } from './cal-import.js';
 import { periodTimes, lessonsOn } from './schedule.js';
@@ -121,7 +123,7 @@ export default {
     function monthView() {
       const [a] = range(), m = parseDate(st.day).getMonth(), evs = st.events.filter(e => !e.holiday);
       const weeks = Array.from({ length: 6 }, (_, w) => barsFor(Array.from({ length: 7 }, (_, i) => isoDate(addDays(parseDate(a), w * 7 + i))), evs, 3));
-      return `<div class="month"><div class="mhead">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="mgrid">${Array.from({ length: 42 }, (_, i) => {
+      return `<div class="month"${calColor(FERIEN.href) === FERIEN.color ? '' : ` style="--holi:${esc(calColor(FERIEN.href))}"`}><div class="mhead">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="mgrid">${Array.from({ length: 42 }, (_, i) => {
         const dd = addDays(parseDate(a), i), d = isoDate(dd), bars = weeks[Math.floor(i / 7)], items = dayItems(d).filter(e => !bars.has(e)), room = 3 - bars.rows(i % 7), hid = bars.hidden(i % 7);
         // Längere Ferien färben den ganzen Tag ein, der Name steht nur am Anfang und an jedem Montag
         const long = e => e.holiday && isoDate(addDays(parseDate(e.start), 1)) < e.end, holi = items.some(long), all = items.filter(e => !long(e) || e.start === d || i % 7 === 0);
@@ -136,8 +138,8 @@ export default {
     /** Was welche Farbe hat: nur, was in diesem Zeitraum vorkommt */
     function legend() {
       const seen = new Map();
-      for (const e of st.events) { const c = st.calendars.find(x => x.href === e.calendar); const n = c ? c.name : e.color && 'Klausuren und Tests'; if (n && !seen.has(n)) seen.set(n, evColor(e)); }
-      return seen.size ? `<div class="cal-key">${[...seen].map(([n, c]) => `<span><i style="background:${esc(c)}"></i>${esc(n)}</span>`).join('')}</div>` : '';
+      for (const e of st.events) { const c = st.calendars.find(x => x.href === e.calendar); const n = c ? c.name : EXAM_CATS[e.cat]?.plural; if (n && !seen.has(n)) seen.set(n, evColor(e)); }
+      return `<div class="cal-key">${[...seen].map(([n, c]) => `<span><i style="background:${esc(c)}"></i>${esc(n)}</span>`).join('')}<button class="cal-colors" data-colors>Farben ändern</button></div>`;
     }
 
     function paint() {
@@ -181,6 +183,7 @@ export default {
     const ac = new AbortController(), sig = { signal: ac.signal };
     root.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-colors')) { openColors(); return; }
       if (b.dataset.tick) { toggleTodo(b.dataset.tick); return; }
       if (b.dataset.todo) { editTodo(b.dataset.todo); return; }
       if (b.dataset.lesson) { location.hash = '#/stundenplan'; return; }

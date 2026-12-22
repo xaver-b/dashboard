@@ -2,6 +2,7 @@
 //   fit_v_<Tag>    Einstellungen + feste Sporttermine, gültig ab diesem Tag
 //   fit_c_<id>     Ausfall eines Termins, einmaliger Sport oder Krankheits-Pause (mit Verlauf "hist", nie rückwirkend)
 //   fit_log_<Tag>  begonnenes oder fertiges Training (Momentaufnahme)      fit_w_<Tag>  Gewicht
+import { pickColor, FIT_COLORS } from './cal-colors.js';
 import { list, get, put, remove, onChange } from './store.js';
 import { today, uid } from './util.js';
 import { stateFrom, daySlot, versionFor, sickOn, shiftDay } from './fitness.js';
@@ -37,12 +38,11 @@ export function endSick() {
 }
 export const removeSick = id => change(id, {}, { gone: true });
 
-const TRAIN = '#22a06b', SPORT = '#14b8a6';
 /** Trainings und Sporttermine eines Tages für den Dashboard-Kalender (nur Anzeige) */
 export function fitnessEvents(day, atTime) {
   const s = daySlot(fitState(), day);
   const ev = (id, title, color, time, dur) => { const a = atTime(day, time || '17:00'); return { id, kind: 'fitness', day, title, color, start: a.toISOString(), end: new Date(+a + (dur || 60) * 60e3).toISOString(), allDay: false, location: '', notes: '' }; };
-  const out = s.sports.filter(x => !x.off).map(x => ev(`fit-${day}-${x.id}`, x.name, SPORT, x.time, x.dur));
-  if (s.training) out.push(ev(`fit-${day}`, 'Training: ' + s.training.title, TRAIN, s.training.time, s.training.dur));
+  const out = s.sports.filter(x => !x.off).map(x => ev(`fit-${day}-${x.id}`, x.name, pickColor('fit_sport', FIT_COLORS.fit_sport), x.time, x.dur));
+  if (s.training) out.push(ev(`fit-${day}`, 'Training: ' + s.training.title, pickColor('fit_training', FIT_COLORS.fit_training), s.training.time, s.training.dur));
   return out;
 }

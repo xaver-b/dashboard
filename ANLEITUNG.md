@@ -246,6 +246,7 @@ Mobile Daten sparen: **Einstellungen → News und mobile Daten → News nur im W
 
 Termine und Geburtstage trägst du über das **+** im Kalender ein. Antippen zum Ändern oder Löschen.
 Unter **Einstellungen → Kalender** kannst du Ferien, Geburtstage und Formel 1 ein- und ausschalten, fremde Kalender per iCal-Link einfügen (Funktion `ical`) und alles als `.ics`-Datei exportieren.
+Farben änderst du unter der Monatsansicht oder in den Einstellungen über **Farben ändern**.
 Einmalige Übernahme aus Apple: Kalender öffnen → **Jetzt übernehmen**. Danach die Secrets `ICLOUD_USERNAME` und `ICLOUD_APP_PASSWORD` in Supabase löschen und das app-spezifische Passwort bei Apple widerrufen.
 
 ## Abos
