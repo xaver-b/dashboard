@@ -19,13 +19,13 @@ export function openEntry(id, { day = today(), onSaved = () => {} } = {}) {
 
   function event() {
     const e = old || {}, cals = ownCalendars(), last = e.cal || ls.get('dash:cal:lastcal', ''), h = Math.min(22, new Date().getHours() + 1);
-    const d1 = old ? (e.allDay ? e.start : isoDate(new Date(e.start))) : day, d2 = old && e.allDay ? isoDate(addDays(parseDate(e.end), -1)) : d1;
+    const d1 = old ? (e.allDay ? e.start : isoDate(new Date(e.start))) : day, d2 = !old ? d1 : e.allDay ? isoDate(addDays(parseDate(e.end), -1)) : isoDate(new Date(e.end));
     const rule = baseRule(e.rrule), known = REPEAT.some(([k]) => k === rule);
     box.innerHTML = `<form>
       <label class="f"><span>Titel</span><input name="title" required ${id ? '' : 'autofocus'} maxlength="200" value="${esc(e.title || '')}"></label>
       <label class="f"><span>Kalender</span><select name="cal">${cals.map(c => `<option value="${esc(c.id)}" ${c.id === last ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
       <label class="check" style="margin-top:14px"><input type="checkbox" name="allDay" ${e.allDay ? 'checked' : ''}> Ganztägig</label>
-      <div class="row"><label class="f"><span>Datum</span><input type="date" name="date" value="${d1}" required></label><label class="f" data-ad><span>Bis (Datum)</span><input type="date" name="date2" value="${d2}"></label></div>
+      <div class="row"><label class="f"><span>Von</span><input type="date" name="date" value="${d1}" required></label><label class="f"><span>Bis</span><input type="date" name="date2" value="${d2}"></label></div>
       <div class="row" data-tm><label class="f"><span>Beginn</span><input type="time" name="t1" value="${old && !e.allDay ? fmtTime(e.start) : pad(h) + ':00'}"></label><label class="f"><span>Ende</span><input type="time" name="t2" value="${old && !e.allDay ? fmtTime(e.end) : pad(h + 1) + ':00'}"></label></div>
       <div class="row"><label class="f"><span>Wiederholen</span><select name="rep">${known ? '' : `<option value="${esc(rule)}" selected>Wie bisher</option>`}${REPEAT.map(([k, n]) => `<option value="${k}" ${k === rule ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="f" data-un><span>Wiederholen bis</span><input type="date" name="until" value="${untilOf(e.rrule)}"></label></div>
@@ -34,17 +34,18 @@ export function openEntry(id, { day = today(), onSaved = () => {} } = {}) {
       <label class="f"><span>Notizen</span><textarea name="notes" style="min-height:70px" placeholder="optional">${esc(e.notes || '')}</textarea></label>
       <p class="err hidden"></p><div class="btn-row"><button class="btn">Speichern</button></div></form>`;
     const f = box.querySelector('form'), show = (q, on) => f.querySelectorAll(q).forEach(x => { x.style.display = on ? '' : 'none'; });
-    const sync = () => { show('[data-ad]', f.allDay.checked); show('[data-tm]', !f.allDay.checked); show('[data-un]', !!f.rep.value); };
+    const sync = () => { show('[data-tm]', !f.allDay.checked); show('[data-un]', !!f.rep.value); };
     f.allDay.onchange = f.rep.onchange = sync; sync();
-    f.date.onchange = () => { if (f.date2.value < f.date.value) f.date2.value = f.date.value; };
+    // Anfang verschoben: das Ende wandert mit, die Länge bleibt
+    let was = f.date.value;
+    f.date.onchange = () => { if (!f.date.value) return; const n = f.date2.value > was ? Math.round((parseDate(f.date2.value) - parseDate(was)) / 864e5) : 0; f.date2.value = isoDate(addDays(parseDate(f.date.value), n)); was = f.date.value; };
     f.onsubmit = ev => {
       ev.preventDefault();
       if (!f.title.value.trim()) return fail(f, 'Gib dem Termin einen Titel.');
       const ad = f.allDay.checked; if (!ad && !f.t1.value) return fail(f, 'Trag eine Uhrzeit ein oder wähle „Ganztägig“.');
       if (f.rep.value && f.until.value && f.until.value < f.date.value) return fail(f, 'Das Ende der Wiederholung liegt vor dem ersten Termin.');
-      const data = makeEvent({ title: f.title.value, cal: f.cal.value, date: f.date.value, date2: ad ? f.date2.value : '', time: ad ? '' : f.t1.value, end: f.t2.value, location: f.location.value, notes: f.notes.value });
-      // Geht ein Termin über mehrere Tage (z. B. übernommen), bleibt beim Ändern seine Länge erhalten, solange die Uhrzeiten gleich bleiben
-      if (old && !ad && !e.allDay && f.t1.value === fmtTime(e.start) && f.t2.value === fmtTime(e.end)) data.end = new Date(Date.parse(data.start) + (Date.parse(e.end) - Date.parse(e.start))).toISOString();
+      if (f.date2.value && f.date2.value < f.date.value) return fail(f, 'Das Ende liegt vor dem Anfang.');
+      const data = makeEvent({ title: f.title.value, cal: f.cal.value, date: f.date.value, date2: f.date2.value, time: ad ? '' : f.t1.value, end: f.t2.value, location: f.location.value, notes: f.notes.value });
       if (f.rep.value) { data.rrule = makeRule(f.rep.value, f.until.value, ad); if (e.ex) data.ex = e.ex; }
       saveEvent(id, data); ls.set('dash:cal:lastcal', data.cal);
       s.close(); toast('Termin gespeichert'); onSaved(f.date.value);

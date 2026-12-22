@@ -60,12 +60,22 @@
 .cal .none { color: var(--ink-3); font-size: 14px; padding: 4px; }
 @media (min-width: 768px) {
   .week { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-  .wday { grid-template-columns: minmax(0, 1fr); align-content: start; min-height: 260px; padding: 8px; }
+  .wday { grid-template-columns: minmax(0, 1fr); align-content: start; min-height: 260px; padding: 8px; gap: 10px; }
   .wday-h { justify-self: start; }
   .wday-evs { justify-content: flex-start; }
   .wev { flex-direction: column; align-items: flex-start; gap: 1px; border-radius: 12px; padding: 8px 10px; }
   .wev .tt { white-space: normal; align-items: baseline; }
 }
+
+/* ---------- Balken für mehrtägige Termine (Woche und Monat) ---------- */
+.lanes { position: relative; z-index: 1; display: block; align-self: stretch; height: calc(var(--n) * var(--lane) - 3px); }
+.bar { position: absolute; left: 0; top: calc(var(--l) * var(--lane)); height: calc(var(--lane) - 3px); width: calc(var(--w) * 100% + (var(--w) - 1) * var(--gap)); display: block; border: 0; margin: 0; padding: 0 8px; box-sizing: border-box; text-align: left; font: inherit; font-size: 12px; font-weight: 600; line-height: calc(var(--lane) - 3px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--c, var(--accent)); color: var(--on, var(--accent-ink)); border-radius: 0; }
+.bar.from { border-start-start-radius: 8px; border-end-start-radius: 8px; }
+.bar.to { border-start-end-radius: 8px; border-end-end-radius: 8px; }
+.week { --lane: 31px; --gap: 24px; } /* Abstand der Karten 8 + Innenrand 2 × 8 */
+.week .bar { font-size: 14px; }
+.wev.multi { display: none; }
+.month { --lane: 21px; --gap: 8px; } /* Innenrand der Tage 2 × 4 */
 
 /* ---------- Monat ---------- */
 .cal .month { background: var(--surface); border-radius: var(--r-card); overflow: hidden; box-shadow: var(--shadow); padding: 6px; }
@@ -110,6 +120,10 @@
   .wday.today .wday-h { background: var(--accent); padding: 4px 10px; justify-content: center; }
   .wday-evs { gap: 8px; }
   .cal .none { padding: 4px 0; }
+  .week .lanes { display: none; }
+  .wev.multi { display: flex; }
+  .month { --lane: 19px; }
+  .month .bar { font-size: 11px; padding: 0 6px; }
   .cal .month { padding: 4px; }
   .mcell { min-height: 52px; }
   .ev, .wev, .tblock, .mcell { transition: none; }

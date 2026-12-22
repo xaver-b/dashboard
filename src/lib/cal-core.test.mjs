@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { seriesDays, expandEvents, birthdayEvents, f1Events, parseF1, parseIcs, toIcs, makeRule, untilOf, baseRule, examEvent, eventsFromDocs, zonedToUtc, slimSub } from './cal-core.js';
+import { seriesDays, expandEvents, birthdayEvents, f1Events, parseF1, parseIcs, toIcs, makeRule, untilOf, baseRule, examEvent, eventsFromDocs, zonedToUtc, slimSub, layoutBars } from './cal-core.js';
 
 const ics = (...l) => ['BEGIN:VCALENDAR', ...l, 'END:VCALENDAR'].join('\r\n');
 test('Serien: Wochentage, Monatsende, n-ter Wochentag, Anzahl, Ende', () => {
@@ -59,4 +59,11 @@ test('Kalender per Link: Altes fliegt raus, Termine erscheinen unter ihrem Kalen
   assert.deepEqual(events.map(e => e.title), ['Serie', 'Neu']); assert.equal(events[0].notes.length, 300); assert.ok(!('cal' in events[0]));
   const got = eventsFromDocs([{ id: 'sub_9', name: 'Verein' }, { id: 'subd_9', events }, { id: 'subd_weg', events }], '2027-02-01', '2027-02-01');
   assert.deepEqual(got.map(e => [e.title, e.calendar, e.sub]), [['Serie', 'sub_9', true], ['Neu', 'sub_9', true]]);
+});
+
+test('Balken: mehrtägige Termine bekommen eigene Zeilen, Mitternacht zählt nicht', () => {
+  const days = ['2027-03-15', '2027-03-16', '2027-03-17', '2027-03-18', '2027-03-19', '2027-03-20', '2027-03-21'];
+  const ad = (title, start, end) => ({ title, allDay: true, start, end }), tm = (title, start, end) => ({ title, allDay: false, start, end });
+  const r = layoutBars([ad('Trip', '2027-03-16', '2027-03-19'), ad('Ein Tag', '2027-03-16', '2027-03-17'), tm('Party', '2027-03-19T21:00:00Z', '2027-03-20T02:00:00Z'), tm('Lager', '2027-03-18T09:00:00Z', '2027-03-23T09:00:00Z'), ad('Davor', '2027-03-10', '2027-03-17'), ad('Weg', '2027-03-22', '2027-03-25')], days);
+  assert.deepEqual(r.map(b => [b.e.title, b.a, b.b, b.lane, b.from, b.to]), [['Davor', 0, 1, 0, false, true], ['Trip', 1, 3, 1, true, true], ['Lager', 3, 6, 0, true, false]]);
 });

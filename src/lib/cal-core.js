@@ -145,6 +145,22 @@ export function examEvent(e, title) {
   const s = zonedToUtc(...e.date.split('-').map(Number), ...e.time.split(':').map(Number));
   return { ...base, allDay: false, start: new Date(s).toISOString(), end: new Date(s + 90 * 6e4).toISOString() };
 }
+/** Balken für mehrtägige Termine: verteilt sie auf Zeilen, sodass sich in diesen Tagen nichts überdeckt.
+ *  Termine über Mitternacht (unter 20 Stunden) zählen nicht. a und b = erster und letzter Tag (Index), from/to = beginnt/endet der Termin wirklich dort */
+export function layoutBars(events, days, tz = TZ) {
+  const spans = events.map(e => {
+    const s = Date.parse(e.start), en = Date.parse(e.end);
+    const first = e.allDay ? e.start : localDate(s, tz), last = e.allDay ? plusDays(e.end, -1) : localDate(Math.max(en - 1, s), tz);
+    return { e, first, last, multi: last > first && (e.allDay || en - s >= 72e6) };
+  }).filter(x => x.multi && x.first <= days.at(-1) && x.last >= days[0]).sort((x, y) => (x.first < y.first ? -1 : x.first > y.first ? 1 : x.last > y.last ? -1 : x.last < y.last ? 1 : 0));
+  const ends = [];
+  return spans.map(({ e, first, last }) => {
+    const a = Math.max(0, days.indexOf(first)), b = last > days.at(-1) ? days.length - 1 : days.indexOf(last);
+    let lane = ends.findIndex(x => x < a); if (lane < 0) lane = ends.length; ends[lane] = b;
+    return { e, a, b, lane, from: first >= days[0], to: last <= days.at(-1) };
+  });
+}
+
 export const sortEvents = list => list.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : b.allDay - a.allDay));
 /** Termine der per Link eingebundenen Kalender (nur lesen) */
 export const subEvents = (docs, from, to) => docs.filter(d => d.id.startsWith('sub_')).flatMap(s =>

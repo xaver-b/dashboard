@@ -34,8 +34,8 @@ export function makeEvent({ title, cal, date, date2, time, end, location = '', n
   const base = { title: title.trim(), cal: cal || ls.get('dash:cal:lastcal', '') || ownCalendars()[0].id, location: location.trim(), notes: notes.trim() };
   if (!ownCalendars().some(c => c.id === base.cal)) base.cal = ownCalendars()[0].id;
   if (!time) return { ...base, allDay: true, start: date, end: plusDays(date2 > date ? date2 : date, 1) };
-  const at = t => { const [h, m] = t.split(':').map(Number), d = parseDate(date); d.setHours(h, m, 0, 0); return d; };
-  const s = at(time), e = end ? at(end) : new Date(+s + 36e5); if (e <= s) e.setDate(e.getDate() + 1);
+  const at = (t, day = date) => { const [h, m] = t.split(':').map(Number), d = parseDate(day); d.setHours(h, m, 0, 0); return d; };
+  const s = at(time), e = end ? at(end, date2 > date ? date2 : date) : new Date(+s + 36e5); if (e <= s) e.setDate(e.getDate() + 1);
   return { ...base, allDay: false, start: s.toISOString(), end: e.toISOString() };
 }
 
