@@ -38,9 +38,8 @@ const finanzen = lazy({ id: 'finanzen', title: 'Finanzen', icon: '💶' }, () =>
 const notes = lazy({ id: 'notizen', title: 'Notizen', icon: '📝' }, () => import('./notes.js'));
 const zukunft = lazy({ id: 'zukunft', title: 'Zukunft', short: 'Zukunft', icon: '✨' }, () => import('./zukunft.js'));
 const fitness = lazy({ id: 'fitness', title: 'Fitness', short: 'Fitness', icon: '💪' }, () => import('./fitness.js'));
-const schrank = lazy({ id: 'schrank', title: 'Kleiderschrank', short: 'Schrank', icon: '👕' }, () => import('./schrank.js'));
 const settings = lazy({ id: 'einstellungen', title: 'Einstellungen', icon: '⚙️', hidden: true }, () => import('./settings.js'));
 
-export const MODULES = [home, calendar, todos, schedule, abi, finanzen, notes, habits, zukunft, fitness, schrank, settings, more];
+export const MODULES = [home, calendar, todos, schedule, abi, finanzen, notes, habits, zukunft, fitness, settings, more];
 // Untere Leiste auf dem Handy (der Rest steckt unter „Mehr“)
 export const TABBAR = ['heute', 'kalender', 'todos', 'stundenplan', 'mehr'];

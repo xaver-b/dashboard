@@ -2,7 +2,6 @@ import './app.css';
 import { $, $$, esc, ls, today } from './lib/util.js';
 import { toast, closeAllSheets } from './lib/ui.js';
 import './lib/install.js';
-import { clearImages } from './lib/wardrobe-img.js';
 import { syncPendingExams } from './lib/examcal.js';
 import { refreshEvents } from './lib/calendar.js';
 import { sb, isConfigured, getConfig, savedUser } from './lib/supabase.js';
@@ -182,7 +181,7 @@ function wireRefresh() {
     const away = Date.now() - seenAt; seenAt = Date.now();
     const newDay = day !== today();
     if (!newDay && !(away > 15 * 60e3 && currentId === 'heute')) return;
-    if (!['heute', 'kalender', 'todos', 'stundenplan', 'habits', 'schrank'].includes(currentId)) { day = today(); return; }
+    if (!['heute', 'kalender', 'todos', 'stundenplan', 'habits'].includes(currentId)) { day = today(); return; }
     const el = document.activeElement;
     if (document.querySelector('.sheet-bg, .hm-editing') || /INPUT|TEXTAREA|SELECT/.test(el?.tagName)) return; // nicht mitten in einer Eingabe
     day = today(); route();
@@ -211,7 +210,7 @@ async function boot() {
     if (ev !== 'SIGNED_OUT') return;
     // Nur beim bewussten Abmelden die lokalen Daten löschen. Läuft bloß der Login ab, bleiben sie (samt noch nicht
     // hochgeladener Änderungen) und sind nach dem Anmelden wieder da.
-    if (ls.get('dash:logout')) { ls.del('dash:logout'); clearStore(); clearImages().catch(() => {}); }
+    if (ls.get('dash:logout')) { ls.del('dash:logout'); clearStore(); indexedDB.deleteDatabase('dash-wardrobe'); /* Fotos vom früheren Kleiderschrank */ }
     location.hash = ''; location.reload();
   });
 }

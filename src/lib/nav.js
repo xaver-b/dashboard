@@ -15,7 +15,6 @@ export const ICONS = {
   habits: s('<path d="M12 20v-8"/><path d="M12 12c0-3.500-2.500-5.500-6-5.500 0 3.500 2.500 5.500 6 5.500zM12 14.500c0-3 2.200-4.800 5.500-4.800 0 3-2.200 4.800-5.500 4.800z"/>'),
   zukunft: s('<path d="m12 3 1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"/><path d="M19 16v4M17 18h4"/>'),
   fitness: s('<path d="M8.500 12h7M6 7.500v9M8.500 6v12M15.500 6v12M18 7.500v9M3.500 10.500v3M20.500 10.500v3"/>'),
-  schrank: s('<path d="M8.500 4 4 6.500 2.500 10.500 6 12v8h12v-8l3.500-1.500L20 6.500 15.500 4c-.5 1.500-1.800 2.500-3.500 2.500S9 5.500 8.500 4z"/>'),
   einstellungen: s('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   mic: s('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'),
   moon: s('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
@@ -23,7 +22,7 @@ export const ICONS = {
 };
 // Beschriftungen in der Leiste (kürzer als die Seitentitel)
 // Zusätzliche Einträge der oberen Leiste (nur Windows/iPad); Zahl = ab welcher Breite sie erscheinen (1 zuerst)
-export const RICH_EXTRA = { abi: 1, finanzen: 1, zukunft: 2, fitness: 2, notizen: 3, habits: 3, schrank: 4 };
+export const RICH_EXTRA = { abi: 1, finanzen: 1, zukunft: 2, fitness: 2, notizen: 3, habits: 3 };
 export const NAV_LABELS = { heute: 'Heute', kalender: 'Kalender', todos: 'To-dos', stundenplan: 'Stundenplan', mehr: 'Mehr' };
 
 let ready = false;
