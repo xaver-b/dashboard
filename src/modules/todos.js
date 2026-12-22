@@ -65,7 +65,7 @@ export function groupOpen(items) {
 export const sortTodos = a => a.sort((x, y) => (x.due || '9999') < (y.due || '9999') ? -1 : (x.due || '9999') > (y.due || '9999') ? 1 : (x.created || '') < (y.created || '') ? -1 : 1);
 
 export default {
-  id: 'todos', title: 'To-dos & Hausaufgaben', short: 'To-dos', icon: '✅',
+  id: 'todos', title: 'To-dos & Hausaufgaben', head: 'To-dos', short: 'To-dos', icon: '✅',
   mount(root, { params }) {
     let filter = 'offen', subj = '';
     function paint() {

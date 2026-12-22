@@ -69,13 +69,13 @@
 
 /* ---------- Balken für mehrtägige Termine (Woche und Monat) ---------- */
 .lanes { position: relative; z-index: 1; display: block; align-self: stretch; height: calc(var(--n) * var(--lane) - 3px); }
-.bar { position: absolute; left: 0; top: calc(var(--l) * var(--lane)); height: calc(var(--lane) - 3px); width: calc(var(--w) * 100% + (var(--w) - 1) * var(--gap)); display: block; border: 0; margin: 0; padding: 0 8px; box-sizing: border-box; text-align: left; font: inherit; font-size: 12px; font-weight: 600; line-height: calc(var(--lane) - 3px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--c, var(--accent)); color: var(--on, var(--accent-ink)); border-radius: 0; }
-.bar.from { border-start-start-radius: 8px; border-end-start-radius: 8px; }
-.bar.to { border-start-end-radius: 8px; border-end-end-radius: 8px; }
+.ev-span { position: absolute; left: 0; top: calc(var(--l) * var(--lane)); height: calc(var(--lane) - 3px); width: calc(var(--w) * 100% + (var(--w) - 1) * var(--gap)); display: block; border: 0; margin: 0; padding: 0 8px; box-sizing: border-box; text-align: left; font: inherit; font-size: 12px; font-weight: 600; line-height: calc(var(--lane) - 3px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--c, var(--accent)); color: var(--on, var(--accent-ink)); border-radius: 0; }
+.ev-span.from { border-start-start-radius: 8px; border-end-start-radius: 8px; }
+.ev-span.to { border-start-end-radius: 8px; border-end-end-radius: 8px; }
 .week { --lane: 31px; --gap: 24px; } /* Abstand der Karten 8 + Innenrand 2 × 8 */
-.week .bar { font-size: 14px; }
+.week .ev-span { font-size: 14px; }
 .wev.multi { display: none; }
-.month { --lane: 21px; --gap: 8px; } /* Innenrand der Tage 2 × 4 */
+.cal .month { --lane: 21px; --gap: 8px; } /* Innenrand der Tage 2 × 4 */
 
 /* ---------- Monat ---------- */
 .cal .month { background: var(--surface); border-radius: var(--r-card); overflow: hidden; box-shadow: var(--shadow); padding: 6px; }
@@ -123,8 +123,8 @@
   .cal .none { padding: 4px 0; }
   .week .lanes { display: none; }
   .wev.multi { display: flex; }
-  .month { --lane: 19px; }
-  .month .bar { font-size: 11px; padding: 0 6px; }
+  .cal .month { --lane: 19px; }
+  .month .ev-span { font-size: 11px; padding: 0 6px; }
   .cal .month { padding: 4px; }
   .mcell { min-height: 52px; }
   .ev, .wev, .tblock, .mcell { transition: none; }

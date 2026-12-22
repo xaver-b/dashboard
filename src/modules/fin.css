@@ -15,11 +15,8 @@
 .fin .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .fin .head{background:var(--head);color:var(--head-ink);padding:14px 20px 24px;border-radius:22px}
 .fin .head-in{max-width:1080px;margin:0 auto}
-.fin .bar{display:flex;align-items:center;justify-content:space-between;height:40px}
-.fin .mark{font-stretch:125%;font-weight:850;font-size:17px;letter-spacing:.08em;margin:0}
 .fin .iconbtn{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:var(--head-ink);display:grid;place-items:center}
 .fin .iconbtn svg{width:20px;height:20px}
-.fin .hero{margin-top:22px}
 .fin .hero-label{color:var(--head-ink-2);font-size:14px;margin:0}
 .fin .total{font-stretch:125%;font-weight:800;font-size:clamp(44px,13vw,76px);line-height:1;letter-spacing:-.02em;margin:6px 0 20px;white-space:nowrap}
 .fin .total small{font-size:.42em;font-weight:700;letter-spacing:0;margin-left:2px;vertical-align:.95em}
@@ -169,9 +166,7 @@
 @media (min-width:900px){
 .fin .head{padding:20px 32px 30px;border-radius:26px}
 .fin .hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px 48px;align-items:end}
-.fin .hero-top{grid-column:1/-1}
 .fin .total{margin:6px 0 0}
-.fin .hero .split{margin-top:0}
 .fin .home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:48px;align-items:start}
 .fin .charts{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
 .fin .charts .full{grid-column:1/-1}

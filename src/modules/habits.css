@@ -3,7 +3,7 @@
 .hb-count { font-size: 22px; font-weight: 750; color: var(--ink); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 
 /* Streak-Chip in der Habit-Zeile: groß, fett, tnum */
-.item .chip { font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.hb-em ~ .chip { font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 
 /* Bewertung 1–10: Pills, aktiv = Akzent */
 .rating { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }

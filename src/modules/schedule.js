@@ -98,7 +98,7 @@ function editTimes() {
 const nowPeriod = () => { const d = new Date(), hm = pad(d.getHours()) + ':' + pad(d.getMinutes()); return periodTimes().findIndex(([a, b]) => hm >= a && hm < b) + 1; };
 
 export default {
-  id: 'stundenplan', title: 'Stundenplan & Klausuren', short: 'Plan', icon: '🗓️',
+  id: 'stundenplan', title: 'Stundenplan & Klausuren', head: 'Stundenplan', short: 'Plan', icon: '🗓️',
   mount(root, { params }) {
     let tab = params.get('tab') || 'plan';
     let day = Math.min(4, wdIndex(new Date()));

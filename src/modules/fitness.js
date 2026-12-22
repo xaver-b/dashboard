@@ -6,6 +6,7 @@ import { onChange } from '../lib/store.js';
 import { FEEDBACK, dayPlan, daySlot, dayStatus, nextTraining, weekInfo, targetText, loadText, loadsFor, versionFor, sickPeriods, mondayOf, shiftDay } from '../lib/fitness.js';
 import { fitState, saveLog, removeLog, saveWeight, removeWeight, endSick, removeSick } from '../lib/fitness-data.js';
 import { setupView, onceSheet, occurrenceSheet, sickSheet, num } from './fitness-setup.js';
+import './zukunft.css'; // Fortschrittsbalken
 import './fitness.css';
 
 const TABS = [['heute', 'Heute'], ['woche', 'Woche'], ['plan', 'Einstellungen']];

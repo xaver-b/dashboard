@@ -152,7 +152,7 @@ function route() {
   // ---- swap ----
   const swap = () => {
     if (token !== navToken) return; // von einem schnelleren Wechsel überholt
-    $('#title').textContent = mod.title;
+    $('#title').textContent = mod.head || mod.title;
     document.title = mod.title + ' · Dashboard';
     // Jede Seite bekommt einen frischen, leeren Container. Sonst bleiben die Klick-Handler der vorherigen Seiten
     // am alten Element hängen und reagieren mit (z. B. doppeltes Abhaken, falscher Seiteninhalt).

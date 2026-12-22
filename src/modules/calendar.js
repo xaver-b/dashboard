@@ -106,7 +106,7 @@ export default {
         rows: i => shown.reduce((n, b) => b.a <= i && b.b >= i ? Math.max(n, b.lane + 1) : n, 0),
         html(i, tag) {
           const n = this.rows(i); if (!n) return '';
-          return `<span class="lanes" style="--n:${n}">${shown.filter(b => b.a === i).map(b => `<${tag} class="bar ${b.from ? 'from' : ''} ${b.to ? 'to' : ''} ${isPast(b.e) ? 'past' : ''}" ${tag === 'button' ? evAttr(b.e) : ''} style="--l:${b.lane};--w:${b.b - b.a + 1};${sty(b.e)}">${esc(b.e.title)}</${tag}>`).join('')}</span>`;
+          return `<span class="lanes" style="--n:${n}">${shown.filter(b => b.a === i).map(b => `<${tag} class="ev-span ${b.from ? 'from' : ''} ${b.to ? 'to' : ''} ${isPast(b.e) ? 'past' : ''}" ${tag === 'button' ? evAttr(b.e) : ''} style="--l:${b.lane};--w:${b.b - b.a + 1};${sty(b.e)}">${esc(b.e.title)}</${tag}>`).join('')}</span>`;
         }
       };
     }

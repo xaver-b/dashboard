@@ -28,7 +28,7 @@ html[data-theme] .fin {
 }
 
 /* Breitenachse gibt es in Geist nicht – überall normal */
-html .fin .wide, html .fin .mark, html .fin .total, html .fin .split .v,
+html .fin .wide, html .fin .total, html .fin .split .v,
 html .fin .month .diff b, html .fin .amount input, html .fin .amount span,
 html .fin .donut-center .v { font-stretch: normal; }
 
@@ -36,7 +36,6 @@ html .fin :focus-visible { outline-color: var(--ring); }
 
 /* Hero-Kopf: Akzent-Kachel */
 html .fin .head { border-radius: var(--r-card); }
-html .fin .mark { font-size: 15px; font-weight: 600; letter-spacing: .02em; color: var(--head-ink-2); }
 html .fin .iconbtn { background: color-mix(in srgb, var(--accent-ink) 10%, transparent); }
 html .fin .band .z { background: color-mix(in srgb, var(--accent-ink) 14%, transparent); }
 html .fin .v.neg, html .fin .total.neg { color: color-mix(in srgb, var(--bad) 55%, var(--accent-ink)); }
@@ -85,9 +84,7 @@ html .fin .nochart { border-radius: var(--r-inner); }
   html .fin .add { bottom: 28px; right: 28px; }
   html .fin .head { padding: 20px 32px 30px; }
   html .fin .hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px 48px; align-items: end; }
-  html .fin .hero-top { grid-column: 1/-1; }
   html .fin .total { margin: 6px 0 0; }
-  html .fin .hero .split { margin-top: 0; }
   html .fin .more { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
   html .fin .filters { grid-template-columns: 180px 180px minmax(0, 1fr); }
   html .fin .filters .q { grid-column: auto; }
