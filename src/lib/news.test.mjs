@@ -5,17 +5,15 @@ import { parseAudio, parseTopics, parseItems, splitTopics, loadNews, audioMsg, d
 import { dueNow } from '../../supabase/functions/_shared/push-plan.js';
 
 const DAY = '2026-03-03', at = (h, m = 0) => ({ day: DAY, min: h * 60 + m });
-const ep = (url = 'https://tagesschau-podcast.ard-mcdn.de/a.mp3') => `<rss><item><title>x</title><pubDate>Tue, 03 Mar 2026 17:40:00 +0100</pubDate><enclosure url="${url}" type="audio/mpeg" length="2000000"/><itunes:duration>00:01:52</itunes:duration></item></rss>`;
+const ep = `<rss><item><title>x</title><pubDate>Tue, 03 Mar 2026 17:40:00 +0100</pubDate><itunes:duration>00:01:52</itunes:duration></item></rss>`;
 const show = '<rss><item><pubDate>Tue, 03 Mar 2026 20:00:00 +0100</pubDate><description><![CDATA[Erstes Thema kostet 1,9 Millionen, das ist viel, Zweites "Thema, Mit Komma", 40 Jahre Drittes, Das Wetter\n\nHinweis:\nDer Beitrag darf, Aus Gründen, nicht gezeigt werden.]]></description></item></rss>';
 const art = (link, title) => `<item><title>${title}</title><link>${link}</link><description>Kurz &amp; knapp</description><pubDate>Tue, 03 Mar 2026 12:00:00 +0100</pubDate></item>`;
 const T = 'https://www.tagesschau.de';
 const list = `<rss>${art(T + '/inland/a-100.html', 'A &lt;b&gt;')}${art(T + '/inland/a-100.html', 'doppelt')}${art(T + '/tagesthemen/video-1.html', 'Video')}${art(T + '/wirtschaft/video-2.html', 'Video')}${art('https://www.tagesschau.de.evil.example/inland/x.html', 'fremd')}${art('javascript:alert(1)', 'böse')}${art(T + '/wissen/b-100.html', 'B')}</rss>`;
-const net = (o = {}) => async u => { const k = Object.keys(FEEDS).find(x => FEEDS[x] === u), v = { audio: ep(), topics: show, items: list, ...o }[k]; return v == null ? new Response('', { status: 500 }) : new Response(v); };
+const net = (o = {}) => async u => { const k = Object.keys(FEEDS).find(x => FEEDS[x] === u), v = { audio: ep, topics: show, items: list, ...o }[k]; return v == null ? new Response('', { status: 500 }) : new Response(v); };
 
-test('Folge: Adresse, Uhrzeit, Länge; fremde Adressen werden abgelehnt', () => {
-  assert.deepEqual(parseAudio(ep()), { url: 'https://tagesschau-podcast.ard-mcdn.de/a.mp3', at: '2026-03-03T16:40:00.000Z', size: 2000000, dur: 112 });
-  for (const u of ['http://tagesschau.de/a.mp3', 'https://eviltagesschau.de/a.mp3', 'javascript:alert(1)']) assert.equal(parseAudio(ep(u)), null);
-  assert.equal(parseAudio('<rss></rss>'), null);
+test('Folge: Uhrzeit und Länge', () => {
+  assert.deepEqual(parseAudio(ep), { at: '2026-03-03T16:40:00.000Z', dur: 112 }); assert.equal(parseAudio('<rss></rss>'), null);
 });
 test('Themen: richtig getrennt, ohne Wetter und Hinweis', () => {
   assert.deepEqual(parseTopics(show), { day: DAY, list: ['Erstes Thema kostet 1,9 Millionen, das ist viel', 'Zweites "Thema, Mit Komma"', '40 Jahre Drittes'] });

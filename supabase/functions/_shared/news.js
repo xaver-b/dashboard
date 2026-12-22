@@ -17,14 +17,11 @@ const iso = s => { const t = Date.parse(s); return Number.isNaN(t) ? null : new 
 const berlinDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' });
 const berlinTime = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 const host = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.hostname : ''; } catch { return ''; } };
-export const audioOk = u => /(^|\.)(ard-mcdn|tagesschau)\.de$/.test(host(u));
 
-/** Neueste Folge „tagesschau in 100 Sekunden“ */
+/** Wann kam die neueste Folge „tagesschau in 100 Sekunden“? (Angehört wird sie auf Spotify.) */
 export function parseAudio(xml) {
-  const it = itemsOf(xml)[0], enc = it && /<enclosure\s[^>]*>/.exec(it)?.[0]; if (!enc) return null;
-  const attr = n => decode(new RegExp(`\\s${n}="([^"]*)"`).exec(enc)?.[1] || ''), url = attr('url'), at = iso(line(it, 'pubDate'));
-  if (!audioOk(url) || !at) return null;
-  return { url, at, size: +attr('length') || 0, dur: line(it, 'itunes:duration').split(':').reduce((s, n) => s * 60 + (+n || 0), 0) };
+  const it = itemsOf(xml)[0], at = it && iso(line(it, 'pubDate')); if (!at) return null;
+  return { at, dur: line(it, 'itunes:duration').split(':').reduce((s, n) => s * 60 + (+n || 0), 0) };
 }
 /** Themenliste in einzelne Themen teilen: am Komma, aber nicht in Anführungszeichen und nicht mitten im Satz */
 export function splitTopics(s) {
@@ -77,7 +74,7 @@ export async function loadNews(f = fetch) {
 /** 18 Uhr: neueste Folge. null = es gibt gerade keine frische */
 export function audioMsg(news, nowMs) {
   const a = news.audio; if (!a || nowMs - Date.parse(a.at) > 6 * 3600e3) return null;
-  return { title: 'Nachrichten in 100 Sekunden', body: `Neueste Folge von ${berlinTime(a.at)} Uhr. Antippen und anhören.`, url: '#/news', tag: 'news-100' };
+  return { title: 'Nachrichten in 100 Sekunden', body: `Neueste Folge von ${berlinTime(a.at)} Uhr. Antippen, dann auf Spotify anhören.`, url: '#/news', tag: 'news-100' };
 }
 /** 21 Uhr: Themen der heutigen Tagesschau. null = noch nicht da; mit last: dann die Schlagzeilen von heute */
 export function dayMsg(news, day, last = false) {

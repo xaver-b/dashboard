@@ -49,7 +49,7 @@ export default {
         : on ? `<p class="small" style="margin:0 0 4px">Auf diesem Gerät eingeschaltet. Die Auswahl gilt für alle deine Geräte.</p>
           ${row('morning', 'Tagesüberblick um 7 Uhr', 'Wetter, Schule, Termine, To-dos und Training. An Schultagen auch, was heute ausfällt.')}
           ${row('evening', 'Vertretungsplan um 18 Uhr', 'Was morgen ausfällt. Kommt nur, wenn am nächsten Tag Schule ist.')}
-          ${row('news100', 'Nachrichten in 100 Sekunden um 18 Uhr', 'Die neueste Folge der Tagesschau zum Anhören.')}
+          ${row('news100', 'Nachrichten in 100 Sekunden um 18 Uhr', 'Erinnert dich an die neueste Folge der Tagesschau auf Spotify.')}
           ${row('newsDay', 'News vom Tag um 21 Uhr', 'Die Themen der 20-Uhr-Tagesschau zum Nachlesen.')}
           ${row('todos', 'To-dos mit Uhrzeit', 'Am Fälligkeitstag zu der Uhrzeit, die du beim To-do einstellst.')}
           ${row('training', 'Training und Sport', 'Kurz bevor es losgeht.')}
@@ -71,7 +71,7 @@ export default {
       <div class="card" id="st-push"></div>
       <div class="card"><div class="card-h"><h2>News und mobile Daten</h2></div>
         <label class="check st-check"><input type="checkbox" id="st-wifi" ${wifiOnly() ? 'checked' : ''}><span>News nur im WLAN laden<small>Gilt nur auf diesem Gerät.</small></span></label>
-        <p class="small" style="margin:4px 0 0">${network() === 'unbekannt' ? 'Dieses Gerät verrät der App nicht, ob du im WLAN bist. Deshalb lädt dann nichts von selbst, und die App fragt dich vorher.' : 'Unterwegs lädt dann nichts, im WLAN geht es von selbst.'} Eine Folge „100 Sekunden“ braucht etwa 2 MB, die Schlagzeilen nur wenige Kilobyte. Gespeicherte Folgen hörst du ohne Internet.</p></div>
+        <p class="small" style="margin:4px 0 0">${network() === 'unbekannt' ? 'Dieses Gerät verrät der App nicht, ob du im WLAN bist. Deshalb lädt dann nichts von selbst, und die App fragt dich vorher.' : 'Unterwegs lädt dann nichts, im WLAN geht es von selbst.'} Die News brauchen nur wenige Kilobyte. Eine Folge „100 Sekunden“ auf Spotify braucht etwa 2 MB, das regelst du in Spotify.</p></div>
       <div class="card" id="st-sync"></div>
 
       <div class="card"><div class="card-h"><h2>Alte Daten übernehmen</h2></div>
