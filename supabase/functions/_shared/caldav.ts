@@ -1,16 +1,11 @@
-// CalDAV-Client für iCloud (läuft nur auf dem Server, als Supabase Edge Function).
+// Liest den Apple-Kalender für die einmalige Übernahme in den eigenen Kalender. Hier wird nichts geändert oder gelöscht.
 // Zugangsdaten kommen ausschließlich aus den Secrets ICLOUD_USERNAME und ICLOUD_APP_PASSWORD.
 
-import { BIRTHDAY_CAL, birthdayEvents, birthdaysFromVcards, type Birthday } from './carddav.ts';
+import { birthdaysFromVcards, type Birthday } from './carddav.ts';
 
 const ROOT = 'https://caldav.icloud.com/';
-export const DEFAULT_TZ = Deno.env.get('TIMEZONE') || 'Europe/Berlin';
 
 export interface Calendar { href: string; name: string; color: string | null; }
-export interface CalEvent {
-  id: string; uid: string; href: string; calendar: string; title: string;
-  start: string; end: string; allDay: boolean; location: string; notes: string;
-}
 
 function authHeader(): string {
   const user = Deno.env.get('ICLOUD_USERNAME'), pw = Deno.env.get('ICLOUD_APP_PASSWORD');
@@ -74,7 +69,7 @@ async function calendarHome(): Promise<string> {
   return homeCache.home;
 }
 
-export async function listCalendars(): Promise<Calendar[]> {
+async function listCalendars(): Promise<Calendar[]> {
   const home = await calendarHome();
   const r = await dav('PROPFIND', home, `<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:ic="http://apple.com/ns/ical/">
     <d:prop><d:displayname/><d:resourcetype/><ic:calendar-color/><c:supported-calendar-component-set/></d:prop></d:propfind>`, '1');
@@ -90,156 +85,6 @@ export async function listCalendars(): Promise<Calendar[]> {
   }
   return out;
 }
-
-// ---------- Zeitzonen ----------
-function tzOffset(tz: string, utcMs: number): number {
-  const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  const p: Record<string, string> = {};
-  for (const x of f.formatToParts(new Date(utcMs))) p[x.type] = x.value;
-  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - utcMs;
-}
-function validTz(tz?: string | null): string {
-  if (!tz) return DEFAULT_TZ;
-  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch { return DEFAULT_TZ; }
-}
-/** Wanduhrzeit in einer Zeitzone → UTC-Millisekunden */
-export function zonedToUtc(y: number, mo: number, d: number, h: number, mi: number, s: number, tz: string): number {
-  const guess = Date.UTC(y, mo - 1, d, h, mi, s);
-  const o1 = tzOffset(tz, guess);
-  let t = guess - o1;
-  const o2 = tzOffset(tz, t);
-  if (o2 !== o1) t = guess - o2;
-  return t;
-}
-/** Heutiges Datum (YYYY-MM-DD) in der Zeitzone */
-export function localDate(ms: number, tz = DEFAULT_TZ): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
-}
-
-// ---------- iCalendar lesen ----------
-interface Prop { name: string; params: Record<string, string>; value: string; }
-function parseProps(block: string): Prop[] {
-  return block.split(/\r?\n/).filter(Boolean).map(line => {
-    let i = 0, inQ = false;
-    for (; i < line.length; i++) { const c = line[i]; if (c === '"') inQ = !inQ; else if (c === ':' && !inQ) break; }
-    const head = line.slice(0, i), value = line.slice(i + 1);
-    const [name, ...ps] = head.split(';');
-    const params: Record<string, string> = {};
-    for (const p of ps) { const j = p.indexOf('='); if (j > 0) params[p.slice(0, j).toUpperCase()] = p.slice(j + 1).replace(/^"|"$/g, ''); }
-    return { name: name.toUpperCase(), params, value };
-  });
-}
-const unesc = (s: string) => s.replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1');
-
-interface Moment { allDay: boolean; y: number; mo: number; d: number; h: number; mi: number; s: number; tz: string | 'UTC'; }
-function parseMoment(p: Prop | undefined): Moment | null {
-  if (!p) return null;
-  const v = p.value.trim();
-  const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/);
-  if (!m) return null;
-  const allDay = !m[4] || p.params.VALUE === 'DATE';
-  return { allDay, y: +m[1], mo: +m[2], d: +m[3], h: +(m[4] || 0), mi: +(m[5] || 0), s: +(m[6] || 0), tz: m[7] ? 'UTC' : validTz(p.params.TZID) };
-}
-const momentMs = (m: Moment) => m.tz === 'UTC' ? Date.UTC(m.y, m.mo - 1, m.d, m.h, m.mi, m.s) : zonedToUtc(m.y, m.mo, m.d, m.h, m.mi, m.s, m.tz);
-const ymd = (y: number, mo: number, d: number) => `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-function parseDuration(s?: string): number {
-  if (!s) return 0;
-  const m = s.match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
-  if (!m) return 0;
-  const v = ((+(m[2] || 0) * 7 + +(m[3] || 0)) * 86400 + +(m[4] || 0) * 3600 + +(m[5] || 0) * 60 + +(m[6] || 0)) * 1000;
-  return m[1] === '-' ? -v : v;
-}
-
-const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-/** Einfache Wiederholungen aufklappen (falls iCloud nicht selbst aufklappt) */
-function expandRule(start: Moment, rule: string, fromMs: number, toMs: number, exdates: Set<number>): Moment[] {
-  const r: Record<string, string> = {};
-  for (const part of rule.split(';')) { const [k, v] = part.split('='); if (k && v) r[k.toUpperCase()] = v; }
-  const freq = r.FREQ, interval = Math.max(1, +(r.INTERVAL || 1)), count = r.COUNT ? +r.COUNT : Infinity;
-  const untilM = r.UNTIL ? parseMoment({ name: 'UNTIL', params: {}, value: r.UNTIL }) : null;
-  const until = untilM ? momentMs(untilM) + (untilM.allDay ? 86399e3 : 0) : Infinity;
-  const byday = (r.BYDAY || '').split(',').map(x => DAYS.indexOf(x.replace(/^[+-]?\d+/, ''))).filter(x => x >= 0);
-  const out: Moment[] = [];
-  let n = 0;
-  const base = new Date(Date.UTC(start.y, start.mo - 1, start.d));
-  const emit = (dt: Date) => {
-    const m: Moment = { ...start, y: dt.getUTCFullYear(), mo: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
-    const ms = momentMs(m);
-    if (ms < momentMs(start)) return true;
-    if (ms > until || n >= count) return false;
-    n++;
-    if (ms >= fromMs - 86400e3 * 2 && ms <= toMs && !exdates.has(ms)) out.push(m);
-    return ms <= toMs;
-  };
-  for (let i = 0; i < 2000; i++) {
-    let goOn = true;
-    if (freq === 'DAILY') goOn = emit(new Date(base.getTime() + i * interval * 864e5));
-    else if (freq === 'WEEKLY') {
-      const wk = new Date(base.getTime() + i * interval * 7 * 864e5);
-      const monday = new Date(wk.getTime() - ((wk.getUTCDay() + 6) % 7) * 864e5);
-      const days = byday.length ? byday : [base.getUTCDay()];
-      for (const wd of [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))) {
-        if (!emit(new Date(monday.getTime() + ((wd + 6) % 7) * 864e5))) { goOn = false; break; }
-      }
-    } else if (freq === 'MONTHLY') {
-      const dt = new Date(Date.UTC(start.y, start.mo - 1 + i * interval, start.d));
-      if (dt.getUTCDate() === start.d) goOn = emit(dt);
-    } else if (freq === 'YEARLY') {
-      const dt = new Date(Date.UTC(start.y + i * interval, start.mo - 1, start.d));
-      if (dt.getUTCDate() === start.d) goOn = emit(dt);
-    } else { emit(base); break; }
-    if (!goOn) break;
-  }
-  return out;
-}
-
-function toEvent(props: Prop[], st: Moment, durMs: number, cal: string, href: string): CalEvent {
-  const get = (n: string) => props.find(p => p.name === n);
-  const uid = get('UID')?.value || crypto.randomUUID();
-  const sMs = momentMs(st);
-  let start: string, end: string;
-  if (st.allDay) {
-    start = ymd(st.y, st.mo, st.d);
-    const e = new Date(Date.UTC(st.y, st.mo - 1, st.d) + Math.max(durMs, 864e5));
-    end = ymd(e.getUTCFullYear(), e.getUTCMonth() + 1, e.getUTCDate()); // exklusiv
-  } else {
-    start = new Date(sMs).toISOString();
-    end = new Date(sMs + Math.max(0, durMs)).toISOString();
-  }
-  return {
-    id: uid + '|' + start, uid, href, calendar: cal, allDay: st.allDay, start, end,
-    title: unesc(get('SUMMARY')?.value || '(ohne Titel)'),
-    location: unesc(get('LOCATION')?.value || ''), notes: unesc(get('DESCRIPTION')?.value || '')
-  };
-}
-
-export function eventsFromIcs(ics: string, cal: string, href: string, fromMs: number, toMs: number): CalEvent[] {
-  const unfolded = ics.replace(/\r?\n[ \t]/g, '');
-  const blocks = [...unfolded.matchAll(/BEGIN:VEVENT\r?\n([\s\S]*?)END:VEVENT/g)].map(m => parseProps(m[1].replace(/BEGIN:VALARM[\s\S]*?END:VALARM\r?\n?/g, '')));
-  const out: CalEvent[] = [];
-  const overrides = new Set<number>();
-  for (const props of blocks) { const rid = parseMoment(props.find(p => p.name === 'RECURRENCE-ID')); if (rid) overrides.add(momentMs(rid)); }
-  for (const props of blocks) {
-    if (props.find(p => p.name === 'STATUS')?.value === 'CANCELLED') continue;
-    const st = parseMoment(props.find(p => p.name === 'DTSTART'));
-    if (!st) continue;
-    const en = parseMoment(props.find(p => p.name === 'DTEND'));
-    const dur = en ? (st.allDay ? Date.UTC(en.y, en.mo - 1, en.d) - Date.UTC(st.y, st.mo - 1, st.d) : momentMs(en) - momentMs(st))
-      : parseDuration(props.find(p => p.name === 'DURATION')?.value) || (st.allDay ? 864e5 : 0);
-    const rrule = props.find(p => p.name === 'RRULE');
-    const isOverride = props.some(p => p.name === 'RECURRENCE-ID');
-    if (rrule && !isOverride) {
-      const ex = new Set<number>(overrides);
-      for (const p of props.filter(p => p.name === 'EXDATE')) for (const v of p.value.split(',')) { const m = parseMoment({ ...p, value: v }); if (m) ex.add(momentMs(m)); }
-      for (const m of expandRule(st, rrule.value, fromMs, toMs, ex)) out.push(toEvent(props, m, dur, cal, href));
-    } else {
-      out.push(toEvent(props, st, dur, cal, href));
-    }
-  }
-  return out;
-}
-
-const icalUtc = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
 // ---------- Geburtstage über CardDAV (iClouds Geburtstagskalender gibt es per CalDAV nicht) ----------
 const CARD_ROOT = 'https://contacts.icloud.com/';
@@ -292,7 +137,7 @@ async function birthdaysOfBook(book: string): Promise<Birthday[]> {
 }
 
 /** Alle Geburtstage aus den iCloud-Kontakten (6 Stunden zwischengespeichert). */
-export async function listBirthdays(): Promise<Birthday[]> {
+async function listBirthdays(): Promise<Birthday[]> {
   if (bdayCache && Date.now() - bdayCache.at < 6 * 3600e3) return bdayCache.list;
   const books = await addressBooks();
   const all = (await Promise.all(books.map(b => birthdaysOfBook(b).catch(e => { console.error('Adressbuch', b, e); return [] as Birthday[]; })))).flat();
@@ -302,112 +147,19 @@ export async function listBirthdays(): Promise<Birthday[]> {
   return list;
 }
 
-export async function listEvents(fromMs: number, toMs: number, only?: string[]): Promise<{ calendars: Calendar[]; events: CalEvent[]; failed: string[] }> {
-  const wantBdays = !(only && only.length) || only.includes(BIRTHDAY_CAL.href);
-  const bdayPromise: Promise<CalEvent[]> = wantBdays
-    ? listBirthdays().then(l => birthdayEvents(l, fromMs, toMs)).catch(e => { console.error('Geburtstage', e); return []; })
-    : Promise.resolve([]);
-  const calendars = await listCalendars();
-  const use = only && only.length ? calendars.filter(c => only.includes(c.href)) : calendars;
-  const body = `<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
-  <d:prop><d:getetag/><c:calendar-data><c:expand start="${icalUtc(fromMs)}" end="${icalUtc(toMs)}"/></c:calendar-data></d:prop>
-  <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="${icalUtc(fromMs)}" end="${icalUtc(toMs)}"/></c:comp-filter></c:comp-filter></c:filter>
-</c:calendar-query>`;
-  const failed: string[] = []; // Kalender, die gerade nicht antworten: die App zeigt das an, statt Termine still wegzulassen
-  const results = await Promise.all(use.map(async cal => {
-    try {
-      const r = await dav('REPORT', cal.href, body, '1');
-      if (r.status !== 207) throw new Error('Status ' + r.status);
-      const evs: CalEvent[] = [];
-      for (const block of responses(r.text)) {
-        const data = tag(block, 'calendar-data');
-        const href = hrefOf(block) || '';
-        if (data) evs.push(...eventsFromIcs(decode(data), cal.href, new URL(href, cal.href).toString(), fromMs, toMs));
-      }
-      return evs;
-    } catch (e) { console.error('Kalender', cal.name, e); failed.push(cal.name); return []; }
-  }));
-  if (wantBdays) { results.push(await bdayPromise); calendars.push({ ...BIRTHDAY_CAL }); }
-  const seen = new Set<string>();
-  const events = results.flat().filter(e => {
-    const s = e.allDay ? Date.parse(e.start + 'T00:00:00Z') : Date.parse(e.start);
-    const en = e.allDay ? Date.parse(e.end + 'T00:00:00Z') : Date.parse(e.end);
-    if (en < fromMs - 864e5 || s > toMs) return false;
-    if (seen.has(e.id + e.calendar)) return false;
-    seen.add(e.id + e.calendar); return true;
-  }).sort((a, b) => (a.start < b.start ? -1 : 1));
-  return { calendars, events, failed };
-}
-
-// ---------- Termin anlegen / löschen ----------
-const icsText = (s: string) => String(s || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
-function fold(line: string): string {
-  const enc = new TextEncoder();
-  if (enc.encode(line).length <= 75) return line;
-  const parts: string[] = []; let cur = '', len = 0;
-  for (const ch of line) {
-    const l = enc.encode(ch).length;
-    if (len + l > (parts.length ? 74 : 75)) { parts.push(cur); cur = ''; len = 0; }
-    cur += ch; len += l;
-  }
-  parts.push(cur);
-  return parts.join('\r\n ');
-}
-
-export interface NewEvent { calendar: string; title: string; start: string; end: string; allDay: boolean; location?: string; notes?: string; }
-function buildIcs(ev: NewEvent, uid: string): string {
-  if (!ev.title || !ev.start || !ev.end || !ev.calendar) throw new Error('Titel, Beginn, Ende und Kalender sind nötig');
-  const d = (s: string) => s.slice(0, 10).replace(/-/g, '');
-  let dt: string[];
-  if (ev.allDay) {
-    let endD = ev.end.slice(0, 10);
-    if (endD <= ev.start.slice(0, 10)) { const x = new Date(ev.start.slice(0, 10) + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); endD = x.toISOString().slice(0, 10); }
-    dt = [`DTSTART;VALUE=DATE:${d(ev.start)}`, `DTEND;VALUE=DATE:${d(endD)}`];
-  } else {
-    const s = Date.parse(ev.start), e = Date.parse(ev.end);
-    if (!isFinite(s) || !isFinite(e)) throw new Error('Ungültige Uhrzeit');
-    dt = [`DTSTART:${icalUtc(s)}`, `DTEND:${icalUtc(Math.max(e, s))}`];
-  }
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dashboard//DE', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
-    `UID:${uid}`, `DTSTAMP:${icalUtc(Date.now())}`, ...dt, `SUMMARY:${icsText(ev.title)}`,
-    ...(ev.location ? [`LOCATION:${icsText(ev.location)}`] : []), ...(ev.notes ? [`DESCRIPTION:${icsText(ev.notes)}`] : []),
-    'END:VEVENT', 'END:VCALENDAR'];
-  return lines.map(fold).join('\r\n') + '\r\n';
-}
-
-export async function createEvent(ev: NewEvent): Promise<{ uid: string; href: string }> {
-  if (ev.calendar === BIRTHDAY_CAL.href) throw new Error('Im Geburtstagskalender kann man keine Termine anlegen (Geburtstage kommen aus den Kontakten)');
-  const cals = await listCalendars();
-  const cal = cals.find(c => c.href === ev.calendar);
-  if (!cal) throw new Error('Kalender nicht gefunden');
-  const uid = crypto.randomUUID().toUpperCase();
-  const body = buildIcs(ev, uid);
-  const href = new URL(uid + '.ics', cal.href.endsWith('/') ? cal.href : cal.href + '/').toString();
-  const r = await dav('PUT', href, body, undefined, { 'Content-Type': 'text/calendar; charset=utf-8', 'If-None-Match': '*' });
-  if (r.status >= 300) throw new Error('iCloud hat den Termin abgelehnt (Status ' + r.status + ')');
-  return { uid, href };
-}
-
-/** Bestehenden Termin (vom Dashboard angelegt) überschreiben. UID bleibt gleich. */
-export async function updateEvent(href: string, ev: NewEvent): Promise<{ uid: string; href: string }> {
-  await assertOwnHref(href);
-  const m = new URL(href).pathname.match(/\/([^/]+)\.ics$/i);
-  if (!m) throw new Error('Ungültiger Termin');
-  const uid = decodeURIComponent(m[1]);
-  const r = await dav('PUT', href, buildIcs(ev, uid), undefined, { 'Content-Type': 'text/calendar; charset=utf-8', 'If-Match': '*' });
-  if (r.status === 404 || r.status === 412) throw Object.assign(new Error('Termin nicht gefunden'), { status: 404 });
-  if (r.status >= 300) throw new Error('iCloud hat die Änderung abgelehnt (Status ' + r.status + ')');
-  return { uid, href };
-}
-
-async function assertOwnHref(href: string) {
-  if (!href || !/^https:\/\//i.test(href)) throw new Error('Dieser Termin kann nicht geändert werden (z. B. Geburtstag aus den Kontakten)');
-  const home = await calendarHome();
-  if (new URL(href).host !== new URL(home).host || !new URL(href).pathname.startsWith(new URL(home).pathname)) throw new Error('Ungültiger Termin');
-}
-
-export async function deleteEvent(href: string): Promise<void> {
-  await assertOwnHref(href);
-  const r = await dav('DELETE', href);
-  if (r.status >= 300 && r.status !== 404) throw new Error('Löschen fehlgeschlagen (Status ' + r.status + ')');
+/** Alles einmal auslesen: jeden Termin als Kalendertext, dazu die Geburtstage aus den Kontakten */
+export async function exportAll(): Promise<{ calendars: Calendar[]; items: { calendar: string; href: string; ics: string }[]; birthdays: Birthday[]; failed: string[] }> {
+  const failed: string[] = [], calendars = await listCalendars();
+  const body = '<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"/></c:comp-filter></c:filter></c:calendar-query>';
+  const [birthdays, ...lists] = await Promise.all([
+    listBirthdays().catch(e => { console.error('Geburtstage', e); failed.push('Geburtstage'); return [] as Birthday[]; }),
+    ...calendars.map(async cal => {
+      try {
+        const r = await dav('REPORT', cal.href, body, '1');
+        if (r.status !== 207) throw new Error('Status ' + r.status);
+        return responses(r.text).flatMap(b => { const ics = tag(b, 'calendar-data'); return ics ? [{ calendar: cal.href, href: new URL(hrefOf(b) || '', cal.href).toString(), ics: decode(ics) }] : []; });
+      } catch (e) { console.error('Kalender', cal.name, e); failed.push(cal.name); return []; }
+    })
+  ]);
+  return { calendars, items: lists.flat(), birthdays, failed };
 }

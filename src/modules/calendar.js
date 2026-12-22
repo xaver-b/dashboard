@@ -1,12 +1,13 @@
 import { esc, isoDate, today, parseDate, addDays, startOfWeek, wdIndex, WD, MONTHS, fmtTime, fmtDate, ls, pad } from '../lib/util.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
-import { loadEvents, eventsOn, invalidateEvents, cachedCalendars, colorVars, LESSON_VARS, LESSON_DOT, examTitle, examColor } from '../lib/calendar.js';
+import { eventsBetween, allCalendars, eventsOn, deleteEntry, skipDay, colorVars, LESSON_VARS, LESSON_DOT } from '../lib/calendar.js';
 import { ensureHolidays, onHolidaysChange, isSchoolFree } from '../lib/holidays.js';
-import { pendingExamDeletes } from '../lib/examcal.js';
+import { openEntry } from '../lib/cal-form.js';
+import { importDone } from '../lib/apple-import.js';
+import { runImport, dismissImport } from './cal-import.js';
 import { periodTimes, lessonsOn } from './schedule.js';
 import { toggleTodo, editTodo } from './todos.js';
 import { subjectColor } from '../lib/subjects.js';
-import { callFunction } from '../lib/supabase.js';
 import { list, onChange, getDoc, putDoc } from '../lib/store.js';
 import { calendarEvents as subEvents } from '../lib/vertretung.js';
 import { fitnessEvents } from '../lib/fitness-data.js';
@@ -15,7 +16,7 @@ import './calendar.css';
 export default {
   id: 'kalender', title: 'Kalender', icon: '📅',
   mount(root, { params }) {
-    const st = { view: params.get('v') || ls.get('dash:cal:view', 'woche'), day: params.get('d') || today(), events: [], calendars: cachedCalendars(), error: null, loading: false };
+    const st = { view: params.get('v') || ls.get('dash:cal:view', 'woche'), day: params.get('d') || today(), events: [], calendars: [] };
     let alive = true;
 
     function range() {
@@ -25,25 +26,16 @@ export default {
       const first = new Date(d.getFullYear(), d.getMonth(), 1), s = startOfWeek(first);
       return [isoDate(s), isoDate(addDays(s, 41))];
     }
-    let turn = 0;
-    function fetch() {
-      const [a, b] = range(), my = ++turn;
-      st.loading = true;
-      let sync = true;
-      loadEvents(a, b, r => { if (!alive || my !== turn) return; st.events = r.events || []; st.calendars = r.calendars || st.calendars; st.error = r.error || null; st.loading = !!r.fromCache && !r.error; if (!sync) paint(); });
-      sync = false; paint(); // gespeicherte Termine sind hier schon da: einmal zeichnen statt zweimal
-    }
+    function fetch() { st.calendars = allCalendars(); st.events = eventsBetween(...range(), { holidays: true }); paint(); }
     const calColor = href => (st.calendars.find(c => c.href === href) || {}).color || 'var(--accent)';
     const showLessons = () => getDoc('cal_show_lessons', true) !== false;
-    const examsAsEvents = () => list('exams').filter(e => e.date).map(e => ({ id: 'exam-' + e.id, exam: true, title: examTitle(e), color: examColor(e), start: e.date, end: isoDate(addDays(parseDate(e.date), 1)), allDay: true, location: e.room || '', notes: e.topic || '' }));
-    const allEvents = () => { const ex = new Set([...list('exams').map(e => e.calHref).filter(Boolean), ...pendingExamDeletes()]); return [...st.events.filter(e => !ex.has(e.href)), ...examsAsEvents()]; };
     const evTime = e => e.allDay ? 'ganztägig' : `${fmtTime(e.start)}–${fmtTime(e.end)}`;
     const evColor = e => e.color || calColor(e.calendar);
     const isPast = e => { if (e.kind === 'todo') return false; const en = e.allDay ? parseDate(e.end || e.start) : new Date(e.end || e.start); return en < new Date(); };
     const sty = e => e.kind === 'lesson' ? LESSON_VARS : colorVars(evColor(e));
     const atTime = (day, hm) => { const [y, m, d] = day.split('-').map(Number), [h, mi] = String(hm).split(':').map(Number); return new Date(y, m - 1, d, h, mi || 0); };
 
-    /* Stundenplan als virtuelle Termine (nur Anzeige, nichts wird in iCloud geschrieben) */
+    /* Stundenplan als virtuelle Termine (nur Anzeige) */
     function lessonsFor(day) {
       const wd = wdIndex(parseDate(day)); if (wd > 4 || isSchoolFree(day)) return [];
       const T = periodTimes();
@@ -61,7 +53,7 @@ export default {
     /** Alles, was an einem Tag im Kalender steht: ganztägig zuerst (Termine, To-dos), dann nach Uhrzeit */
     function dayItems(day) {
       const les = lessonsFor(day);
-      const ev = eventsOn(allEvents(), day).filter(e => !isSchoolTitle(e));
+      const ev = eventsOn(st.events, day).filter(e => !isSchoolTitle(e));
       const ad = [...ev.filter(e => e.allDay), ...todosOn(day)];
       const timed = [...ev.filter(e => !e.allDay), ...les, ...subEvents(day, periodTimes, atTime), ...fitnessEvents(day, atTime)].sort((a, b) => new Date(a.start) - new Date(b.start));
       return [...ad, ...timed];
@@ -132,14 +124,16 @@ export default {
           <label class="cal-les"><input type="checkbox" data-lessons ${showLessons() ? 'checked' : ''}> Stundenplan anzeigen</label>
           <div class="cal-nav"><button class="icon-btn" data-nav="-1" aria-label="Zurück">‹</button><button class="btn ghost small" data-nav="0">Heute</button><button class="icon-btn" data-nav="1" aria-label="Weiter">›</button></div>
         </div>
-        <h2 class="cal-title">${esc(title())} ${st.loading ? '<span class="small">· lädt…</span>' : ''}</h2>
-        ${st.error ? `<div class="card warnbox"><b>Kalender nicht erreichbar</b><div class="small">${esc(st.error)}</div></div>` : ''}
+        <h2 class="cal-title">${esc(title())}</h2>
+        ${importDone() ? '' : `<div class="card" style="margin-bottom:12px"><b>Termine aus Apple übernehmen</b><p class="small" style="margin:4px 0 0">Kopiert deine Termine und Geburtstage einmal hierher. Im Apple-Kalender wird nichts geändert oder gelöscht.</p><div class="btn-row"><button class="btn" data-apple>Jetzt übernehmen</button><button class="btn ghost" data-apple-no>Brauche ich nicht</button></div></div>`}
         <div class="cal-body">${st.view === 'tag' ? dayView() : st.view === 'woche' ? weekView() : monthView()}</div>
       </div><button class="fab" data-new aria-label="Neuer Termin">+</button>`;
     }
 
     function openEvent(id) {
-      const e = allEvents().find(x => x.id === id); if (!e) return;
+      const e = st.events.find(x => x.id === id); if (!e) return;
+      if (e.birthday) { openEntry(e.docId); return; }
+      const own = e.docId && !e.sub;
       const cal = st.calendars.find(c => c.href === e.calendar);
       const when = e.allDay ? fmtDate(e.start, { weekday: 'long', day: 'numeric', month: 'long' }) + (e.end && fmtDate(e.end) !== fmtDate(isoDate(addDays(parseDate(e.start), 1))) ? ' – ' + fmtDate(isoDate(addDays(parseDate(e.end), -1))) : '') : `${fmtDate(isoDate(new Date(e.start)), { weekday: 'long', day: 'numeric', month: 'long' })}, ${evTime(e)}`;
       const s = sheet(e.title, `<div class="list">
@@ -148,54 +142,17 @@ export default {
         ${cal ? `<div class="item"><span style="color:${esc(cal.color || 'var(--accent)')}">●</span><div class="main"><span class="t">${esc(cal.name)}</span></div></div>` : ''}
         ${e.exam ? `<div class="item"><span>📝</span><div class="main"><span class="t">Aus „Stundenplan & Klausuren“</span></div></div>` : ''}
         ${e.notes ? `<div class="item"><span>🗒️</span><div class="main"><span class="t" style="white-space:pre-wrap;font-weight:400">${esc(e.notes)}</span></div></div>` : ''}
-      </div>${e.href ? `<div class="btn-row"><button class="btn ghost" data-del>Termin löschen</button></div>` : ''}`);
-      const del = s.el.querySelector('[data-del]');
-      if (del) del.onclick = async () => {
-        if (!(await confirmBox('Termin löschen?', `„${e.title}“ wird auch aus deinem Apple-Kalender gelöscht.`))) return;
-        try { await callFunction('caldav', { action: 'delete', href: e.href }); s.close(); toast('Termin gelöscht'); invalidateEvents(); fetch(); }
-        catch (err) { toast('Fehler: ' + err.message); }
+      </div>${own ? `<div class="btn-row"><button class="btn" data-edit>Ändern</button>${e.repeats ? '<button class="btn ghost" data-skip>Nur diesen löschen</button><button class="btn ghost" data-del>Ganze Serie löschen</button>' : '<button class="btn ghost" data-del>Löschen</button>'}</div>` : ''}`);
+      if (!own) return;
+      s.el.querySelector('[data-edit]').onclick = () => { s.close(); openEntry(e.docId); };
+      s.el.querySelector('[data-del]').onclick = async () => {
+        if (!(await confirmBox(e.repeats ? 'Ganze Serie löschen?' : 'Termin löschen?', `„${e.title}“ wird ${e.repeats ? 'mit allen Wiederholungen ' : ''}gelöscht.`))) return;
+        deleteEntry(e.docId); s.close(); toast('Gelöscht');
       };
+      const skip = s.el.querySelector('[data-skip]');
+      if (skip) skip.onclick = () => { skipDay(e.docId, e.day); s.close(); toast('Dieser Termin ist gelöscht, die Serie bleibt'); };
     }
-
-    function openNew() {
-      const cals = st.calendars.filter(c => c.href !== 'birthdays');
-      if (!cals.length) { toast(st.error ? 'Kalender nicht erreichbar' : 'Kalender werden noch geladen…'); return; }
-      const last = ls.get('dash:cal:lastcal', cals[0].href);
-      const now = new Date(), h = Math.min(22, now.getHours() + 1);
-      const s = sheet('Neuer Termin', `<form id="nf">
-        <label class="f"><span>Titel</span><input name="title" required autofocus maxlength="200"></label>
-        <label class="f"><span>Kalender</span><select name="cal">${cals.map(c => `<option value="${esc(c.href)}" ${c.href === last ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-        <label class="check" style="margin-top:14px"><input type="checkbox" name="allDay"> Ganztägig</label>
-        <div class="row"><label class="f"><span>Datum</span><input type="date" name="date" value="${st.day}" required></label><label class="f" data-ad><span>Bis (Datum)</span><input type="date" name="date2" value="${st.day}"></label></div>
-        <div class="row" data-tm><label class="f"><span>Beginn</span><input type="time" name="t1" value="${pad(h)}:00"></label><label class="f"><span>Ende</span><input type="time" name="t2" value="${pad(Math.min(23, h + 1))}:00"></label></div>
-        <label class="f"><span>Ort</span><input name="location" maxlength="200" placeholder="optional"></label>
-        <label class="f"><span>Notizen</span><textarea name="notes" style="min-height:70px" placeholder="optional"></textarea></label>
-        <p class="err hidden" id="nf-err"></p>
-        <div class="btn-row"><button class="btn" id="nf-go">In Apple-Kalender speichern</button></div></form>`);
-      const f = s.el.querySelector('#nf'), adBox = f.querySelector('[data-ad]'), tmBox = f.querySelector('[data-tm]');
-      const sync = () => { const ad = f.allDay.checked; adBox.style.display = ad ? '' : 'none'; tmBox.style.display = ad ? 'none' : ''; };
-      f.allDay.onchange = sync; sync();
-      f.date.onchange = () => { if (f.date2.value < f.date.value) f.date2.value = f.date.value; };
-      f.onsubmit = async ev => {
-        ev.preventDefault();
-        const err = s.el.querySelector('#nf-err'), btn = s.el.querySelector('#nf-go');
-        const ad = f.allDay.checked;
-        let start, end;
-        if (ad) { start = f.date.value; end = isoDate(addDays(parseDate(f.date2.value >= f.date.value ? f.date2.value : f.date.value), 1)); }
-        else {
-          const [y, m, d] = f.date.value.split('-').map(Number), [h1, m1] = f.t1.value.split(':').map(Number), [h2, m2] = (f.t2.value || f.t1.value).split(':').map(Number);
-          const s1 = new Date(y, m - 1, d, h1, m1), s2 = new Date(y, m - 1, d, h2, m2);
-          if (s2 <= s1) s2.setDate(s2.getDate() + 1);
-          start = s1.toISOString(); end = s2.toISOString();
-        }
-        btn.disabled = true; err.classList.add('hidden');
-        try {
-          await callFunction('caldav', { action: 'create', event: { calendar: f.cal.value, title: f.title.value.trim(), start, end, allDay: ad, location: f.location.value.trim(), notes: f.notes.value.trim() } });
-          ls.set('dash:cal:lastcal', f.cal.value);
-          s.close(); toast('Termin gespeichert'); invalidateEvents(); st.day = f.date.value; fetch();
-        } catch (e) { err.textContent = navigator.onLine ? e.message : 'Offline – neue Termine gehen nur mit Internet.'; err.classList.remove('hidden'); btn.disabled = false; }
-      };
-    }
+    const openNew = () => openEntry(null, { day: st.day, onSaved: d => { if (d) { st.day = d; fetch(); } } });
 
     const ac = new AbortController(), sig = { signal: ac.signal };
     root.addEventListener('click', e => {
@@ -217,10 +174,12 @@ export default {
       else if (b.dataset.day) { st.day = b.dataset.day; st.view = 'tag'; fetch(); }
       else if (b.dataset.ev) openEvent(b.dataset.ev);
       else if (b.hasAttribute('data-new')) openNew();
+      else if (b.hasAttribute('data-apple')) runImport(b);
+      else if (b.hasAttribute('data-apple-no')) dismissImport();
     }, sig);
     root.addEventListener('change', e => { if (e.target.matches('[data-lessons]')) { putDoc('cal_show_lessons', e.target.checked); paint(); } }, sig);
-    const off = onChange(t => { if (['exams', 'todos', 'lessons', 'docs'].includes(t)) paint(); });
-    const offHol = onHolidaysChange(paint);
+    const off = onChange(t => { if (['exams', 'docs'].includes(t)) fetch(); else if (['todos', 'lessons'].includes(t)) paint(); });
+    const offHol = onHolidaysChange(fetch);
     ensureHolidays();
     fetch();
     if (params.get('neu')) setTimeout(openNew, 400);

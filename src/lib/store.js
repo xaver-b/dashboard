@@ -51,12 +51,12 @@ export function initStore({ demo = false, user = null } = {}) {
 export function clearStore() {
   for (const t of TABLES) { ls.del(keyRows(t)); rows[t] = new Map(); }
   outbox = {}; bases = {}; cursors = {}; savedCursors = {}; dirty.clear();
-  for (const k of ['dash:outbox', 'dash:base', 'dash:cursors', 'dash:lastsync', 'dash:uid', ...CACHES]) ls.del(k);
+  for (const k of ['dash:outbox', 'dash:base', 'dash:cursors', 'dash:lastsync', 'dash:uid', 'dash:f1:at', 'dash:subs:at', ...CACHES]) ls.del(k);
 }
 
 // ---------- Auf dem Gerät speichern ----------
 // Reihenfolge: erst die Einträge, dann Warteschlange und Lesezeichen. So zeigt ein Lesezeichen nie auf Daten, die lokal fehlen.
-const CACHES = ['dash:cal:cache', 'dash:weather']; // kommt jederzeit neu aus dem Netz
+const CACHES = ['dash:weather']; // kommt jederzeit neu aus dem Netz
 const dirty = new Set();
 let metaDirty = false, savedCursors = {};
 function write(k, v) {

@@ -64,8 +64,8 @@ test('18 Uhr: für morgen, nicht vor freien Tagen, ehrlich bei altem Stand', () 
   assert.ok(isSchoolDay(TUE, data())); assert.ok(!isSchoolDay('2026-03-05', data()), 'Tag ohne Stunden');
 });
 test('7 Uhr: Überblick mit allem, eigener Vertretungsplan nur bei Änderungen', () => {
-  const full = data({ items: [it({ text: 'Entfall' })], fit: FIT, weather: { code: 61, min: 1.6, max: 6.4, rain: 60 }, exams: [{ date: TUE, kind: 'Klausur', subject: 'Mathe', time: '10:00', calHref: 'h1' }],
-    events: [{ title: 'Klausur Mathe', href: 'h1', allDay: false, start: '2026-03-03T09:00:00Z' }, { title: 'Zahnarzt', href: 'h2', allDay: false, start: '2026-03-03T13:00:00Z' }, { title: '🎂 Oma', href: '', allDay: true, start: TUE, end: '2026-03-04' }],
+  const full = data({ items: [it({ text: 'Entfall' })], fit: FIT, weather: { code: 61, min: 1.6, max: 6.4, rain: 60 }, exams: [{ date: TUE, kind: 'Klausur', subject: 'Mathe', time: '10:00' }],
+    events: [{ title: 'Zahnarzt', allDay: false, start: '2026-03-03T13:00:00Z' }, { title: '🎂 Oma', allDay: true, start: TUE, end: '2026-03-04' }],
     todos: [{ title: 'Buch', due: TUE, time: '16:00' }, { title: 'Alt', due: '2026-03-01' }] });
   const [plan, day] = morningMsgs(TUE, full);
   assert.match(plan.body, /entfällt/); assert.equal(day.title, 'Dein Tag: Dienstag, 3. März');

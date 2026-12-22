@@ -89,15 +89,14 @@ export function morningMsgs(day, d) {
   }
   const exams = d.exams.filter(e => e.date === day);
   for (const e of exams) lines.push((e.cat === 'termin' ? e.title || e.subject || 'Schultermin' : `${e.kind || 'Klausur'} ${e.subject || ''}`.trim()) + (e.time ? ` um ${e.time}` : ''));
-  const ex = new Set(d.exams.map(e => e.calHref).filter(Boolean));
-  const ev = d.events.filter(e => !(e.href && ex.has(e.href)) && (e.allDay ? e.start <= day && day < e.end : dayOf(e.start) === day));
+  const ev = d.events.filter(e => (e.allDay ? e.start <= day && day < e.end : dayOf(e.start) === day));
   ev.sort((a, b) => (a.allDay === b.allDay ? (a.start < b.start ? -1 : 1) : a.allDay ? -1 : 1));
   if (ev.length) lines.push(some(ev.map(e => (e.allDay ? e.title : `${tm(e.start)} ${e.title}`)), 4));
   const sport = trainings(d.fit, day); if (sport.length) lines.push(sport.map(x => `${x.time} ${x.name}`).join(', '));
   const due = d.todos.filter(t => !t.done && t.due === day), over = d.todos.filter(t => !t.done && t.due && t.due < day);
   if (due.length) lines.push(`Fällig: ${some(due.map(t => (t.time ? `${t.title} (${t.time})` : t.title)), 3)}`);
   if (over.length) lines.push(`${over.length} ${over.length === 1 ? 'To-do' : 'To-dos'} überfällig`);
-  if (d.calendarError) lines.push('iCloud-Kalender gerade nicht erreichbar');
+  if (d.calendarError) lines.push('Kalender gerade nicht erreichbar');
   out.push({ title: `Dein Tag: ${dateText(day)}`, body: lines.join('\n') || 'Heute steht nichts an.', url: '#/heute', tag: 'tag-' + day });
   return out;
 }

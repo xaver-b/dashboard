@@ -20,5 +20,8 @@ verify_jwt = false
 # prüft selbst: entweder dein Login (App) oder der geheime Zeitplan-Token
 verify_jwt = false
 
+[functions.ical]
+verify_jwt = true
+
 [functions.news]
 verify_jwt = true

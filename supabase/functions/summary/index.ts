@@ -3,12 +3,11 @@
 //   (oder Header "Authorization: Bearer <WIDGET_TOKEN>")
 // Secrets: WIDGET_TOKEN (lang & zufällig), OWNER_USER_ID (deine User-ID aus Supabase → Authentication)
 import { cors, json, admin, safeEqual } from '../_shared/http.ts';
-import { listEvents, localDate, DEFAULT_TZ } from '../_shared/caldav.ts';
+import { loadCalendar } from '../_shared/cal-data.ts';
+import { TZ, localDate, plusDays, examEvent, sortEvents } from '../../../src/lib/cal-core.js';
+import { finBalance, bookDue } from '../../../src/lib/finance.js';
 
 type Row = { id: string; data: Record<string, any> };
-
-const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
-  Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('Zeitüberschreitung')), ms))]);
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
 
@@ -33,39 +32,35 @@ Deno.serve(async req => {
   };
 
   try {
-    const now = Date.now(), today = localDate(now, DEFAULT_TZ);
+    const now = Date.now(), today = localDate(now);
     const [todos, exams, habits, logs, docs] = await Promise.all([
       load(rows('todos').or('data->>done.is.null,data->>done.neq.true')), load(rows('exams').gte('data->>date', today)), load(rows('habits')),
       load(rows('habit_logs').eq('data->>date', today)), load(rows('docs').in('id', ['abi_summary', 'finanzen']))
     ]);
     const doc = (k: string) => docs.find(d => d.id === k)?.data?.value ?? null;
 
-    // Termine (iCloud) – darf scheitern, der Rest kommt trotzdem
+    const catOf = (e: Record<string, any>) => ['klausur', 'test', 'termin'].includes(e.cat) ? e.cat : (['Test', 'Ex', 'Kurzarbeit'].includes(e.kind) ? 'test' : 'klausur');
+    const titleOf = (e: Record<string, any>) => catOf(e) === 'termin' ? (e.title || e.subject || 'Schultermin') : `${e.kind || 'Klausur'} ${e.subject || ''}`.trim();
+    // Termine – dürfen scheitern, der Rest kommt trotzdem
     let events: unknown[] = [], calendarError: string | null = null;
     try {
-      const r = await withTimeout(listEvents(now - 2 * 3600e3, now + 7 * 864e5), 8000);
-      events = r.events.filter(e => (e.allDay ? e.end > today : Date.parse(e.end) > now)).slice(0, 6)
-        .map(e => ({ title: e.title, start: e.start, end: e.end, allDay: e.allDay, location: e.location || null }));
+      const to = plusDays(today, 7), ex = exams.filter(e => e.data.date <= to).map(e => examEvent({ id: e.id, ...e.data } as any, titleOf(e.data)));
+      events = sortEvents([...await loadCalendar(db, owner, today, to), ...ex] as any[]).filter((e: any) => (e.allDay ? e.end > today : Date.parse(e.end) > now)).slice(0, 6)
+        .map((e: any) => ({ title: e.title, start: e.start, end: e.end, allDay: e.allDay, location: e.location || null }));
     } catch (e) { calendarError = (e as Error).message; }
 
     const open = todos.map(t => ({ id: t.id, ...t.data }) as Record<string, any>).filter(t => !t.done)
       .sort((a, b) => (a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : 0);
-    const catOf = (e: Record<string, any>) => ['klausur', 'test', 'termin'].includes(e.cat) ? e.cat : (['Test', 'Ex', 'Kurzarbeit'].includes(e.kind) ? 'test' : 'klausur');
     const upcoming = exams.map(e => ({ ...e.data }) as Record<string, any>).filter(e => e.date && e.date >= today).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
     const nextRaw = upcoming[0] || null;
     const nextExam = nextRaw ? {
-      title: catOf(nextRaw) === 'termin' ? (nextRaw.title || nextRaw.subject || 'Schultermin') : `${nextRaw.kind || 'Klausur'} ${nextRaw.subject || ''}`.trim(),
+      title: titleOf(nextRaw),
       subject: nextRaw.subject, kind: nextRaw.kind || 'Klausur', cat: catOf(nextRaw), date: nextRaw.date,
       time: nextRaw.time || null, topic: nextRaw.topic || null, inDays: daysBetween(today, nextRaw.date)
     } : null;
     const abi = doc('abi_summary');
     const fin = doc('finanzen');
-    let balance: number | null = null;
-    if (fin && fin.setup) {
-      balance = (+fin.setup.bankStart || 0) + (+fin.setup.cashStart || 0);
-      for (const t of fin.tx || []) balance += t.type === 'income' || t.type === 'correction' ? +t.amount : t.type === 'expense' ? -t.amount : 0;
-      balance = Math.round(balance * 100) / 100;
-    }
+    const balance = finBalance(bookDue(fin, today) || fin); // fällige Abos zählen mit, auch wenn die App heute noch zu war
     const doneToday = new Set(logs.filter(l => l.data?.date === today && l.data?.done).map(l => l.data.habit));
     const habitList = habits.map(h => ({ id: h.id, ...h.data }) as Record<string, any>).filter(h => !h.archived)
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(h => ({ name: h.name, emoji: h.emoji || '✅', done: doneToday.has(h.id) }));
@@ -73,7 +68,7 @@ Deno.serve(async req => {
     return json({
       generatedAt: new Date(now).toISOString(),
       date: today,
-      timezone: DEFAULT_TZ,
+      timezone: TZ,
       events,
       calendarError,
       todos: {

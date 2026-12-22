@@ -4,9 +4,7 @@ import { esc, uid, today, ls, fmtTime } from './util.js';
 import { sheet, toast } from './ui.js';
 import { list, put } from './store.js';
 import { subjects } from './subjects.js';
-import { callFunction } from './supabase.js';
-import { loadEvents, eventsOn, cachedCalendars, invalidateEvents, EXAM_CATS, KLAUSUR_KINDS, TEST_KINDS, examCat } from './calendar.js';
-import { syncExam } from './examcal.js';
+import { eventsBetween, eventsOn, ownCalendars, makeEvent, saveEvent, EXAM_CATS, KLAUSUR_KINDS, TEST_KINDS, examCat } from './calendar.js';
 
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 const ICON = { todo: '✅', exam: '📝', note: '🗒️', event: '📅', query: '💬' };
@@ -20,25 +18,11 @@ function speak() {}
 export async function runCommand(cmd) {
   const d = cmd.data;
   if (cmd.type === 'todo') put('todos', uid(), d);
-  else if (cmd.type === 'exam') { const id = uid(); put('exams', id, d); syncExam(id); }
+  else if (cmd.type === 'exam') put('exams', uid(), d);
   else if (cmd.type === 'note') put('notes', uid(), { title: d.title, body: d.body, pinned: false, edited: new Date().toISOString() });
-  else if (cmd.type === 'event') {
-    if (!navigator.onLine) throw new Error('Offline – Termine gehen nur mit Internet.');
-    let cals = cachedCalendars().filter(c => c.href !== 'birthdays');
-    if (!cals.length) { cals = (await callFunction('caldav', { action: 'calendars' })).calendars || []; ls.set('dash:cal:list', cals); }
-    const last = ls.get('dash:cal:lastcal', ''), cal = cals.find(c => c.href === last) || cals[0];
-    if (!cal) throw new Error('Kein iCloud-Kalender gefunden');
-    let start, end;
-    if (d.allDay) { start = d.date; const e = new Date(d.date + 'T12:00:00'); e.setDate(e.getDate() + 1); end = e.toISOString().slice(0, 10); }
-    else { const s = new Date(`${d.date}T${d.time}:00`); start = s.toISOString(); end = new Date(+s + 36e5).toISOString(); }
-    await callFunction('caldav', { action: 'create', event: { calendar: cal.href, title: d.title, start, end, allDay: d.allDay, location: d.location || '', notes: '' } });
-    invalidateEvents();
-  } else if (cmd.type === 'query') {
-    const events = await new Promise(res => {
-      let done = false; const finish = v => { if (!done) { done = true; res(v); } };
-      loadEvents(d.date, d.date, r => { if (!r.fromCache || !navigator.onLine) finish(r.events || []); });
-      setTimeout(() => finish([]), 6000);
-    });
+  else if (cmd.type === 'event') saveEvent(null, makeEvent(d));
+  else if (cmd.type === 'query') {
+    const events = eventsBetween(d.date, d.date).filter(e => !e.exam); // Klausuren kommen aus der eigenen Liste
     return answerQuery(d, {
       today: today(), todos: list('todos'), exams: list('exams'),
       events: eventsOn(events, d.date).map(e => ({ time: e.allDay ? '' : fmtTime(e.start), title: e.title }))
@@ -79,14 +63,14 @@ function fieldsHtml(type, v) {
     ${inp('topic', c === 'termin' ? 'Notiz' : 'Thema / Stoff', 'placeholder="optional"')}`;
   }
   if (type === 'event') {
-    const cals = cachedCalendars().filter(c => c.href !== 'birthdays');
+    const cals = ownCalendars();
     const last = ls.get('dash:cal:lastcal', '');
     return `${inp('title', 'Titel', 'maxlength="300"')}
     ${inp('date', 'Datum', 'type="date"')}
     <div class="row">${inp('time', 'Von', 'type="time"')}${inp('end', 'Bis', 'type="time"')}</div>
     <div class="small muted vc-note">Ohne Uhrzeit wird der Termin ganztägig.</div>
     <div class="row">${inp('location', 'Ort', 'placeholder="optional"')}
-    ${cals.length ? `<label class="f"><span>Kalender</span><select name="cal">${cals.map(c => `<option value="${esc(c.href)}" ${c.href === last ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}</div>`;
+    ${cals.length ? `<label class="f"><span>Kalender</span><select name="cal">${cals.map(c => `<option value="${esc(c.id)}" ${c.id === last ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}</div>`;
   }
   return `${inp('title', 'Titel', 'maxlength="200"')}
     <label class="f"><span>Text</span><textarea name="body" style="min-height:80px">${esc(v.body || '')}</textarea></label>`;
@@ -105,7 +89,6 @@ async function saveDraft(type, v) {
     need(v.date, 'Trag noch das Datum ein.');
     const eid = uid(), ks = kindsFor(cat), kind = t ? '' : ks.includes(v.examKind) ? v.examKind : ks[0];
     put('exams', eid, { cat, kind, subject: t ? '' : v.subject.trim(), title: t ? v.title.trim() : '', date: v.date, time: v.time || '', room: '', topic: (v.topic || '').trim(), grade: '' });
-    syncExam(eid);
     return (t ? v.title.trim() : kind) + ' gespeichert (auch im Kalender)';
   }
   if (type === 'note') {
@@ -114,22 +97,8 @@ async function saveDraft(type, v) {
     return 'Notiz gespeichert';
   }
   need(v.title?.trim(), 'Gib dem Termin einen Titel.'); need(v.date, 'Trag noch das Datum ein.');
-  if (!navigator.onLine) throw new Error('Offline – Termine gehen nur mit Internet.');
-  let cals = cachedCalendars().filter(c => c.href !== 'birthdays');
-  if (!cals.length) { cals = ((await callFunction('caldav', { action: 'calendars' })).calendars || []); ls.set('dash:cal:list', cals); }
-  const cal = cals.find(c => c.href === v.cal) || cals.find(c => c.href === ls.get('dash:cal:lastcal', '')) || cals[0];
-  if (!cal) throw new Error('Kein iCloud-Kalender gefunden');
-  let start, end;
-  const allDay = !v.time;
-  if (allDay) { start = v.date; const e = new Date(v.date + 'T12:00:00'); e.setDate(e.getDate() + 1); end = e.toISOString().slice(0, 10); }
-  else {
-    const s = new Date(`${v.date}T${v.time}:00`); start = s.toISOString();
-    let e = v.end ? new Date(`${v.date}T${v.end}:00`) : new Date(+s + 36e5); if (e <= s) e = new Date(+s + 36e5);
-    end = e.toISOString();
-  }
-  await callFunction('caldav', { action: 'create', event: { calendar: cal.href, title: v.title.trim(), start, end, allDay, location: (v.location || '').trim(), notes: '' } });
-  ls.set('dash:cal:lastcal', cal.href);
-  invalidateEvents();
+  const ev = makeEvent(v); saveEvent(null, ev);
+  ls.set('dash:cal:lastcal', ev.cal);
   return 'Termin gespeichert';
 }
 

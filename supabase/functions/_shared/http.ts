@@ -12,7 +12,7 @@ const serviceKey = () => Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.g
 export const admin = (): SupabaseClient => createClient(Deno.env.get('SUPABASE_URL')!, serviceKey(), { auth: { persistSession: false } });
 
 /** Prüft den Login (JWT) aus dem Authorization-Header. Nur der Besitzer darf: Ein fremdes Konto im selben Projekt
- *  käme sonst über die Funktion an den iCloud-Kalender. Dafür muss OWNER_USER_ID (oder OWNER_EMAIL) gesetzt sein. */
+ *  käme sonst über die Funktion an deine Daten. Dafür muss OWNER_USER_ID (oder OWNER_EMAIL) gesetzt sein. */
 export async function requireUser(req: Request) {
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!token) throw Object.assign(new Error('Nicht angemeldet'), { status: 401 });

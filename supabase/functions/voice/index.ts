@@ -4,12 +4,13 @@
 // Antwort: ein Satz zum Vorlesen (format=text) oder JSON {ok, type, reply}.
 // Secrets: VOICE_TOKEN (lang & zufällig, NICHT derselbe wie WIDGET_TOKEN), OWNER_USER_ID, optional VOICE_CALENDAR (Name des Kalenders)
 import { cors, json, admin, safeEqual } from '../_shared/http.ts';
-import { listCalendars, listEvents, createEvent, localDate, zonedToUtc, DEFAULT_TZ } from '../_shared/caldav.ts';
+import { loadCalendar, ownCalendars } from '../_shared/cal-data.ts';
+import { TZ, localDate, zonedToUtc, plusDays } from '../../../src/lib/cal-core.js';
 import { parseCommand, answerQuery } from '../_shared/parse.js';
 
 type Row = { id: string; data: Record<string, any> };
 const env = (k: string) => (Deno.env.get(k) || '').trim();
-const hhmm = (ms: number) => new Intl.DateTimeFormat('de-DE', { timeZone: DEFAULT_TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
+const hhmm = (ms: number) => new Intl.DateTimeFormat('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -44,7 +45,7 @@ Deno.serve(async req => {
   };
 
   try {
-    const now = Date.now(), today = localDate(now, DEFAULT_TZ);
+    const now = Date.now(), today = localDate(now);
     const [todos, exams, lessons, docs] = await Promise.all(['todos', 'exams', 'lessons', 'docs'].map(load));
     const subj = new Set<string>();
     for (const r of [...todos, ...exams, ...lessons]) if (r.data?.subject) subj.add(r.data.subject);
@@ -53,8 +54,8 @@ Deno.serve(async req => {
     const cmd = parseCommand(text, { today, subjects: [...subj] });
     if (!cmd) return out('Das habe ich nicht verstanden.', 400);
     const d = cmd.data as Record<string, any>;
-    const insert = async (table: string, data: Record<string, unknown>) => {
-      const { error } = await db.from(table).insert({ user_id: owner, id: crypto.randomUUID(), data });
+    const insert = async (table: string, data: Record<string, unknown>, id = crypto.randomUUID() as string) => {
+      const { error } = await db.from(table).insert({ user_id: owner, id, data });
       if (error) throw error;
     };
 
@@ -62,28 +63,22 @@ Deno.serve(async req => {
     else if (cmd.type === 'exam') await insert('exams', d);
     else if (cmd.type === 'note') await insert('notes', { title: d.title, body: d.body, pinned: false, edited: new Date().toISOString() });
     else if (cmd.type === 'event') {
-      const cals = await listCalendars();
+      const cals = await ownCalendars(db, owner);
       const want = env('VOICE_CALENDAR').toLowerCase();
       const cal = cals.find(c => want && c.name.toLowerCase() === want) || cals[0];
-      if (!cal) return out('Ich finde keinen iCloud-Kalender.', 500);
       let start: string, end: string;
       if (d.allDay) {
-        start = d.date;
-        const e = new Date(d.date + 'T00:00:00Z'); e.setUTCDate(e.getUTCDate() + 1); end = e.toISOString().slice(0, 10);
+        start = d.date; end = plusDays(d.date, 1);
       } else {
         const [y, mo, da] = d.date.split('-').map(Number), [h, mi] = d.time.split(':').map(Number);
-        const s = zonedToUtc(y, mo, da, h, mi, 0, DEFAULT_TZ);
+        const s = zonedToUtc(y, mo, da, h, mi);
         start = new Date(s).toISOString(); end = new Date(s + 36e5).toISOString();
       }
-      await createEvent({ calendar: cal.href, title: d.title, start, end, allDay: d.allDay, location: d.location || '' });
+      await insert('docs', { title: d.title, cal: cal.id, allDay: !!d.allDay, start, end, location: d.location || '', notes: '' }, 'ev_' + crypto.randomUUID());
     } else if (cmd.type === 'query') {
       let events: { time: string; title: string }[] = [];
       try {
-        const [y, mo, da] = d.date.split('-').map(Number);
-        const from = zonedToUtc(y, mo, da, 0, 0, 0, DEFAULT_TZ);
-        const r = await listEvents(from, from + 864e5);
-        events = r.events.filter(e => e.allDay ? (e.start <= d.date && e.end > d.date) : localDate(Date.parse(e.start)) === d.date)
-          .map(e => ({ time: e.allDay ? '' : hhmm(Date.parse(e.start)), title: e.title }));
+        events = (await loadCalendar(db, owner, d.date, d.date)).map(e => ({ time: e.allDay ? '' : hhmm(Date.parse(e.start)), title: e.title }));
       } catch (e) { console.error('Kalender', e); }
       const reply = answerQuery(d as { date: string; about: "all" | "todos" | "exams" }, { today, todos: todos.map(t => t.data), exams: exams.map(e => e.data), events });
       return out(reply, 200, { type: 'query' });

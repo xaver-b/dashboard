@@ -2,8 +2,9 @@ import './app.css';
 import { $, $$, esc, ls, today } from './lib/util.js';
 import { toast, closeAllSheets } from './lib/ui.js';
 import './lib/install.js';
-import { syncPendingExams } from './lib/examcal.js';
-import { refreshEvents } from './lib/calendar.js';
+import { refreshF1 } from './lib/calendar.js';
+import { refreshSubs } from './lib/cal-subs.js';
+import { bookSubs } from './lib/fin-subs.js';
 import { sb, isConfigured, getConfig, savedUser } from './lib/supabase.js';
 import { initStore, sync, syncIfDue, onChange, status, clearStore } from './lib/store.js';
 import { applyTheme, currentTheme, setThemePref, onTheme } from './lib/theme.js';
@@ -102,7 +103,6 @@ function renderShell() {
   document.addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) { e.preventDefault(); openVoice(); } });
   $('#sync').onclick = () => {
     document.activeElement?.blur?.(); // solange ein Feld aktiv ist, wird nichts heruntergeladen
-    refreshEvents();
     sync().then(() => toast(status.state === 'ok' ? 'Synchronisiert' : status.error || (status.state === 'offline' ? 'Offline – wird später hochgeladen' : 'Wird gleich synchronisiert')));
   };
   let warned = false;
@@ -184,7 +184,7 @@ function wireRefresh() {
     if (!['heute', 'kalender', 'todos', 'stundenplan', 'habits'].includes(currentId)) { day = today(); return; }
     const el = document.activeElement;
     if (document.querySelector('.sheet-bg, .hm-editing') || /INPUT|TEXTAREA|SELECT/.test(el?.tagName)) return; // nicht mitten in einer Eingabe
-    day = today(); route();
+    day = today(); bookSubs(); route();
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) seenAt = Date.now(); else check(); });
   setInterval(check, 60000);
@@ -194,7 +194,7 @@ function start(user = null) {
   initStore({ demo: DEMO, user });
   renderShell();
   wireRefresh();
-  syncIfDue().then(() => setTimeout(syncPendingExams, 3000));
+  syncIfDue().then(() => { bookSubs(); setTimeout(() => { refreshF1().then(refreshSubs).catch(e => console.warn('Kalender', e)); }, 3000); });
   // Übrige Bereiche im Hintergrund laden, wenn die Startseite steht: Wechsel gehen dann ohne Warten
   setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { preloadModules(); loadVoice().catch(() => {}); if (!DEMO) import('./lib/push.js').then(p => p.keepAlive()).catch(() => {}); }), 1200);
 }

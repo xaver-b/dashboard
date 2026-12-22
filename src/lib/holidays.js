@@ -1,7 +1,9 @@
 // Schulferien und Feiertage in Bayern (OpenHolidays API), 30 Tage im localStorage zwischengespeichert.
 import { ls, isoDate, parseDate, addDays } from './util.js';
+import { FERIEN, plusDays } from './cal-core.js';
 
-const KEY = 'dash:holidays:v1';
+const KEY = 'dash:holidays:v2';
+ls.del('dash:holidays:v1');
 const TTL = 30 * 864e5;
 const BASE = 'https://openholidaysapi.org/';
 const Q = 'countryIsoCode=DE&subdivisionCode=DE-BY&languageIsoCode=DE';
@@ -35,7 +37,8 @@ export async function ensureHolidays() {
   if (loading) return loading;
   loading = (async () => {
     try {
-      const y = new Date().getFullYear(), from = `${y - 1}-01-01`, to = `${y + 1}-12-31`, qs = `?${Q}&validFrom=${from}&validTo=${to}`;
+      // Die Quelle liefert höchstens drei Jahre auf einmal
+      const from = isoDate(addDays(new Date(), -90)), to = isoDate(addDays(new Date(), 1000)), qs = `?${Q}&validFrom=${from}&validTo=${to}`;
       const [s, p] = await Promise.all(['SchoolHolidays', 'PublicHolidays'].map(async n => {
         const r = await fetch(BASE + n + qs, { headers: { accept: 'application/json' } });
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -48,6 +51,13 @@ export async function ensureHolidays() {
     finally { loading = null; }
   })();
   return loading;
+}
+/** Ferien und Feiertage als ganztägige Termine */
+export function holidayEvents(from, to) {
+  if (!data) return [];
+  const seen = new Set();
+  return [...data.school, ...data.pub.filter(inBY)].filter(h => h.startDate && h.startDate <= to && h.endDate >= from && !seen.has(h.startDate + nameOf(h)) && seen.add(h.startDate + nameOf(h)))
+    .map(h => ({ id: `ferien-${h.startDate}-${nameOf(h)}`, holiday: true, title: nameOf(h), calendar: FERIEN.href, allDay: true, start: h.startDate, end: plusDays(h.endDate, 1), location: '', notes: '' }));
 }
 export function onHolidaysChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 

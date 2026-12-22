@@ -3,6 +3,7 @@ import './fin.css';
 import { getDoc, onChange } from '../lib/store.js';
 import { docSession } from '../lib/docsession.js';
 import { finBalance } from '../lib/finance.js';
+import { bookSubs } from '../lib/fin-subs.js';
 import { toast } from '../lib/ui.js';
 import { onTheme } from '../lib/theme.js';
 import { detectLegacy } from '../lib/importer.js';
@@ -17,6 +18,7 @@ export default {
     const banner = document.createElement('div');
     const host = document.createElement('div');
     root.append(banner, host);
+    bookSubs();
     const doc = docSession('finanzen');
     const api = {
       load: doc.load,

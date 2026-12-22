@@ -1,46 +1,64 @@
-// Termine über die Edge Function "caldav" laden, mit Zwischenspeicher für offline.
-import { callFunction } from './supabase.js';
-import { ls, isoDate, parseDate, addDays } from './util.js';
+// Dein eigener Kalender: Termine und Geburtstage liegen in "docs" und werden wie alles andere synchronisiert (auch offline).
+// Dazu kommen Klausuren, Ferien, Formel 1 und Kalender per Link. Die Logik steht in cal-core.js.
+import { list, get, getDoc, put, putDoc, remove } from './store.js';
+import { ls, uid, isoDate, parseDate, addDays } from './util.js';
+import { DEFAULT_CALS, BDAY, F1, FERIEN, CAL_PREFS, eventsFromDocs, examEvent, sortEvents, parseF1, toIcs, plusDays } from './cal-core.js';
+import { holidayEvents } from './holidays.js';
+import { deliver } from './deliver.js';
 
-const CACHE = 'dash:cal:cache';
-const MAX_KEYS = 16;
-const FRESH = 3 * 60e3; // so lange gelten geladene Termine als frisch (iCloud-Abruf dauert 1–2 s)
-let staleBefore = 0;
-/** Beim nächsten Anzeigen neu laden (Sync-Knopf) */
-export const refreshEvents = () => { staleBefore = Date.now(); };
-const isDemo = () => import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
+for (const k of ['dash:cal:cache', 'dash:cal:list']) ls.del(k); // Reste der früheren Apple-Verbindung
+export const calPrefs = () => ({ ...CAL_PREFS, ...getDoc('cal_prefs') });
+export const setCalPrefs = p => putDoc('cal_prefs', { ...calPrefs(), ...p });
+/** Eigene Kalender, in die man Termine eintragen kann */
+export const ownCalendars = () => { const l = getDoc('cal_list'); return Array.isArray(l) && l.length ? l : DEFAULT_CALS; };
+export const subscriptions = () => list('docs').filter(d => d.id.startsWith('sub_')).sort((a, b) => (a.name < b.name ? -1 : 1));
+/** Alle Kalender mit Name und Farbe */
+export const allCalendars = () => [...ownCalendars().map(c => ({ href: c.id, name: c.name, color: c.color })), ...subscriptions().map(s => ({ href: s.id, name: s.name, color: s.color })), BDAY, F1, FERIEN];
 
-function cacheGet(key) { const c = ls.get(CACHE, {}) || {}; return c[key] || null; }
-function cacheSet(key, val) {
-  const c = ls.get(CACHE, {}) || {};
-  c[key] = { ...val, at: Date.now() };
-  const keys = Object.keys(c).sort((a, b) => c[b].at - c[a].at);
-  for (const k of keys.slice(MAX_KEYS)) delete c[k];
-  ls.set(CACHE, c);
+/** Alle Termine zwischen zwei Tagen (inklusive). holidays = auch Ferien und Feiertage */
+export function eventsBetween(fromDay, toDay, { holidays = false } = {}) {
+  const ex = list('exams').filter(e => e.date >= fromDay && e.date <= toDay).map(e => ({ ...examEvent(e, examTitle(e)), color: examColor(e) }));
+  return sortEvents([...eventsFromDocs(list('docs'), fromDay, toDay), ...ex, ...(holidays && calPrefs().ferien ? holidayEvents(fromDay, toDay) : [])]);
 }
-export const cachedCalendars = () => ls.get('dash:cal:list', []) || [];
 
-/** Lädt Termine zwischen zwei lokalen Tagen (inklusive). onUpdate wird mit Cache und danach mit frischen Daten aufgerufen. */
-export async function loadEvents(fromDay, toDay, onUpdate) {
-  const key = fromDay + '_' + toDay;
-  const cached = cacheGet(key);
-  if (cached && !cached.failed && cached.at > staleBefore && Date.now() - cached.at < FRESH) { onUpdate({ ...cached, fromCache: false }); return; }
-  if (cached) onUpdate({ ...cached, fromCache: true });
-  if (isDemo()) { onUpdate({ events: demoEvents(fromDay), calendars: [{ href: 'demo', name: 'Demo', color: '#2563eb' }], fromCache: false }); return; }
-  if (!navigator.onLine) { onUpdate(cached ? { ...cached, fromCache: false, offline: true } : { events: [], calendars: cachedCalendars(), error: 'Offline – für diesen Zeitraum sind keine Termine gespeichert' }); return; }
-  try {
-    const from = parseDate(fromDay), to = addDays(parseDate(toDay), 1);
-    const r = await callFunction('caldav', { action: 'events', from: from.toISOString(), to: to.toISOString() });
-    // Einzelne Kalender nicht erreichbar: anzeigen, aber den vollständigen alten Stand nicht überschreiben
-    if (r.failed?.length) { onUpdate({ ...(cached || { events: r.events, calendars: r.calendars }), error: `Gerade nicht geladen: ${r.failed.join(', ')}`, fromCache: false }); return; }
-    cacheSet(key, { events: r.events, calendars: r.calendars });
-    ls.set('dash:cal:list', r.calendars);
-    onUpdate({ events: r.events, calendars: r.calendars, fromCache: false });
-  } catch (e) {
-    onUpdate({ ...(cached || { events: [], calendars: cachedCalendars() }), error: e.message, fromCache: !!cached });
-  }
+/* ---------- Eintragen und ändern ---------- */
+export const getEvent = id => get('docs', id);
+export function saveEvent(id, data) { const k = id || 'ev_' + uid(); put('docs', k, data); return k; }
+export function saveBirthday(id, data) { const k = id || 'bd_' + uid(); put('docs', k, data); return k; }
+export const deleteEntry = id => remove('docs', id);
+/** Aus einer Serie nur diesen einen Tag herausnehmen */
+export function skipDay(id, day) { const e = getEvent(id); if (e) put('docs', id, { ...e, ex: [...new Set([...(e.ex || []), day])] }); }
+/** Termin mit Datum und Uhrzeit vom Gerät. Ohne Uhrzeit ganztägig, ohne Ende eine Stunde. */
+export function makeEvent({ title, cal, date, date2, time, end, location = '', notes = '' }) {
+  const base = { title: title.trim(), cal: cal || ls.get('dash:cal:lastcal', '') || ownCalendars()[0].id, location: location.trim(), notes: notes.trim() };
+  if (!ownCalendars().some(c => c.id === base.cal)) base.cal = ownCalendars()[0].id;
+  if (!time) return { ...base, allDay: true, start: date, end: plusDays(date2 > date ? date2 : date, 1) };
+  const at = t => { const [h, m] = t.split(':').map(Number), d = parseDate(date); d.setHours(h, m, 0, 0); return d; };
+  const s = at(time), e = end ? at(end) : new Date(+s + 36e5); if (e <= s) e.setDate(e.getDate() + 1);
+  return { ...base, allDay: false, start: s.toISOString(), end: e.toISOString() };
 }
-export function invalidateEvents() { ls.del(CACHE); }
+
+/* ---------- Formel 1: einmal pro Woche nachsehen, ob sich etwas geändert hat ---------- */
+const F1_AT = 'dash:f1:at', WEEK = 7 * 864e5;
+export async function refreshF1(force = false) {
+  if (calPrefs().f1 === 'off' || !navigator.onLine || (!force && getDoc('f1_data') && Date.now() - ls.get(F1_AT, 0) < WEEK)) return;
+  const y = new Date().getFullYear(), years = {};
+  await Promise.all([y, y + 1].map(async n => {
+    try { const r = await fetch(`https://raw.githubusercontent.com/sportstimes/f1/main/_db/f1/${n}.json`); if (r.ok) years[n] = parseF1(await r.json()); } catch { /* offline: alter Stand bleibt */ }
+  }));
+  const old = getDoc('f1_data')?.years || {}, next = {};
+  for (const n of [y, y + 1]) if (years[n] || old[n]) next[n] = years[n] || old[n];
+  if (!Object.keys(years).length) return;
+  ls.set(F1_AT, Date.now());
+  if (JSON.stringify(next) !== JSON.stringify(old)) putDoc('f1_data', { years: next });
+}
+
+/** Eigene Termine, Geburtstage und Klausuren als Kalenderdatei. Gibt die Anzahl zurück, 0 = nichts da, -1 = abgebrochen */
+export async function exportCalendar() {
+  const docs = list('docs'), events = docs.filter(d => d.id.startsWith('ev_')), birthdays = docs.filter(d => d.id.startsWith('bd_')), exams = list('exams').filter(e => e.date).map(e => examEvent(e, examTitle(e)));
+  const n = events.length + birthdays.length + exams.length; if (!n) return 0;
+  return await deliver(`kalender-${isoDate(new Date())}.ics`, toIcs({ events, birthdays, exams, cals: ownCalendars() }), 'text/calendar') ? n : -1;
+}
 
 /** An welchen lokalen Tagen findet ein Termin statt? */
 export function eventDays(e) {
@@ -62,11 +80,6 @@ export function eventsOn(events, day) {
     const s = new Date(e.start); return s < to && new Date(Math.max(new Date(e.end) - 1, s)) >= from;
   };
   return events.filter(on).sort((a, b) => (b.allDay - a.allDay) || (a.start < b.start ? -1 : 1));
-}
-
-function demoEvents(fromDay) {
-  const d = parseDate(fromDay), mk = (off, h, dur, title) => { const s = addDays(d, off); s.setHours(h, 0, 0, 0); return { id: title + off, uid: title, href: '', calendar: 'demo', title, start: s.toISOString(), end: new Date(+s + dur * 36e5).toISOString(), allDay: false, location: '', notes: '' }; };
-  return [mk(0, 8, 1, 'Mathe-Nachhilfe'), mk(1, 15, 2, 'Training'), mk(3, 18, 1, 'Geburtstag Oma'), mk(9, 10, 1, 'Zahnarzt')];
 }
 
 /** Lesbare Textfarbe (Weiß oder fast Schwarz) für einen farbigen Hintergrund (#hex, rgb(), hsl()). null = unbekannt. */
@@ -96,8 +109,6 @@ function parseColor(c) {
 }
 /** CSS-Variablen für einen vollfarbigen Termin-Block: --c Hintergrund, --on Textfarbe */
 export function colorVars(c) { const on = onColor(c); return `--c:${/^[#\w(),.%\s-]+$/.test(c || '') ? c : 'var(--accent)'}${on ? `;--on:${on}` : ''}`; }
-/** Farbe des Kalenders „Schule“ (Name enthält „schule“), sonst Rot */
-export function schoolColor(calendars) { return ((calendars || []).find(c => c.href !== 'birthdays' && /schule/i.test(c.name || '')) || {}).color || '#e5484d'; }
 
 /** Unauffälliges Grau für Unterricht / „Schule“ (folgt jedem Theme über Variablen) */
 export const LESSON_VARS = '--c:color-mix(in srgb, var(--ink) 9%, var(--surface));--on:var(--ink-2)';

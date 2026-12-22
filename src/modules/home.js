@@ -1,8 +1,7 @@
 import { esc, today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween, WD, compactMQ, safeImg, debounce } from '../lib/util.js';
 import { empty, toast } from '../lib/ui.js';
 import { list, get, getDoc, putDoc, onChange, whenIdle } from '../lib/store.js';
-import { loadEvents, eventsOn, colorVars, LESSON_VARS, examCat, examColor, examTitle } from '../lib/calendar.js';
-import { pendingExamDeletes } from '../lib/examcal.js';
+import { eventsBetween, allCalendars, eventsOn, colorVars, LESSON_VARS, examCat, examColor, examTitle } from '../lib/calendar.js';
 import { isSchoolFree, ensureHolidays, onHolidaysChange } from '../lib/holidays.js';
 import { loadWeather, peekWeather, getPlace, setPlace, searchPlace, locate, wmo } from '../lib/weather.js';
 import { publishWidgetData } from '../lib/summary.js';
@@ -79,7 +78,7 @@ function resetLayout(m) {
 export default {
   id: 'heute', title: 'Heute', icon: '🏠',
   mount(root) {
-    let events = [], calColors = {}, calNames = {}, evErr = null, evLoading = true, weather = peekWeather(getPlace()), wErr = null, alive = true;
+    let events = [], calColors = {}, calNames = {}, weather = peekWeather(getPlace()), wErr = null, alive = true;
     let introStart = 0, introTimer = 0, editing = false, dragging = null;
     const td = today(), tomorrow = isoDate(addDays(new Date(), 1));
     addNewWidgets();
@@ -121,8 +120,7 @@ export default {
     function timelineItems() {
       const isSchool = e => (calNames[e.calendar] || '').match(/schule/i) && String(e.title || '').trim().toLowerCase() === 'schule';
       const exams = list('exams').filter(e => e.date === td);
-      const hide = new Set([...list('exams').map(e => e.calHref).filter(Boolean), ...pendingExamDeletes()]);
-      const items = eventsOn(events, td).filter(e => !hide.has(e.href) && !(getDoc('cal_show_lessons', true) !== false && isSchool(e))).map(e => ({
+      const items = eventsOn(events, td).filter(e => !e.exam && !(getDoc('cal_show_lessons', true) !== false && isSchool(e))).map(e => ({
         allDay: !!e.allDay, s: e.allDay ? null : new Date(e.start), e: e.allDay ? null : new Date(e.end),
         title: e.title, sub: e.location || '', color: e.color || calColors[e.calendar] || '', href: `#/kalender?v=tag&d=${td}`
       }));
@@ -151,8 +149,7 @@ export default {
           <span class="hm-pill"${x.grey ? ` style="${LESSON_VARS}"` : x.color ? ` style="${esc(colorVars(x.color))}"` : ''}><span class="t">${esc(x.title)}</span>${x.sub ? `<span class="s">${esc(x.sub)}</span>` : ''}</span></a>`;
       }).join('') + (nowDone ? '' : nowLine);
       return `<div class="card hm-timeline"><div class="card-h"><h2>Heute</h2><a href="#/kalender?v=tag&d=${td}">Kalender</a></div>
-        ${evErr && !events.length ? `<p class="small">${esc(evErr)}</p>` : ''}
-        <div class="hm-tl">${items.length ? rows : evLoading && !events.length ? '<p class="small">Lädt…</p>' : empty('Heute keine Termine und kein Unterricht')}</div></div>`;
+        <div class="hm-tl">${items.length ? rows : empty('Heute keine Termine und kein Unterricht')}</div></div>`;
     }
 
     /* ---------- Termine heute (nur iPhone) ---------- */
@@ -160,8 +157,7 @@ export default {
       const now = Date.now(), tdE = eventsOn(events, td), rest = tdE.filter(e => e.allDay || Date.parse(e.end) > now);
       const row = e => `<a class="item" href="#/kalender?v=tag&d=${td}"><span class="hm-time num">${e.allDay ? 'ganztägig' : fmtTime(e.start)}</span><span class="main"><span class="t">${esc(e.title)}</span>${e.location ? `<span class="s">${esc(e.location)}</span>` : ''}</span></a>`;
       return `<div class="card hm-events"><div class="card-h"><h2>Termine heute</h2><a href="#/kalender">Kalender</a></div>
-        ${evErr && !events.length ? `<p class="small">${esc(evErr)}</p>` : ''}
-        <div class="list">${rest.slice(0, 3).map(row).join('') || (evLoading && !events.length ? '<p class="small">Lädt…</p>' : empty(tdE.length ? 'Für heute ist nichts mehr geplant' : 'Heute keine Termine'))}</div></div>`;
+        <div class="list">${rest.slice(0, 3).map(row).join('') || empty(tdE.length ? 'Für heute ist nichts mehr geplant' : 'Heute keine Termine')}</div></div>`;
     }
     function vertretungCard() {
       const d = vData(), codes = myCodes();
@@ -413,21 +409,17 @@ export default {
     root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'w-q') wSearch(); });
 
     const offHol = onHolidaysChange(paintSoon);
-    let first = true; // gespeicherte Termine kommen sofort zurück: erst danach das erste Mal zeichnen
-    loadEvents(td, isoDate(addDays(new Date(), 7)), r => {
-      if (!alive) return;
-      events = r.events || []; evErr = r.error || null; evLoading = !!r.fromCache;
-      calColors = Object.fromEntries((r.calendars || []).map(c => [c.href, c.color]));
-      calNames = Object.fromEntries((r.calendars || []).map(c => [c.href, c.name]));
-      if (!first) paintSoon();
-      publish();
-    });
-    first = false;
+    function loadEv() {
+      events = eventsBetween(td, isoDate(addDays(new Date(), 7)));
+      const cals = allCalendars();
+      calColors = Object.fromEntries(cals.map(c => [c.href, c.color])); calNames = Object.fromEntries(cals.map(c => [c.href, c.name]));
+    }
+    loadEv(); publish();
     paint();
     getWeather();
     ensureHolidays();
     // Eigene Änderungen (Antippen) sofort zeigen, Änderungen vom Server gesammelt
-    const off = onChange((t, src) => { if (t !== '_status' && !dragging && !root.querySelector('#w-q:focus')) { src === 'remote' ? paintSoon() : paint(); publish(); } });
+    const off = onChange((t, src) => { if (t === 'docs' || t === 'exams') loadEv(); if (t !== '_status' && !dragging && !root.querySelector('#w-q:focus')) { src === 'remote' ? paintSoon() : paint(); publish(); } });
     // Nur laden, wenn das Widget auch zu sehen ist (spart Daten)
     const offNews = news.onNews(() => { if (getLayout(mode()).order.includes('news') && !root.querySelector('#w-q:focus')) paintSoon(); });
     if (getLayout(mode()).order.includes('news')) news.refresh({ auto: true });

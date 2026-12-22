@@ -21,5 +21,5 @@ export const hasFin = () => !!getDoc('finanzen');
 
 /** Akzeptiert den Text aus „Daten kopieren“ (Abi) bzw. eine Backup-Datei (FINANZEN). */
 export function parseAbi(text) { try { const d = JSON.parse(String(text).trim()); return validAbi(d) ? d : null; } catch { return null; } }
-export function parseFin(text) { try { const d = JSON.parse(String(text).trim()); return validFin(d) ? { version: 1, setup: d.setup, tx: d.tx } : null; } catch { return null; } }
+export function parseFin(text) { try { const d = JSON.parse(String(text).trim()); return validFin(d) ? { version: 1, setup: d.setup, tx: d.tx, ...(Array.isArray(d.subs) ? { subs: d.subs } : {}) } : null; } catch { return null; } }
 export function saveFin(d) { putDoc('finanzen', JSON.parse(JSON.stringify(d))); }

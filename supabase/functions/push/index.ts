@@ -1,10 +1,11 @@
 // Edge Function "push": Benachrichtigungen aufs iPhone (und andere Geräte), auch wenn die App zu ist.
 // Aufruf: jede Minute per Zeitplan (Header x-cron-token) oder aus der App mit deinem Login (Gerät an-/abmelden, Test).
 // Welche Nachricht wann kommt, steht in _shared/push-plan.js. Der Absender-Schlüssel entsteht beim ersten Mal von selbst
-// und liegt im Supabase-Tresor (vault). Secrets: OWNER_USER_ID, dazu die von "caldav" und "vertretung".
+// und liegt im Supabase-Tresor (vault). Secrets: OWNER_USER_ID, dazu die von "vertretung".
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { cors, json, admin, requireUser } from '../_shared/http.ts';
-import { listEvents, zonedToUtc, DEFAULT_TZ } from '../_shared/caldav.ts';
+import { loadCalendar } from '../_shared/cal-data.ts';
+import { TZ } from '../../../src/lib/cal-core.js';
 import { aktualisiereVertretungen } from '../_shared/vertretung.ts';
 import { sendPush, newVapid, allowedEndpoint, unb64u } from '../_shared/webpush.js';
 import { dueNow, morningMsgs, eveningMsg } from '../_shared/push-plan.js';
@@ -42,7 +43,7 @@ async function sendAll(db: SupabaseClient, subs: Sub[], msg: Msg, ttl: number): 
 
 function berlin(ms: number) {
   const p: Record<string, string> = {};
-  for (const x of new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(ms)) p[x.type] = x.value;
+  for (const x of new Intl.DateTimeFormat('en-CA', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(ms)) p[x.type] = x.value;
   return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
 }
 const flat = (rows: { id: string; data: Record<string, unknown> }[]) => rows.map(r => ({ id: r.id, ...r.data }));
@@ -81,8 +82,7 @@ async function weather(place: { lat: number; lon: number } | null, day: string) 
 /** Alles für den Überblick um 7 und den Vertretungsplan um 18 Uhr laden. Fällt ein Teil aus, kommt der Rest trotzdem. */
 async function overview(db: SupabaseClient, owner: string, type: string, day: string, fit: unknown[]) {
   const rows = (t: string) => db.from(t).select('id,data').eq('user_id', owner).eq('deleted', false);
-  const morning = type === 'morning', [y, m, d] = day.split('-').map(Number);
-  const start = zonedToUtc(y, m, d, 0, 0, 0, DEFAULT_TZ);
+  const morning = type === 'morning';
   const [docs, lessons, free, plan] = await Promise.all([
     rows('docs').in('id', ['settings', 'schedule_times', 'vertretung_kurse', 'vertretungen']).then(must), rows('lessons').then(must), freeDays(day),
     withTimeout(aktualisiereVertretungen(db, owner), 25000).catch(e => { console.error('Vertretungsplan', e); return null; })
@@ -95,7 +95,7 @@ async function overview(db: SupabaseClient, owner: string, type: string, day: st
   let calendarError = false;
   const [todos, exams, events, wx] = await Promise.all([
     rows('todos').or('data->>done.is.null,data->>done.neq.true').lte('data->>due', day).then(must), rows('exams').eq('data->>date', day).then(must),
-    withTimeout(listEvents(start, start + 864e5), 15000).then(r => r.events).catch(e => { console.error('Kalender', e); calendarError = true; return []; }),
+    loadCalendar(db, owner, day, day).catch(e => { console.error('Kalender', e); calendarError = true; return []; }),
     weather(doc('settings')?.place || null, day)
   ]);
   return morningMsgs(day, { ...base, fit, todos: flat(todos as never), exams: flat(exams as never), events, weather: wx, calendarError });

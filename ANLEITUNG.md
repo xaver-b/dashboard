@@ -4,14 +4,14 @@ Der Code ist fertig. Ein paar Dinge kann nur **du** erledigen, weil sie deine Ko
 Plane dafür etwa 45 Minuten ein. Arbeite die Schritte der Reihe nach ab und hake sie ab.
 
 > **Wichtig:** Passwörter und Tokens gibst du nur auf den Seiten von Supabase, Apple oder GitHub ein,
-> nie im Code und nie in einem Chat. Das Apple-Passwort liegt am Ende nur als „Secret“ auf dem Supabase-Server.
+> nie im Code und nie in einem Chat. Geheime Schlüssel liegen nur als „Secret“ auf dem Supabase-Server.
 
 ## Stand: Was schon erledigt ist
 
 - ✅ Schritt 1, 2, 4, 7 und 8 hat Claude erledigt: Supabase-Projekt `dashboard` (Ref `byfpgweisrjnhxixupkk`),
   Datenbank mit Row Level Security, Server-Funktionen `caldav` und `summary`, App online unter
   **https://xaver-b.github.io/dashboard/**
-- ⬜ **Du musst noch:** Schritt 3 (Login anlegen, Registrierung sperren), Schritt 5 und 6 (Apple-Passwort, Secrets),
+- ⬜ **Du musst noch:** Schritt 3 (Login anlegen, Registrierung sperren), Schritt 6 (Secrets),
   danach Schritt 9 bis 11. Überall, wo `DEINE_REF` steht, setzt du `byfpgweisrjnhxixupkk` ein.
 
 ---
@@ -59,16 +59,9 @@ Plane dafür etwa 45 Minuten ein. Arbeite die Schritte der Reihe nach ab und hak
    Diese beiden Werte sind öffentlich und dürfen ins Repo, geschützt wird alles durch Login und Row Level Security.
    (Lässt du die Datei leer, fragt die App beim ersten Start nach den Werten, dann aber auf jedem Gerät einzeln.)
 
-## Schritt 5: App-spezifisches Passwort bei Apple erstellen (3 Min.)
+## Schritt 5: entfällt
 
-Damit das Dashboard deinen iCloud-Kalender lesen und Termine anlegen kann, brauchst du ein **eigenes Passwort nur für diese App**.
-Dein normales Apple-Passwort wird nie verwendet.
-
-1. Geh auf **https://account.apple.com** und melde dich an (Zwei-Faktor-Code bestätigen).
-2. **Anmelden und Sicherheit** → **App-spezifische Passwörter** → **+** bzw. **Passwort erstellen**.
-3. Name: `Dashboard` → **Erstellen**.
-4. Apple zeigt ein Passwort wie `abcd-efgh-ijkl-mnop`. **Sofort kopieren**, Apple zeigt es nur einmal.
-   Du trägst es gleich in Schritt 6 ein und brauchst es danach nicht mehr.
+Das Dashboard hat einen eigenen Kalender. Ein Passwort von Apple brauchst du nicht mehr.
 
 ## Schritt 6: Secrets in Supabase setzen (5 Min.)
 
@@ -82,8 +75,6 @@ Dein normales Apple-Passwort wird nie verwendet.
 
    | Name | Wert |
    |---|---|
-   | `ICLOUD_USERNAME` | deine Apple-ID (E-Mail-Adresse) |
-   | `ICLOUD_APP_PASSWORD` | das app-spezifische Passwort aus Schritt 5 |
    | `WIDGET_TOKEN` | der Token aus 6.1 |
    | `OWNER_USER_ID` | die User UID aus Schritt 3 |
    | `OWNER_EMAIL` | deine Dashboard-Login-E-Mail (zusätzliche Sicherung) |
@@ -103,7 +94,7 @@ Du brauchst Node.js (ist auf deinem PC schon installiert).
 3. Deine **Project Ref** findest du in der Project URL: bei `https://abcdefghijkl.supabase.co` ist sie `abcdefghijkl`.
    Dann beide Funktionen hochladen (`DEINE_REF` ersetzen):
    ```powershell
-   npx supabase functions deploy caldav --project-ref DEINE_REF --use-api
+   npx supabase functions deploy ical --project-ref DEINE_REF --use-api
    ```
    ```powershell
    npx supabase functions deploy summary --project-ref DEINE_REF --use-api --no-verify-jwt
@@ -114,7 +105,7 @@ Du brauchst Node.js (ist auf deinem PC schon installiert).
    Invoke-RestMethod "https://DEINE_REF.supabase.co/functions/v1/summary?token=DEIN_WIDGET_TOKEN" | ConvertTo-Json -Depth 6
    ```
    Es sollte JSON mit `generatedAt`, `events`, `todos`, `nextExam`, `grades` und `habits` kommen.
-   Ist `calendarError` gesetzt, stimmt etwas mit `ICLOUD_USERNAME`/`ICLOUD_APP_PASSWORD` nicht.
+   Ist `calendarError` gesetzt, konnte der Server den Kalender nicht lesen.
 
 ## Schritt 8: Auf GitHub Pages veröffentlichen (10 Min.)
 
@@ -212,7 +203,7 @@ Oben rechts ist der Knopf **🎙️ Sag was** (am PC auch die Taste **/**). Beis
 | „Mathe Hausaufgabe Seite 42 bis morgen“ | Hausaufgabe in Mathematik, fällig morgen |
 | „Bio Ex am Dienstag“ | Ex in Biologie (erscheint bei Klausuren und auf der Startseite) |
 | „Schulaufgabe Deutsch 20.1. über Faust“ | Schulaufgabe mit Datum und Thema |
-| „Termin Freitag um 15 Uhr Zahnarzt“ | Termin im Apple-Kalender |
+| „Termin Freitag um 15 Uhr Zahnarzt“ | Termin in deinem Kalender |
 | „Notiz: Geschenkidee für Lisa“ | neue Notiz |
 | „Müll rausbringen“ | normales To-do |
 | „Was steht heute an?“ / „Was hab ich morgen?“ / „Welche Klausuren kommen?“ | Antwort, wird vorgelesen |
@@ -222,7 +213,7 @@ Am iPhone kann es sein, dass das App-Mikrofon nicht geht. Dann tippst du ins Fel
 ### Siri-Kurzbefehl (einmal einrichten, ca. 5 Min.)
 1. **Neuen Schlüssel erzeugen** (wie in Schritt 6.1, mit dem PowerShell-Befehl) und in Supabase als Secret anlegen:
    Name **`VOICE_TOKEN`**, Wert = der neue Schlüssel. **Nicht** denselben wie `WIDGET_TOKEN` nehmen: Dieser darf schreiben.
-   Optional: Secret `VOICE_CALENDAR` = Name des Apple-Kalenders für neue Termine (sonst der erste).
+   Optional: Secret `VOICE_CALENDAR` = Name des Kalenders für neue Termine (sonst der erste).
 2. Am iPhone die App **Kurzbefehle** öffnen → **+** (neuer Kurzbefehl) → oben auf den Namen tippen → **Dashboard** nennen.
 3. **Aktion hinzufügen** → suchen: **Text diktieren**. (Optional: auf den Pfeil tippen → „Zuhören beenden: Nach Pause“.)
 4. **Aktion hinzufügen** → **Inhalte von URL abrufen**:
@@ -251,11 +242,21 @@ Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `su
 Die News kommen von der Tagesschau (nur privat nutzen, nicht veröffentlichen). Auf dem Server gehört dazu die Funktion `news`.
 Mobile Daten sparen: **Einstellungen → News und mobile Daten → News nur im WLAN laden**.
 
+## Kalender
+
+Termine und Geburtstage trägst du über das **+** im Kalender ein. Antippen zum Ändern oder Löschen.
+Unter **Einstellungen → Kalender** kannst du Ferien, Geburtstage und Formel 1 ein- und ausschalten, fremde Kalender per iCal-Link einfügen (Funktion `ical`) und alles als `.ics`-Datei exportieren.
+Einmalige Übernahme aus Apple: Kalender öffnen → **Jetzt übernehmen**. Danach die Secrets `ICLOUD_USERNAME` und `ICLOUD_APP_PASSWORD` in Supabase löschen und das app-spezifische Passwort bei Apple widerrufen.
+
+## Abos
+
+**Finanzen → Abos → Neues Abo**. Jede Abbuchung wird am richtigen Tag von selbst gebucht, sobald du die App öffnest.
+
 ## Fertig-Checkliste
 
 - [ ] App auf iPhone und Windows installiert, Login klappt (Schritt 9)
 - [ ] Auf dem PC ein To-do anlegen → am iPhone die App neu öffnen → To-do ist da (oben rechts steht „Synchron“)
-- [ ] Kalender zeigt iCloud-Termine; neuer Termin im Dashboard → erscheint in der Apple-Kalender-App
+- [ ] Neuer Termin am PC → erscheint nach dem Synchronisieren auch am iPhone
 - [ ] Alte Noten und Buchungen sind importiert (Schritt 10)
 - [ ] Der Widget-Test aus Schritt 7.4 liefert JSON
 
@@ -265,11 +266,10 @@ Mobile Daten sparen: **Einstellungen → News und mobile Daten → News nur im W
 |---|---|
 | „E-Mail oder Passwort falsch“ | Nutzer in Supabase → Authentication → Users prüfen. Ist er „confirmed“? |
 | Oben rechts „Sync-Fehler“ | Draufklicken, die Fehlermeldung lesen. Meist wurde Schritt 2 (SQL) nicht ausgeführt. |
-| Kalender: „iCloud hat den Login abgelehnt“ | `ICLOUD_USERNAME` muss genau deine Apple-ID sein; app-spezifisches Passwort neu erstellen und Secret ersetzen. |
-| Kalender: „Failed to send a request to the Edge Function“ | Funktion `caldav` nicht hochgeladen (Schritt 7) oder kein Internet. |
+| Kalender per Link: „Failed to send a request to the Edge Function“ | Funktion `ical` nicht hochgeladen (Schritt 7) oder kein Internet. |
 | Widget-Endpunkt: „Token ungültig“ | Token in der URL und Secret `WIDGET_TOKEN` vergleichen (mindestens 16 Zeichen). |
 | App zeigt alte Version | App ganz schließen und neu öffnen; nach einem Update erscheint unten der Hinweis „Update geladen“. |
-| Offline | Alles außer Kalender-Anlegen und Wetter-Aktualisierung funktioniert offline. Änderungen werden später hochgeladen. |
+| Offline | Alles außer News, Wetter und Kalendern per Link funktioniert offline. Änderungen werden später hochgeladen. |
 
 ## Lokal ausprobieren (optional)
 

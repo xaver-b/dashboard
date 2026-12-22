@@ -2,7 +2,10 @@ import { esc, ls } from '../lib/util.js';
 import { toast, confirmBox } from '../lib/ui.js';
 import { sb, getConfig } from '../lib/supabase.js';
 import { install } from '../lib/install.js';
-import { refreshEvents } from '../lib/calendar.js';
+import { calPrefs, setCalPrefs, refreshF1, subscriptions, exportCalendar } from '../lib/calendar.js';
+import { addSub, removeSub, refreshSub, lastLoaded } from '../lib/cal-subs.js';
+import { importDone } from '../lib/apple-import.js';
+import { runImport } from './cal-import.js';
 import { GLASS_COLORS } from '../lib/glass.js';
 import { status, sync, pendingCount, exportAll, getDoc, putDoc, onChange } from '../lib/store.js';
 import { getThemePref, setThemePref, getGlassColor, setGlassColor, onTheme } from '../lib/theme.js';
@@ -58,6 +61,32 @@ export default {
         : `<p class="muted" style="margin:0">Tagesüberblick, Vertretungsplan, To-dos, Training und News als Mitteilung, auch wenn die App zu ist.</p><div class="btn-row"><button class="btn" data-push-on ${pushBusy ? 'disabled' : ''}>${pushBusy ? 'Moment…' : 'Einschalten'}</button></div>`;
       root.querySelector('#st-push').innerHTML = `<div class="card-h"><h2>Mitteilungen</h2></div>${body}${pushErr ? `<p class="err">${esc(pushErr)}</p>` : ''}`;
     }
+    function paintCal() {
+      const p = calPrefs(), subs = subscriptions(), imp = importDone(), f1 = getDoc('f1_data')?.years || {}, years = Object.keys(f1).filter(y => +y >= new Date().getFullYear());
+      const at = id => { const t = lastLoaded(id); return t ? `Zuletzt geladen: ${new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : 'Vom anderen Gerät übernommen'; };
+      const url = root.querySelector('#st-ical')?.value || '', name = root.querySelector('#st-ical-n')?.value || '';
+      root.querySelector('#st-cal').innerHTML = `<div class="card-h"><h2>Kalender</h2></div>
+        <label class="check st-check"><input type="checkbox" data-cal="bday" ${p.bday ? 'checked' : ''}><span>Geburtstage<small>Neue trägst du im Kalender über das Plus ein.</small></span></label>
+        <label class="check st-check"><input type="checkbox" data-cal="ferien" ${p.ferien ? 'checked' : ''}><span>Ferien und Feiertage in Bayern<small>Kommen automatisch aus dem Internet, auch die nächsten Jahre.</small></span></label>
+        <label class="f"><span>Formel 1</span><select id="st-f1">${[['main', 'Rennen, Qualifying und Sprints'], ['race', 'Nur Rennen'], ['all', 'Alles, auch Trainings'], ['off', 'Nicht anzeigen']].map(([k, n]) => `<option value="${k}" ${p.f1 === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <p class="small" style="margin:4px 0 0">${p.f1 === 'off' ? 'Ausgeschaltet.' : years.length ? `Geladen: Saison ${years.join(' und ')}. Neue Saisons kommen von selbst.` : 'Noch nicht geladen, das passiert mit Internet von selbst.'}</p>
+        <h3 style="font-size:15px;margin-top:18px">Kalender per Link</h3>
+        <p class="small">Füge den iCal-Link eines Kalenders ein, zum Beispiel von einem Verein. Er endet meist auf .ics oder beginnt mit webcal://. Neue Termine werden einmal am Tag geholt.</p>
+        ${subs.length ? `<div class="list">${subs.map(s => `<div class="item"><span style="color:${esc(s.color)}">●</span><span class="main"><span class="t">${esc(s.name)}</span><span class="s">${esc(at(s.id))}</span></span><button class="btn ghost small" data-sub-load="${esc(s.id)}">Neu laden</button><button class="icon-btn" data-sub-rm="${esc(s.id)}" aria-label="${esc(s.name)} entfernen">✕</button></div>`).join('')}</div>` : ''}
+        <label class="f"><span>Link</span><input id="st-ical" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://…/kalender.ics" value="${esc(url)}"></label>
+        <label class="f"><span>Name</span><input id="st-ical-n" autocomplete="off" maxlength="60" placeholder="optional" value="${esc(name)}"></label>
+        ${calErr ? `<p class="err">${esc(calErr)}</p>` : ''}
+        <div class="btn-row"><button class="btn" data-sub-add ${calBusy ? 'disabled' : ''}>${calBusy ? 'Lädt…' : 'Kalender einfügen'}</button></div>
+        <h3 style="font-size:15px;margin-top:18px">Mitnehmen</h3>
+        <p class="small">Speichert deine Termine, Geburtstage und Klausuren als Kalenderdatei. Die kannst du bei Apple, Google oder Outlook importieren.</p>
+        <div class="btn-row"><button class="btn ghost" data-cal-export>Kalender exportieren</button>${!imp || imp.skipped ? '<button class="btn ghost" data-apple>Aus Apple übernehmen</button>' : ''}</div>`;
+    }
+    let calErr = '', calBusy = false;
+    async function calDo(fn) {
+      calBusy = true; calErr = ''; paintCal();
+      try { await fn(); } catch (e) { calErr = e.message || 'Das hat nicht geklappt.'; }
+      calBusy = false; if (root.isConnected) paintCal();
+    }
     async function pushDo(fn, done) {
       pushBusy = true; pushErr = ''; const p = fn(); paintPush(); // fn sofort starten: die Erlaubnis zählt nur direkt nach dem Antippen
       try { await p; if (done) toast(done); } catch (e) { pushErr = e.message || 'Das hat nicht geklappt.'; }
@@ -69,6 +98,7 @@ export default {
       root.innerHTML = `<div style="max-width:760px;margin:0 auto" class="grid">
       <div class="card" id="st-theme"></div>
       <div class="card" id="st-push"></div>
+      <div class="card" id="st-cal"></div>
       <div class="card"><div class="card-h"><h2>News und mobile Daten</h2></div>
         <label class="check st-check"><input type="checkbox" id="st-wifi" ${wifiOnly() ? 'checked' : ''}><span>News nur im WLAN laden<small>Gilt nur auf diesem Gerät.</small></span></label>
         <p class="small" style="margin:4px 0 0">${network() === 'unbekannt' ? 'Dieses Gerät verrät der App nicht, ob du im WLAN bist. Deshalb lädt dann nichts von selbst, und die App fragt dich vorher.' : 'Unterwegs lädt dann nichts, im WLAN geht es von selbst.'} Die News brauchen nur wenige Kilobyte. Eine Folge „100 Sekunden“ auf Spotify braucht etwa 2 MB, das regelst du in Spotify.</p></div>
@@ -105,7 +135,7 @@ export default {
         <p class="muted" style="margin:0">Angemeldet als <b id="st-mail">${esc(email)}</b></p>
         <div class="btn-row"><button class="btn ghost" data-export>Alle Daten exportieren</button><button class="btn ghost" data-logout>Abmelden</button></div></div>
       </div>`;
-      paintTheme(); paintPush(); paintSync();
+      paintTheme(); paintPush(); paintCal(); paintSync();
     }
     root.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -114,7 +144,15 @@ export default {
       else if (b.hasAttribute('data-push-on')) pushDo(push.enable, 'Mitteilungen eingeschaltet');
       else if (b.hasAttribute('data-push-off')) pushDo(push.disable, 'Auf diesem Gerät ausgeschaltet');
       else if (b.hasAttribute('data-push-test')) pushDo(push.test, 'Verschickt, sie kommt gleich an');
-      else if (b.hasAttribute('data-sync')) { document.activeElement?.blur?.(); refreshEvents(); await sync(); toast(status.state === 'ok' ? 'Synchronisiert' : status.error || 'Nicht möglich'); }
+      else if (b.hasAttribute('data-sync')) { document.activeElement?.blur?.(); await sync(); toast(status.state === 'ok' ? 'Synchronisiert' : status.error || 'Nicht möglich'); }
+      else if (b.hasAttribute('data-sub-add')) calDo(async () => {
+        const u = root.querySelector('#st-ical'), nm = root.querySelector('#st-ical-n'), n = await addSub(u.value, nm.value);
+        root.querySelector('#st-ical').value = ''; root.querySelector('#st-ical-n').value = ''; toast(n ? `Eingefügt: ${n} Termine` : 'Eingefügt, aber es stehen gerade keine kommenden Termine drin');
+      });
+      else if (b.dataset.subLoad) calDo(async () => { await refreshSub(b.dataset.subLoad); toast('Neu geladen'); });
+      else if (b.dataset.subRm) { if (await confirmBox('Kalender entfernen?', 'Seine Termine verschwinden aus deinem Dashboard. Der ursprüngliche Kalender bleibt, wie er ist.', 'Entfernen')) { removeSub(b.dataset.subRm); paintCal(); } }
+      else if (b.hasAttribute('data-cal-export')) { const n = await exportCalendar(); if (n >= 0) toast(n ? `Exportiert: ${n} Einträge` : 'Dein Kalender ist noch leer'); }
+      else if (b.hasAttribute('data-apple')) { await runImport(b); if (root.isConnected) paintCal(); }
       else if (b.hasAttribute('data-imp-abi-auto') || b.hasAttribute('data-imp-abi')) {
         const d = b.hasAttribute('data-imp-abi-auto') ? detectLegacy().abi : parseAbi(root.querySelector('#st-abi').value);
         if (!d) return toast('Keine gültigen Abi-Rechner-Daten');
@@ -166,6 +204,8 @@ export default {
     root.addEventListener('input', e => { if (e.target.id === 'st-glass') { picking = true; setGlassColor(e.target.value); picking = false; } });
     root.addEventListener('change', e => {
       if (e.target.id === 'st-glass') { setGlassColor(e.target.value); return; }
+      if (e.target.dataset.cal) { setCalPrefs({ [e.target.dataset.cal]: e.target.checked }); return; }
+      if (e.target.id === 'st-f1') { setCalPrefs({ f1: e.target.value }); paintCal(); refreshF1().then(() => root.isConnected && paintCal()); return; }
       if (e.target.id === 'st-wifi') { setWifiOnly(e.target.checked); return; }
       if (e.target.dataset.push) { push.setPrefs({ [e.target.dataset.push]: e.target.checked }); if (e.target.dataset.push === 'training') paintPush(); return; }
       if (e.target.id === 'st-lead') { push.setPrefs({ lead: +e.target.value }); return; }

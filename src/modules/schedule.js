@@ -3,7 +3,6 @@ import { vData, myCodes, setMyCodes, entries, isMine, kindOf, hours, refreshVert
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { list, put, remove, get, getDoc, putDoc, onChange } from '../lib/store.js';
 import { subjectList, subjectColor } from '../lib/subjects.js';
-import { syncExam, unsyncExam, syncPendingExams } from '../lib/examcal.js';
 import { EXAM_CATS, KLAUSUR_KINDS, TEST_KINDS, examCat, examColor, examTitle } from '../lib/calendar.js';
 import './schedule.css';
 
@@ -55,10 +54,9 @@ export function editExam(id, preset = {}) {
     const base = id ? get('exams', id) : {};
     put('exams', nid, { ...base, cat, kind: t ? '' : f.kind.value, subject: t ? '' : f.subject.value.trim(), title: t ? f.title.value.trim() : '', date: f.date.value, time: f.time.value, room: f.room.value.trim(), topic: f.topic.value.trim(), grade: t ? '' : f.grade.value.trim() });
     s.close(); toast('Gespeichert');
-    syncExam(nid);
   };
   const d = s.el.querySelector('[data-del]');
-  if (d) d.onclick = async () => { if (await confirmBox('Eintrag löschen?', `${examTitle(e)} wird gelöscht.`)) { const old = get('exams', id); remove('exams', id); s.close(); unsyncExam(old); } };
+  if (d) d.onclick = async () => { if (await confirmBox('Eintrag löschen?', `${examTitle(e)} wird gelöscht.`)) { remove('exams', id); s.close(); } };
 }
 
 function editLesson(id, preset = {}) {
@@ -102,7 +100,6 @@ const nowPeriod = () => { const d = new Date(), hm = pad(d.getHours()) + ':' + p
 export default {
   id: 'stundenplan', title: 'Stundenplan & Klausuren', short: 'Plan', icon: '🗓️',
   mount(root, { params }) {
-    syncPendingExams();
     let tab = params.get('tab') || 'plan';
     let day = Math.min(4, wdIndex(new Date()));
     let flt = 'alle';
