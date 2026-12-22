@@ -9,6 +9,7 @@ import { getThemePref, setThemePref, getGlassColor, setGlassColor, onTheme } fro
 import { detectLegacy, parseAbi, parseFin, saveFin } from '../lib/importer.js';
 import { publishWidgetData } from '../lib/summary.js';
 import { getPlace, setPlace } from '../lib/weather.js';
+import * as push from '../lib/push.js';
 
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -39,11 +40,32 @@ export default {
         ${status.full ? '<p class="err">Der Speicher auf diesem Gerät ist voll. Neue Änderungen sind erst sicher, wenn sie hochgeladen sind.</p>' : ''}
         <p class="small">Zuletzt: ${status.last ? esc(new Date(status.last).toLocaleString('de-DE')) : 'noch nie'} · Speicher auf diesem Gerät: ${used.toFixed(1).replace('.', ',')} von etwa 5 MB</p>`;
     }
+    let pushBusy = false, pushErr = '';
+    function paintPush() {
+      const p = push.getPrefs(), on = push.isOn(), row = (k, t, s) => `<label class="check st-check"><input type="checkbox" data-push="${k}" ${p[k] ? 'checked' : ''}><span>${t}<small>${s}</small></span></label>`;
+      const body = !push.supported() ? `<p class="muted" style="margin:0">${isIOS && !standalone() ? 'Auf dem iPhone geht das nur in der installierten App: Leg das Dashboard auf den Home-Bildschirm (siehe „App installieren“) und öffne es von dort.' : 'Dieser Browser kann keine Mitteilungen empfangen. Auf dem iPhone brauchst du mindestens iOS 16.4.'}</p>`
+        : push.denied() ? `<p class="muted" style="margin:0">Mitteilungen sind gesperrt. ${isIOS ? 'Öffne die iPhone-Einstellungen → Mitteilungen → Dashboard und schalte „Mitteilungen erlauben“ ein.' : 'Erlaube sie im Browser über das Symbol links neben der Adresse.'} Danach die App neu öffnen.</p>`
+        : on ? `<p class="small" style="margin:0 0 4px">Auf diesem Gerät eingeschaltet. Die Auswahl gilt für alle deine Geräte.</p>
+          ${row('morning', 'Tagesüberblick um 7 Uhr', 'Wetter, Schule, Termine, To-dos und Training. An Schultagen auch, was heute ausfällt.')}
+          ${row('evening', 'Vertretungsplan um 18 Uhr', 'Was morgen ausfällt. Kommt nur, wenn am nächsten Tag Schule ist.')}
+          ${row('todos', 'To-dos mit Uhrzeit', 'Am Fälligkeitstag zu der Uhrzeit, die du beim To-do einstellst.')}
+          ${row('training', 'Training und Sport', 'Kurz bevor es losgeht.')}
+          ${p.training ? `<label class="f"><span>Wie lange vor dem Training?</span><select id="st-lead">${[5, 10, 15, 30, 45, 60].map(n => `<option value="${n}" ${+p.lead === n ? 'selected' : ''}>${n} Minuten</option>`).join('')}</select></label>` : ''}
+          <div class="btn-row"><button class="btn ghost" data-push-test ${pushBusy ? 'disabled' : ''}>Test schicken</button><button class="btn ghost" data-push-off ${pushBusy ? 'disabled' : ''}>Hier ausschalten</button></div>`
+        : `<p class="muted" style="margin:0">Tagesüberblick, Vertretungsplan, To-dos und Training als Mitteilung, auch wenn die App zu ist.</p><div class="btn-row"><button class="btn" data-push-on ${pushBusy ? 'disabled' : ''}>${pushBusy ? 'Moment…' : 'Einschalten'}</button></div>`;
+      root.querySelector('#st-push').innerHTML = `<div class="card-h"><h2>Mitteilungen</h2></div>${body}${pushErr ? `<p class="err">${esc(pushErr)}</p>` : ''}`;
+    }
+    async function pushDo(fn, done) {
+      pushBusy = true; pushErr = ''; const p = fn(); paintPush(); // fn sofort starten: die Erlaubnis zählt nur direkt nach dem Antippen
+      try { await p; if (done) toast(done); } catch (e) { pushErr = e.message || 'Das hat nicht geklappt.'; }
+      pushBusy = false; if (root.isConnected) paintPush();
+    }
     function paint() {
       const lg = detectLegacy(), cfg = getConfig(), place = getPlace();
       const ep = ls.get('dash:widget:endpoint', '');
       root.innerHTML = `<div style="max-width:760px;margin:0 auto" class="grid">
       <div class="card" id="st-theme"></div>
+      <div class="card" id="st-push"></div>
       <div class="card" id="st-sync"></div>
 
       <div class="card"><div class="card-h"><h2>Alte Daten übernehmen</h2></div>
@@ -77,12 +99,15 @@ export default {
         <p class="muted" style="margin:0">Angemeldet als <b id="st-mail">${esc(email)}</b></p>
         <div class="btn-row"><button class="btn ghost" data-export>Alle Daten exportieren</button><button class="btn ghost" data-logout>Abmelden</button></div></div>
       </div>`;
-      paintTheme(); paintSync();
+      paintTheme(); paintPush(); paintSync();
     }
     root.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.pref) setThemePref(b.dataset.pref);
       else if (b.dataset.glass) setGlassColor(b.dataset.glass);
+      else if (b.hasAttribute('data-push-on')) pushDo(push.enable, 'Mitteilungen eingeschaltet');
+      else if (b.hasAttribute('data-push-off')) pushDo(push.disable, 'Auf diesem Gerät ausgeschaltet');
+      else if (b.hasAttribute('data-push-test')) pushDo(push.test, 'Verschickt, sie kommt gleich an');
       else if (b.hasAttribute('data-sync')) { document.activeElement?.blur?.(); refreshEvents(); await sync(); toast(status.state === 'ok' ? 'Synchronisiert' : status.error || 'Nicht möglich'); }
       else if (b.hasAttribute('data-imp-abi-auto') || b.hasAttribute('data-imp-abi')) {
         const d = b.hasAttribute('data-imp-abi-auto') ? detectLegacy().abi : parseAbi(root.querySelector('#st-abi').value);
@@ -124,6 +149,7 @@ export default {
       await sync();
       const n = pendingCount();
       if (n && !(await confirmBox('Trotzdem abmelden?', `${n} Änderung${n === 1 ? ' ist' : 'en sind'} noch nicht hochgeladen und ${n === 1 ? 'geht' : 'gehen'} beim Abmelden verloren.`, 'Trotzdem abmelden'))) return;
+      if (push.isOn()) await push.disable().catch(() => {}); // abgemeldete Geräte bekommen nichts mehr
       ls.set('dash:logout', true);
       // Nur dieses Gerät abmelden, die anderen bleiben angemeldet
       const { error } = await sb().then(c => c.auth.signOut({ scope: 'local' })).catch(e => ({ error: e }));
@@ -134,6 +160,8 @@ export default {
     root.addEventListener('input', e => { if (e.target.id === 'st-glass') { picking = true; setGlassColor(e.target.value); picking = false; } });
     root.addEventListener('change', e => {
       if (e.target.id === 'st-glass') { setGlassColor(e.target.value); return; }
+      if (e.target.dataset.push) { push.setPrefs({ [e.target.dataset.push]: e.target.checked }); if (e.target.dataset.push === 'training') paintPush(); return; }
+      if (e.target.id === 'st-lead') { push.setPrefs({ lead: +e.target.value }); return; }
       if (e.target.id !== 'st-fin') return;
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       const rd = new FileReader();

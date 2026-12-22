@@ -26,6 +26,8 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
       w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('Update geladen – beim nächsten Öffnen aktiv'); });
     });
   }).catch(() => {});
+  // Mitteilung angetippt, während die App offen ist
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'goto' && /^#\/[\w?=-]*$/.test(e.data.hash)) location.hash = e.data.hash; });
 }
 
 // ---------- Einrichtung (falls config.js leer ist) ----------
@@ -195,7 +197,7 @@ function start(user = null) {
   wireRefresh();
   syncIfDue().then(() => setTimeout(syncPendingExams, 3000));
   // Übrige Bereiche im Hintergrund laden, wenn die Startseite steht: Wechsel gehen dann ohne Warten
-  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { preloadModules(); loadVoice().catch(() => {}); }), 1200);
+  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { preloadModules(); loadVoice().catch(() => {}); if (!DEMO) import('./lib/push.js').then(p => p.keepAlive()).catch(() => {}); }), 1200);
 }
 
 async function boot() {

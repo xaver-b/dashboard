@@ -11,7 +11,7 @@ export function todoRow(t) {
     <button class="tick ${t.done ? 'on' : ''}" data-tick="${esc(t.id)}" aria-label="${t.done ? 'Als offen markieren' : 'Erledigt'}">✓</button>
     <button class="main" data-edit="${esc(t.id)}" style="border:0;background:none;text-align:left;padding:0">
       <span class="t">${esc(t.title)}</span>
-      <span class="s">${t.kind === 'ha' ? '<span class="chip accent">HA</span>' : ''}${t.subject ? `<span class="chip"><i class="dot" style="background:${subjectColor(t.subject)}"></i>${esc(t.subject)}</span>` : ''}${t.due ? `<span class="${od ? 'chip bad' : 'chip'}">${od ? 'überfällig · ' : ''}${esc(relDay(t.due))}</span>` : ''}${t.notes ? '<span>🗒️</span>' : ''}</span>
+      <span class="s">${t.kind === 'ha' ? '<span class="chip accent">HA</span>' : ''}${t.subject ? `<span class="chip"><i class="dot" style="background:${subjectColor(t.subject)}"></i>${esc(t.subject)}</span>` : ''}${t.due ? `<span class="${od ? 'chip bad' : 'chip'}">${od ? 'überfällig · ' : ''}${esc(relDay(t.due))}${t.time ? ' ' + esc(t.time) : ''}</span>` : ''}${t.notes ? '<span>🗒️</span>' : ''}</span>
     </button></div>`;
 }
 export function toggleTodo(id) {
@@ -27,20 +27,22 @@ export function editTodo(id, preset = {}) {
   const s = sheet(id ? 'To-do bearbeiten' : 'Neues To-do', `<form id="tf">
     <div class="seg" style="margin-bottom:4px">${Object.entries(KINDS).map(([k, n]) => `<button type="button" data-k="${k}" class="${t.kind === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     <label class="f"><span>Was ist zu tun?</span><input name="title" required maxlength="300" value="${esc(t.title)}" autofocus></label>
-    <div class="row"><label class="f"><span>Fach</span><input name="subject" list="subj-dl" value="${esc(t.subject || '')}" placeholder="optional"></label>
-    <label class="f"><span>Fällig am</span><input type="date" name="due" value="${esc(t.due || '')}"></label></div>
+    <label class="f"><span>Fach</span><input name="subject" list="subj-dl" value="${esc(t.subject || '')}" placeholder="optional"></label>
+    <div class="row"><label class="f"><span>Fällig am</span><input type="date" name="due" value="${esc(t.due || '')}"></label>
+    <label class="f"><span>Uhrzeit</span><input type="time" name="time" value="${esc(t.time || '')}"></label></div>
     <div class="row tight" style="margin-top:8px;flex-wrap:wrap">${[['Heute', 0], ['Morgen', 1], ['In 1 Woche', 7]].map(([n, d]) => `<button type="button" class="btn ghost small" data-due="${d}">${n}</button>`).join('')}<button type="button" class="btn ghost small" data-due="">Kein Datum</button></div>
+    <p class="small" style="margin:8px 2px 0">Mit Uhrzeit bekommst du dann eine Mitteilung (einschalten unter Einstellungen → Mitteilungen).</p>
     <label class="f"><span>Notizen</span><textarea name="notes" style="min-height:70px">${esc(t.notes || '')}</textarea></label>
     ${subjectList('subj-dl')}
     <div class="btn-row">${id ? '<button type="button" class="btn ghost" data-del>Löschen</button>' : ''}<button class="btn">Speichern</button></div></form>`);
   const f = s.el.querySelector('#tf');
   let kind = t.kind || 'todo';
   s.el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; s.el.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); });
-  s.el.querySelectorAll('[data-due]').forEach(b => b.onclick = () => { f.due.value = b.dataset.due === '' ? '' : isoDate(addDays(new Date(), +b.dataset.due)); });
+  s.el.querySelectorAll('[data-due]').forEach(b => b.onclick = () => { f.due.value = b.dataset.due === '' ? '' : isoDate(addDays(new Date(), +b.dataset.due)); if (!f.due.value) f.time.value = ''; });
   f.onsubmit = e => {
     e.preventDefault();
     const nid = id || uid();
-    put('todos', nid, { ...t, title: f.title.value.trim(), kind, subject: f.subject.value.trim(), due: f.due.value || null, notes: f.notes.value.trim(), created: t.created || new Date().toISOString() });
+    put('todos', nid, { ...t, title: f.title.value.trim(), kind, subject: f.subject.value.trim(), due: f.due.value || (f.time.value ? today() : null), time: f.time.value || null, notes: f.notes.value.trim(), created: t.created || new Date().toISOString() });
     s.close(); toast('Gespeichert');
   };
   const del = s.el.querySelector('[data-del]');

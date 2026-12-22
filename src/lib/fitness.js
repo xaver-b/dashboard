@@ -31,6 +31,20 @@ export const mondayOf = s => shiftDay(s, -weekday(s));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const uniqNum = a => [...new Set((a || []).map(Number).filter(n => n > 0 && n < 1000))].sort((x, y) => x - y);
 
+/** Zustand für die Planlogik aus den gespeicherten Dokumenten (fit_v_…, fit_c_…, fit_log_…, fit_w_…) */
+export function stateFrom(docs, today) {
+  const s = { versions: [], changes: [], logs: {}, weights: [], today };
+  for (const d of docs) {
+    if (!d.id.startsWith('fit_')) continue;
+    if (d.id.startsWith('fit_v_')) s.versions.push({ from: d.id.slice(6), profile: d.profile || {}, sports: d.sports || [] });
+    else if (d.id.startsWith('fit_c_')) s.changes.push(d);
+    else if (d.id.startsWith('fit_log_')) s.logs[d.id.slice(8)] = d;
+    else if (d.id.startsWith('fit_w_') && d.kg > 0) s.weights.push({ date: d.id.slice(6), kg: +d.kg });
+  }
+  s.weights.sort((a, b) => (a.date < b.date ? -1 : 1));
+  return s;
+}
+
 /* ---------- Einstellungen auswerten ---------- */
 export function versionFor(versions, day) {
   let best = null;

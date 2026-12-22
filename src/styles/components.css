@@ -149,3 +149,7 @@ button.item:last-child { border-bottom: 0; }
 .vc-types button { flex: 1; }
 .vc-sub { margin-bottom: 2px; }
 .vc-note { margin: 4px 2px 0; }
+/* Einstellungen → Mitteilungen */
+.st-check { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; }
+.st-check input { margin: 3px 0 0; width: 18px; height: 18px; flex: none; }
+.st-check small { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }

@@ -237,6 +237,15 @@ Tipp: Den Kurzbefehl kannst du auch auf den Home-Bildschirm legen, auf die **Akt
 
 ---
 
+## Schritt 13: Mitteilungen aufs iPhone
+
+1. Dashboard vom **Home-Bildschirm** öffnen (nicht in Safari). Du brauchst mindestens iOS 16.4.
+2. **Einstellungen → Mitteilungen → Einschalten** und dann **Erlauben**.
+3. **Test schicken** antippen.
+
+Es kommen: Tagesüberblick um 7 Uhr, Vertretungsplan um 18 Uhr (vor Schultagen), To-dos zur eingestellten Uhrzeit und Training kurz vor Beginn.
+Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `supabase/migrations/004_benachrichtigungen.sql`.
+
 ## Fertig-Checkliste
 
 - [ ] App auf iPhone und Windows installiert, Login klappt (Schritt 9)

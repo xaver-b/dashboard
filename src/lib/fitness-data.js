@@ -4,23 +4,14 @@
 //   fit_log_<Tag>  begonnenes oder fertiges Training (Momentaufnahme)      fit_w_<Tag>  Gewicht
 import { list, get, put, remove, onChange } from './store.js';
 import { today, uid } from './util.js';
-import { daySlot, versionFor, sickOn, shiftDay } from './fitness.js';
+import { stateFrom, daySlot, versionFor, sickOn, shiftDay } from './fitness.js';
 
 let cache = null;
 onChange(t => { if (t === 'docs') cache = null; });
 /** Aktueller Zustand für die Planlogik (bis zur nächsten Änderung zwischengespeichert) */
 export function fitState() {
   const t = today(); if (cache && cache.today === t) return cache;
-  const s = { versions: [], changes: [], logs: {}, weights: [], today: t };
-  for (const d of list('docs')) {
-    if (!d.id.startsWith('fit_')) continue;
-    if (d.id.startsWith('fit_v_')) s.versions.push({ from: d.id.slice(6), profile: d.profile || {}, sports: d.sports || [] });
-    else if (d.id.startsWith('fit_c_')) s.changes.push(d);
-    else if (d.id.startsWith('fit_log_')) s.logs[d.id.slice(8)] = d;
-    else if (d.id.startsWith('fit_w_') && d.kg > 0) s.weights.push({ date: d.id.slice(6), kg: +d.kg });
-  }
-  s.weights.sort((a, b) => (a.date < b.date ? -1 : 1));
-  return cache = s;
+  return cache = stateFrom(list('docs'), t);
 }
 export const currentVersion = () => versionFor(fitState().versions, today());
 

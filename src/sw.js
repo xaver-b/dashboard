@@ -13,6 +13,23 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')));
 // Wetter: frisch aus dem Netz, nur offline (oder nach 4 s) das zuletzt geladene. Vorher kam immer erst der alte Stand.
 registerRoute(({ url }) => url.hostname.endsWith('open-meteo.com'), new NetworkFirst({ cacheName: 'weather', networkTimeoutSeconds: 4, plugins: [new ExpirationPlugin({ maxEntries: 10, maxAgeSeconds: 86400 })] }));
 
+// ---------------- Mitteilungen ----------------
+self.addEventListener('push', e => {
+  let m = {}; try { m = e.data.json(); } catch { /* leer */ }
+  // Das iPhone verlangt, dass jede Nachricht auch angezeigt wird
+  e.waitUntil(self.registration.showNotification(m.title || 'Dashboard', { body: m.body || '', tag: m.tag || undefined, icon: scopeUrl('icon-192.png'), badge: scopeUrl('favicon-64.png'), lang: 'de', data: { url: m.url || '#/heute' } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const hash = String(e.notification.data?.url || '').startsWith('#/') ? e.notification.data.url : '#/heute';
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find(c => c.url.startsWith(self.registration.scope));
+    if (!open) return self.clients.openWindow(scopeUrl('./' + hash));
+    open.postMessage({ type: 'goto', hash });
+    return open.focus();
+  })());
+});
+
 // ---------------- Windows-Widget ----------------
 const WIDGET_CACHE = 'dash-widget';
 const scopeUrl = p => new URL(p, self.registration.scope).toString();

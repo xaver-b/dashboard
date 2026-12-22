@@ -3,6 +3,8 @@
 import { getDoc, putDoc, sync } from './store.js';
 import { callFunction } from './supabase.js';
 import { today } from './util.js';
+import { kindOf, hours, real, isMine as mine } from './vertretung-core.js';
+export { kindOf, hours };
 
 export const KIND = {
   entfall: { name: 'Entfall', color: '#d94f3d' },
@@ -13,18 +15,7 @@ export const KIND = {
 export const vData = () => getDoc('vertretungen', null);
 export const myCodes = () => { const c = getDoc('vertretung_kurse', []); return Array.isArray(c) ? c : []; };
 export const setMyCodes = list => putDoc('vertretung_kurse', [...new Set(list.map(s => String(s).trim()).filter(Boolean))].sort());
-const norm = s => String(s || '').trim().toLowerCase();
-const real = s => { const v = String(s || '').trim(); return v && v !== '-' ? v : ''; };
-
-/** entfall | vertretung | info (z. B. „Sondereinsatz Klausur“: Lehrer woanders eingesetzt, kein Ausfall für dich) */
-export function kindOf(it) {
-  const t = norm(it.text + ' ' + it.reason);
-  if (/entf[aä]ll|entf[aä]llt|ausfall|frei/.test(t)) return 'entfall';
-  if (real(it.vertr) || (real(it.vuf) && norm(it.vuf) !== norm(it.uf)) || /vertret|raum|tausch|verleg/.test(t)) return 'vertretung';
-  return 'info';
-}
-export const hours = it => (it.hour == null ? '' : it.hourEnd && it.hourEnd > it.hour ? `${it.hour}.–${it.hourEnd}. Std.` : `${it.hour}. Std.`);
-export const isMine = (it, codes = myCodes()) => { const s = new Set(codes.map(norm)); return s.has(norm(it.uf)) || (real(it.vuf) && s.has(norm(it.vuf))); };
+export const isMine = (it, codes = myCodes()) => mine(it, codes);
 
 /** Alle Einträge ab heute (optional nur ein Tag), sortiert nach Datum und Stunde. */
 export function entries({ day = null, onlyMine = false } = {}) {
