@@ -1,7 +1,7 @@
 // Service Worker: Offline-Betrieb + Windows-11-Widget (Widgets Board, über Microsoft Edge)
 import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute, NavigationRoute } from 'workbox-routing';
-import { StaleWhileRevalidate } from 'workbox-strategies';
+import { NetworkFirst } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
 
 self.skipWaiting();
@@ -10,8 +10,8 @@ cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 // App-Hülle auch offline für jede Navigation
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')));
-// Wetter: zuletzt geladenes Wetter offline anzeigen
-registerRoute(({ url }) => url.hostname.endsWith('open-meteo.com'), new StaleWhileRevalidate({ cacheName: 'weather', plugins: [new ExpirationPlugin({ maxEntries: 10, maxAgeSeconds: 86400 })] }));
+// Wetter: frisch aus dem Netz, nur offline (oder nach 4 s) das zuletzt geladene. Vorher kam immer erst der alte Stand.
+registerRoute(({ url }) => url.hostname.endsWith('open-meteo.com'), new NetworkFirst({ cacheName: 'weather', networkTimeoutSeconds: 4, plugins: [new ExpirationPlugin({ maxEntries: 10, maxAgeSeconds: 86400 })] }));
 
 // ---------------- Windows-Widget ----------------
 const WIDGET_CACHE = 'dash-widget';

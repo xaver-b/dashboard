@@ -24,15 +24,20 @@ Deno.serve(async req => {
   if (!owner) return json({ error: 'Secret OWNER_USER_ID fehlt' }, 500);
 
   const db = admin();
-  const load = async (t: string): Promise<Row[]> => {
-    const { data, error } = await db.from(t).select('id,data').eq('user_id', owner).eq('deleted', false);
+  // Nur laden, was gebraucht wird: Supabase liefert höchstens 1000 Zeilen, sonst fehlten nach ein paar Monaten Haken und To-dos
+  const rows = (t: string) => db.from(t).select('id,data').eq('user_id', owner).eq('deleted', false);
+  const load = async (q: PromiseLike<{ data: unknown; error: unknown }>): Promise<Row[]> => {
+    const { data, error } = await q;
     if (error) throw error;
     return data as Row[];
   };
 
   try {
     const now = Date.now(), today = localDate(now, DEFAULT_TZ);
-    const [todos, exams, habits, logs, docs] = await Promise.all(['todos', 'exams', 'habits', 'habit_logs', 'docs'].map(load));
+    const [todos, exams, habits, logs, docs] = await Promise.all([
+      load(rows('todos').or('data->>done.is.null,data->>done.neq.true')), load(rows('exams').gte('data->>date', today)), load(rows('habits')),
+      load(rows('habit_logs').eq('data->>date', today)), load(rows('docs').in('id', ['abi_summary', 'finanzen']))
+    ]);
     const doc = (k: string) => docs.find(d => d.id === k)?.data?.value ?? null;
 
     // Termine (iCloud) – darf scheitern, der Rest kommt trotzdem

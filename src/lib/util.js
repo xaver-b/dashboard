@@ -1,6 +1,8 @@
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Eingebettetes Foto (Data-URL) nur unverändert durchlassen, wenn es wirklich eins ist */
+export const safeImg = s => (typeof s === 'string' && s.startsWith('data:image/') && !s.includes('"') ? s : '');
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
 export const pad = n => String(n).padStart(2, '0');
 export const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

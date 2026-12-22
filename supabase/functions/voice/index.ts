@@ -35,7 +35,10 @@ Deno.serve(async req => {
 
   const db = admin();
   const load = async (t: string): Promise<Row[]> => {
-    const { data, error } = await db.from(t).select('id,data').eq('user_id', owner).eq('deleted', false);
+    let q = db.from(t).select('id,data').eq('user_id', owner).eq('deleted', false);
+    if (t === 'docs') q = q.eq('id', 'abi'); // nur die Fächer, nicht alle Fotos und Dokumente
+    // Supabase liefert höchstens 1000 Zeilen: die neuesten zuerst
+    const { data, error } = await q.order('updated_at', { ascending: false }).limit(1000);
     if (error) throw error;
     return data as Row[];
   };

@@ -1,7 +1,7 @@
 // Zukunft: Vision Board (Foto pro Jahr, z. B. aus Canva) und Bucketlist (Erlebnisse + Länder).
 // Alles liegt als einzelne Einträge in der Tabelle "docs" (Schlüssel zk_board_<Jahr>, zk_b_<id>) und wird wie der Rest synchronisiert.
 // Alte Wunsch-Einträge (zk_w_*) werden nicht mehr angezeigt, bleiben aber in der Datenbank erhalten.
-import { esc, uid, ls } from '../lib/util.js';
+import { esc, uid, ls, safeImg } from '../lib/util.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { list, put, remove, get, onChange } from '../lib/store.js';
 import './zukunft.css';
@@ -17,6 +17,7 @@ const MAX_CHARS = 650000; // ca. 480 KB pro Foto, damit Handy-Speicher und Sync 
 
 const startYear = () => { const d = new Date(); return d.getMonth() >= 10 ? d.getFullYear() + 1 : d.getFullYear(); };
 const subOf = d => (d.cat === 'laender' ? 'laender' : 'erlebnisse');
+
 const items = prefix => list('docs').filter(d => d.id.startsWith(prefix));
 
 function loadImg(file) {
@@ -84,7 +85,7 @@ export default {
       const b = get('docs', BOARD(year)) || {};
       const years = items('zk_board_').filter(x => x.img).map(x => +x.id.slice(9));
       return `<div class="zk-year"><button class="icon-btn" data-y="-1" aria-label="Vorheriges Jahr">‹</button><b>${year}</b><button class="icon-btn" data-y="1" aria-label="Nächstes Jahr">›</button></div>
-        ${b.img ? `<div class="card zk-board"><button class="zk-img" data-view aria-label="Vision Board groß anzeigen"><img src="${b.img}" alt="Vision Board ${year}"></button>
+        ${b.img ? `<div class="card zk-board"><button class="zk-img" data-view aria-label="Vision Board groß anzeigen"><img src="${safeImg(b.img)}" alt="Vision Board ${year}"></button>
           <div class="zk-motto"><button class="btn ghost small" data-motto>${b.motto ? `Motto: ${esc(b.motto)}` : 'Motto festlegen'}</button>
           <label class="btn ghost small zk-up">Anderes Foto<input type="file" accept="image/*" hidden data-file></label>
           <button class="btn ghost small" data-rm>Entfernen</button></div></div>`
@@ -144,7 +145,7 @@ export default {
       else if (b.hasAttribute('data-motto')) editMotto(year);
       else if (b.hasAttribute('data-view')) {
         const bd = get('docs', BOARD(year)); if (!bd || !bd.img) return;
-        sheet(`Vision Board ${year}`, `<img class="zk-full" src="${bd.img}" alt="Vision Board ${year}">`, { wide: true });
+        sheet(`Vision Board ${year}`, `<img class="zk-full" src="${safeImg(bd.img)}" alt="Vision Board ${year}">`, { wide: true });
       }
       else if (b.hasAttribute('data-rm')) { if (await confirmBox('Foto entfernen?', `Das Vision Board ${year} wird gelöscht.`, 'Entfernen')) { remove('docs', BOARD(year)); toast('Entfernt'); } }
     });

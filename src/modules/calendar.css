@@ -57,7 +57,7 @@
 .wev .tt { display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .wev .tm { opacity: .75; font-variant-numeric: tabular-nums; flex: none; font-size: 12px; }
 .wev:hover { transform: translateY(-1px); }
-.none { color: var(--ink-3); font-size: 14px; padding: 4px; }
+.cal .none { color: var(--ink-3); font-size: 14px; padding: 4px; }
 @media (min-width: 768px) {
   .week { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
   .wday { grid-template-columns: minmax(0, 1fr); align-content: start; min-height: 260px; padding: 8px; }
@@ -68,7 +68,7 @@
 }
 
 /* ---------- Monat ---------- */
-.month { background: var(--surface); border-radius: var(--r-card); overflow: hidden; box-shadow: var(--shadow); padding: 6px; }
+.cal .month { background: var(--surface); border-radius: var(--r-card); overflow: hidden; box-shadow: var(--shadow); padding: 6px; }
 .mhead, .mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .mhead span { text-align: center; font-size: 12px; font-weight: 500; color: var(--ink-3); padding: 8px 0; }
 .mcell { border: 0; border-top: 1px solid var(--line); background: none; min-height: 64px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; text-align: left; gap: 4px; color: var(--ink); border-radius: 0; transition: background .2s var(--ease); }
@@ -104,8 +104,8 @@
   .wday-h { background: none; padding: 4px 0; justify-content: flex-start; }
   .wday.today .wday-h { background: var(--accent); padding: 4px 10px; justify-content: center; }
   .wday-evs { gap: 8px; }
-  .none { padding: 4px 0; }
-  .month { padding: 4px; }
+  .cal .none { padding: 4px 0; }
+  .cal .month { padding: 4px; }
   .mcell { min-height: 52px; }
   .ev, .wev, .tblock, .mcell { transition: none; }
   .ev:hover, .wev:hover, .tblock:hover { transform: none; }

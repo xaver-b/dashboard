@@ -1,20 +1,21 @@
-import { esc, today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween, WD, compactMQ } from '../lib/util.js';
+import { esc, today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween, WD, compactMQ, safeImg, debounce } from '../lib/util.js';
 import { empty, toast } from '../lib/ui.js';
 import { list, get, getDoc, putDoc, onChange, whenIdle } from '../lib/store.js';
 import { loadEvents, eventsOn, colorVars, LESSON_VARS, examCat, examColor, examTitle } from '../lib/calendar.js';
 import { pendingExamDeletes } from '../lib/examcal.js';
 import { isSchoolFree, ensureHolidays, onHolidaysChange } from '../lib/holidays.js';
-import { loadWeather, getPlace, setPlace, searchPlace, locate, wmo } from '../lib/weather.js';
+import { loadWeather, peekWeather, getPlace, setPlace, searchPlace, locate, wmo } from '../lib/weather.js';
 import { publishWidgetData } from '../lib/summary.js';
 import { todoRow, toggleTodo, editTodo, sortTodos } from './todos.js';
 import { upcomingExams, editExam, lessonsOn, periodTimes } from './schedule.js';
 import { vData, myCodes, entries as vEntries, kindOf, KIND, hours as vHours } from '../lib/vertretung.js';
 import { habitsActive, habitRow, toggleHabit, isDone, journalQs } from './habits.js';
-import { finBalance } from './finanzen.js';
+import { finBalance } from '../lib/finance.js';
 import { fitState } from '../lib/fitness-data.js';
 import { nextTraining, daySlot, weekInfo } from '../lib/fitness.js';
 import { MODULES } from './index.js';
 import { ICONS, NAV_LABELS } from '../lib/nav.js';
+import './zukunft.css'; // Fortschrittsbalken in den Widgets
 import './home.css';
 
 const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Hallo' : h < 22 ? 'Guten Abend' : 'Gute Nacht'; };
@@ -75,7 +76,7 @@ function resetLayout(m) {
 export default {
   id: 'heute', title: 'Heute', icon: '🏠',
   mount(root) {
-    let events = [], calColors = {}, calNames = {}, evErr = null, evLoading = true, weather = null, wErr = null, alive = true;
+    let events = [], calColors = {}, calNames = {}, evErr = null, evLoading = true, weather = peekWeather(getPlace()), wErr = null, alive = true;
     let introStart = 0, introTimer = 0, editing = false, dragging = null;
     const td = today(), tomorrow = isoDate(addDays(new Date(), 1));
     addNewWidgets();
@@ -177,7 +178,7 @@ export default {
       const eDone = E.filter(d => d.done).length, lDone = L.filter(d => d.done).length;
       const open = E.filter(d => !d.done).sort((a, b) => (a.year || '9999') < (b.year || '9999') ? -1 : 1).slice(0, 2);
       const pct = all.length ? Math.round(all.filter(d => d.done).length / all.length * 100) : 0;
-      const thumb = board.img ? `<img class="hm-zk-img" src="${board.img}" alt="">` : '<span class="hm-zk-img hm-zk-ph" aria-hidden="true">✨</span>';
+      const thumb = board.img ? `<img class="hm-zk-img" src="${safeImg(board.img)}" alt="">` : '<span class="hm-zk-img hm-zk-ph" aria-hidden="true">✨</span>';
       const stat = (n, of, w) => of ? `<span><b class="num">${n}</b> von ${of} ${w}</span>` : '';
       return `<a class="card hm-zk" href="#/zukunft"><div class="card-h"><h2>Zukunft</h2><span class="small muted">${year}</span></div>
         <div class="hm-zk-top">${thumb}<div class="hm-zk-info"><div class="hm-zk-motto">${board.motto ? esc(board.motto) : board.img ? `Vision Board ${year}` : 'Vision Board anlegen'}</div>
@@ -254,7 +255,15 @@ export default {
         <div class="hm-days">${d.time.slice(1, 5).map((t, i) => `<div><span>${esc(fmtDate(t, { weekday: 'short' }))}</span><b>${wmo(d.weather_code[i + 1])[0]}</b><span class="num">${Math.round(d.temperature_2m_max[i + 1])}° <i>${Math.round(d.temperature_2m_min[i + 1])}°</i></span></div>`).join('')}</div></div>`;
     }
 
+    // Mehrere Änderungen auf einmal (z. B. nach dem Sync) zeichnen die Startseite nur einmal neu
+    let queued = false;
+    function paintSoon() {
+      if (queued) return; queued = true;
+      setTimeout(() => { if (queued) whenIdle('home', () => { if (queued && !dragging) paint(); queued = false; }); }, 0);
+    }
+    const publish = debounce(() => { if (alive) publishWidgetData(events); }, 1500);
     function paint() {
+      queued = false;
       if (!alive) return;
       const intro = !introDone;
       if (intro && !introStart) {
@@ -373,7 +382,7 @@ export default {
     async function getWeather() {
       const p = getPlace(); if (!p) { paint(); return; }
       try { weather = await loadWeather(p); wErr = null; } catch (e) { wErr = e.message; }
-      paint();
+      paintSoon();
     }
     root.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -394,18 +403,22 @@ export default {
     });
     root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'w-q') wSearch(); });
 
-    paint();
-    getWeather();
-    const offHol = onHolidaysChange(() => whenIdle('home', paint));
-    ensureHolidays();
+    const offHol = onHolidaysChange(paintSoon);
+    let first = true; // gespeicherte Termine kommen sofort zurück: erst danach das erste Mal zeichnen
     loadEvents(td, isoDate(addDays(new Date(), 7)), r => {
       if (!alive) return;
       events = r.events || []; evErr = r.error || null; evLoading = !!r.fromCache;
       calColors = Object.fromEntries((r.calendars || []).map(c => [c.href, c.color]));
       calNames = Object.fromEntries((r.calendars || []).map(c => [c.href, c.name]));
-      whenIdle('home', () => { paint(); publishWidgetData(events); });
+      if (!first) paintSoon();
+      publish();
     });
-    const off = onChange(t => { if (t !== '_status' && !dragging && !root.querySelector('#w-q:focus')) { paint(); publishWidgetData(events); } });
+    first = false;
+    paint();
+    getWeather();
+    ensureHolidays();
+    // Eigene Änderungen (Antippen) sofort zeigen, Änderungen vom Server gesammelt
+    const off = onChange((t, src) => { if (t !== '_status' && !dragging && !root.querySelector('#w-q:focus')) { src === 'remote' ? paintSoon() : paint(); publish(); } });
     // „Jetzt“-Linie und vergangene Einträge jede Minute nachziehen
     const tick = setInterval(() => { if (!dragging && !root.querySelector('input:focus')) whenIdle('home', paint); }, 60000);
     return () => { alive = false; off(); offHol(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };

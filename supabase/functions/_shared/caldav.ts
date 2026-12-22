@@ -24,6 +24,9 @@ function authHeader(): string {
 async function dav(method: string, url: string, body?: string, depth?: string, extra: Record<string, string> = {}): Promise<{ status: number; text: string; url: string }> {
   let u = url;
   for (let i = 0; i < 6; i++) {
+    // Das Apple-Passwort geht nur an Apple, auch bei Weiterleitungen
+    const to = new URL(u);
+    if (to.protocol !== 'https:' || !/(^|\.)icloud\.com(\.cn)?$/i.test(to.hostname)) throw new Error('Unerwartete Adresse statt iCloud');
     const headers: Record<string, string> = { Authorization: authHeader(), ...extra };
     if (body && !headers['Content-Type']) headers['Content-Type'] = 'application/xml; charset=utf-8';
     if (depth != null) headers['Depth'] = depth;
@@ -299,7 +302,7 @@ export async function listBirthdays(): Promise<Birthday[]> {
   return list;
 }
 
-export async function listEvents(fromMs: number, toMs: number, only?: string[]): Promise<{ calendars: Calendar[]; events: CalEvent[] }> {
+export async function listEvents(fromMs: number, toMs: number, only?: string[]): Promise<{ calendars: Calendar[]; events: CalEvent[]; failed: string[] }> {
   const wantBdays = !(only && only.length) || only.includes(BIRTHDAY_CAL.href);
   const bdayPromise: Promise<CalEvent[]> = wantBdays
     ? listBirthdays().then(l => birthdayEvents(l, fromMs, toMs)).catch(e => { console.error('Geburtstage', e); return []; })
@@ -310,9 +313,11 @@ export async function listEvents(fromMs: number, toMs: number, only?: string[]):
   <d:prop><d:getetag/><c:calendar-data><c:expand start="${icalUtc(fromMs)}" end="${icalUtc(toMs)}"/></c:calendar-data></d:prop>
   <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="${icalUtc(fromMs)}" end="${icalUtc(toMs)}"/></c:comp-filter></c:comp-filter></c:filter>
 </c:calendar-query>`;
+  const failed: string[] = []; // Kalender, die gerade nicht antworten: die App zeigt das an, statt Termine still wegzulassen
   const results = await Promise.all(use.map(async cal => {
     try {
       const r = await dav('REPORT', cal.href, body, '1');
+      if (r.status !== 207) throw new Error('Status ' + r.status);
       const evs: CalEvent[] = [];
       for (const block of responses(r.text)) {
         const data = tag(block, 'calendar-data');
@@ -320,7 +325,7 @@ export async function listEvents(fromMs: number, toMs: number, only?: string[]):
         if (data) evs.push(...eventsFromIcs(decode(data), cal.href, new URL(href, cal.href).toString(), fromMs, toMs));
       }
       return evs;
-    } catch (e) { console.error('Kalender', cal.name, e); return []; }
+    } catch (e) { console.error('Kalender', cal.name, e); failed.push(cal.name); return []; }
   }));
   if (wantBdays) { results.push(await bdayPromise); calendars.push({ ...BIRTHDAY_CAL }); }
   const seen = new Set<string>();
@@ -331,7 +336,7 @@ export async function listEvents(fromMs: number, toMs: number, only?: string[]):
     if (seen.has(e.id + e.calendar)) return false;
     seen.add(e.id + e.calendar); return true;
   }).sort((a, b) => (a.start < b.start ? -1 : 1));
-  return { calendars, events };
+  return { calendars, events, failed };
 }
 
 // ---------- Termin anlegen / löschen ----------

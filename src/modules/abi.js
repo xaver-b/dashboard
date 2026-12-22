@@ -1,6 +1,7 @@
 import { mountAbiCore } from './abi-core.js';
 import './abi.css';
 import { getDoc, putDoc, onChange } from '../lib/store.js';
+import { docSession } from '../lib/docsession.js';
 import { toast } from '../lib/ui.js';
 import { detectLegacy, parseAbi } from '../lib/importer.js';
 
@@ -27,11 +28,12 @@ export default {
     const banner = document.createElement('div');
     const host = document.createElement('div');
     root.append(banner, host);
-    let lastSummary = '';
+    let lastSummary = '', stale = false;
+    const doc = docSession('abi');
     const api = {
-      load: () => { const d = getDoc('abi'); return d ? clone(d) : null; },
+      load: doc.load,
       save: (S, M) => {
-        putDoc('abi', clone(S));
+        doc.save(S);
         const sm = abiSummary(M), key = JSON.stringify({ ...sm, updated: 0 });
         if (key !== lastSummary) { lastSummary = key; putDoc('abi_summary', sm); }
         banner.innerHTML = '';
@@ -59,7 +61,10 @@ export default {
     });
     paintBanner();
 
-    const off = onChange((t, src) => { if (t === 'docs' && src === 'remote' && !core.isBusy()) { core.reload(); paintBanner(); } });
+    // Änderung vom anderen Gerät, während ein Feld offen ist: danach neu laden
+    const refresh = () => { if (!stale || core.isBusy()) return; stale = false; core.reload(); paintBanner(); };
+    root.addEventListener('click', () => { if (stale) setTimeout(refresh, 400); });
+    const off = onChange((t, src) => { if (t === 'docs' && src === 'remote') { stale = true; refresh(); } });
     return () => { off(); core.destroy(); };
   }
 };

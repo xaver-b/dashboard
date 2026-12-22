@@ -4,6 +4,10 @@ import { ls, isoDate, parseDate, addDays } from './util.js';
 
 const CACHE = 'dash:cal:cache';
 const MAX_KEYS = 16;
+const FRESH = 3 * 60e3; // so lange gelten geladene Termine als frisch (iCloud-Abruf dauert 1–2 s)
+let staleBefore = 0;
+/** Beim nächsten Anzeigen neu laden (Sync-Knopf) */
+export const refreshEvents = () => { staleBefore = Date.now(); };
 const isDemo = () => import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
 
 function cacheGet(key) { const c = ls.get(CACHE, {}) || {}; return c[key] || null; }
@@ -20,12 +24,15 @@ export const cachedCalendars = () => ls.get('dash:cal:list', []) || [];
 export async function loadEvents(fromDay, toDay, onUpdate) {
   const key = fromDay + '_' + toDay;
   const cached = cacheGet(key);
+  if (cached && !cached.failed && cached.at > staleBefore && Date.now() - cached.at < FRESH) { onUpdate({ ...cached, fromCache: false }); return; }
   if (cached) onUpdate({ ...cached, fromCache: true });
   if (isDemo()) { onUpdate({ events: demoEvents(fromDay), calendars: [{ href: 'demo', name: 'Demo', color: '#2563eb' }], fromCache: false }); return; }
   if (!navigator.onLine) { onUpdate(cached ? { ...cached, fromCache: false, offline: true } : { events: [], calendars: cachedCalendars(), error: 'Offline – für diesen Zeitraum sind keine Termine gespeichert' }); return; }
   try {
     const from = parseDate(fromDay), to = addDays(parseDate(toDay), 1);
     const r = await callFunction('caldav', { action: 'events', from: from.toISOString(), to: to.toISOString() });
+    // Einzelne Kalender nicht erreichbar: anzeigen, aber den vollständigen alten Stand nicht überschreiben
+    if (r.failed?.length) { onUpdate({ ...(cached || { events: r.events, calendars: r.calendars }), error: `Gerade nicht geladen: ${r.failed.join(', ')}`, fromCache: false }); return; }
     cacheSet(key, { events: r.events, calendars: r.calendars });
     ls.set('dash:cal:list', r.calendars);
     onUpdate({ events: r.events, calendars: r.calendars, fromCache: false });
@@ -49,7 +56,12 @@ export function eventDays(e) {
   return days;
 }
 export function eventsOn(events, day) {
-  return events.filter(e => eventDays(e).includes(day)).sort((a, b) => (b.allDay - a.allDay) || (a.start < b.start ? -1 : 1));
+  const from = parseDate(day), to = addDays(from, 1);
+  const on = e => {
+    if (e.allDay) return e.start === day || (e.start < day && e.end > day);
+    const s = new Date(e.start); return s < to && new Date(Math.max(new Date(e.end) - 1, s)) >= from;
+  };
+  return events.filter(on).sort((a, b) => (b.allDay - a.allDay) || (a.start < b.start ? -1 : 1));
 }
 
 function demoEvents(fromDay) {
@@ -83,7 +95,7 @@ function parseColor(c) {
   return null;
 }
 /** CSS-Variablen für einen vollfarbigen Termin-Block: --c Hintergrund, --on Textfarbe */
-export function colorVars(c) { const on = onColor(c); return `--c:${c || 'var(--accent)'}${on ? `;--on:${on}` : ''}`; }
+export function colorVars(c) { const on = onColor(c); return `--c:${/^[#\w(),.%\s-]+$/.test(c || '') ? c : 'var(--accent)'}${on ? `;--on:${on}` : ''}`; }
 /** Farbe des Kalenders „Schule“ (Name enthält „schule“), sonst Rot */
 export function schoolColor(calendars) { return ((calendars || []).find(c => c.href !== 'birthdays' && /schule/i.test(c.name || '')) || {}).color || '#e5484d'; }
 

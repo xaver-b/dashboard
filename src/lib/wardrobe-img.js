@@ -24,14 +24,14 @@ async function run(mode, fn) {
   });
 }
 async function path(id) {
-  const { data } = await sb().auth.getSession();
+  const { data } = await (await sb()).auth.getSession();
   return data.session ? `${data.session.user.id}/${id}.jpg` : null;
 }
 async function push(rec) {
   if (DEMO || !navigator.onLine) return false;
   try {
     const p = await path(rec.id); if (!p) return false;
-    const { error } = await sb().storage.from('wardrobe').upload(p, rec.blob, { upsert: true, contentType: 'image/jpeg' });
+    const { error } = await (await sb()).storage.from('wardrobe').upload(p, rec.blob, { upsert: true, contentType: 'image/jpeg' });
     if (error) return false;
     await run('readwrite', s => s.put({ ...rec, pending: false }));
     return true;
@@ -57,7 +57,7 @@ export async function imageUrl(id) {
   if (!rec && !DEMO) {
     try {
       const p = await path(id);
-      const { data } = p ? await sb().storage.from('wardrobe').download(p) : {};
+      const { data } = p ? await (await sb()).storage.from('wardrobe').download(p) : {};
       if (data) { rec = { id, blob: data, pending: false }; await run('readwrite', s => s.put(rec)); }
     } catch {}
   }
@@ -69,7 +69,7 @@ export async function imageUrl(id) {
 export async function removeImage(id) {
   URL.revokeObjectURL(urls.get(id)); urls.delete(id);
   await run('readwrite', s => s.delete(id));
-  if (!DEMO) try { const p = await path(id); if (p) await sb().storage.from('wardrobe').remove([p]); } catch {}
+  if (!DEMO) try { const p = await path(id); if (p) await (await sb()).storage.from('wardrobe').remove([p]); } catch {}
 }
 /** Beim Abmelden: Fotos vom Gerät entfernen (bleiben in Supabase). */
 export async function clearImages() {

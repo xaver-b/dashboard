@@ -30,6 +30,11 @@ export function locate() {
   });
 }
 
+/** Gespeichertes Wetter sofort (bis 3 Stunden alt), damit beim Start nicht erst „lädt“ steht */
+export function peekWeather(place) {
+  const c = place && ls.get('dash:weather');
+  return c && c.key === `${place.lat},${place.lon}` && Date.now() - c.at < 3 * 3600e3 ? c.data : null;
+}
 /** Wetter laden (15 Minuten Zwischenspeicher, offline der letzte Stand) */
 export async function loadWeather(place) {
   const c = ls.get('dash:weather');
@@ -40,5 +45,5 @@ export async function loadWeather(place) {
     const data = await r.json();
     ls.set('dash:weather', { key: `${place.lat},${place.lon}`, at: Date.now(), data });
     return data;
-  } catch (e) { if (c) return c.data; throw e; }
+  } catch (e) { if (c && c.key === `${place.lat},${place.lon}`) return c.data; throw e; }
 }

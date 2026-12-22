@@ -18,9 +18,10 @@
 <link rel="icon" type="image/png" href="./favicon-64.png">
 <script>
   // Farbschema vor dem ersten Zeichnen setzen (kein weißes Aufblitzen)
-  (function(){var p='auto';try{p=localStorage.getItem('dash:theme')||'auto'}catch(e){}
+  (function(){var p='auto',g='',r=document.documentElement;try{p=localStorage.getItem('dash:theme')||'auto';g=localStorage.getItem('dash:glass:css')||''}catch(e){}
   var d=p==='dark'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme=d?'dark':'light';})();
+  if(p==='glass'&&g)r.style.cssText=g;
+  r.dataset.theme=p==='warm'||(p==='glass'&&g)?p:d?'dark':'light';})();
 </script>
 </head>
 <body>

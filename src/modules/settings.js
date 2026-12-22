@@ -1,33 +1,50 @@
 import { esc, ls } from '../lib/util.js';
 import { toast, confirmBox } from '../lib/ui.js';
 import { sb, getConfig } from '../lib/supabase.js';
+import { install } from '../lib/install.js';
+import { refreshEvents } from '../lib/calendar.js';
+import { GLASS_COLORS } from '../lib/glass.js';
 import { status, sync, pendingCount, exportAll, getDoc, putDoc, onChange } from '../lib/store.js';
-import { getThemePref, setThemePref } from '../lib/theme.js';
+import { getThemePref, setThemePref, getGlassColor, setGlassColor, onTheme } from '../lib/theme.js';
 import { detectLegacy, parseAbi, parseFin, saveFin } from '../lib/importer.js';
 import { publishWidgetData } from '../lib/summary.js';
 import { getPlace, setPlace } from '../lib/weather.js';
 
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-let installEvt = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+/** Belegter Gerätespeicher (Zeichen im localStorage) in MB */
+function usedMB() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch {} return n / 1e6; }
+const THEMES = [['auto', 'Wie System'], ['light', 'Hell'], ['warm', 'Warm'], ['dark', 'Dunkel'], ['glass', 'Glas']];
 
 export default {
   id: 'einstellungen', title: 'Einstellungen', icon: '⚙️', hidden: true,
   mount(root) {
     let email = '';
-    try { sb().auth.getUser().then(r => { email = r.data?.user?.email || ''; const el = root.querySelector('#st-mail'); if (el) el.textContent = email; }).catch(() => {}); } catch { /* Demo ohne Supabase */ }
-    function paint() {
-      const th = getThemePref(), lg = detectLegacy(), cfg = getConfig(), place = getPlace();
-      const ep = ls.get('dash:widget:endpoint', '');
-      root.innerHTML = `<div style="max-width:760px;margin:0 auto" class="grid">
-      <div class="card"><div class="card-h"><h2>Darstellung</h2></div>
-        <div class="seg">${[['auto', 'Wie System'], ['light', 'Hell'], ['warm', 'Warm'], ['dark', 'Dunkel']].map(([k, n]) => `<button data-pref="${k}" class="${th === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-
-      <div class="card"><div class="card-h"><h2>Synchronisation</h2><button class="btn ghost small" data-sync>Jetzt synchronisieren</button></div>
+    sb().then(c => c.auth.getSession()).then(r => { email = r.data?.session?.user?.email || ''; const el = root.querySelector('#st-mail'); if (el) el.textContent = email; }).catch(() => { /* Demo ohne Supabase */ });
+    // Darstellung und Sync-Status zeichnen sich einzeln neu, damit halb Eingetipptes in den anderen Karten stehen bleibt
+    function paintTheme() {
+      const th = getThemePref(), color = getGlassColor(), own = !GLASS_COLORS.some(([c]) => c === color);
+      root.querySelector('#st-theme').innerHTML = `<div class="card-h"><h2>Darstellung</h2></div>
+        <div class="seg theme-seg">${THEMES.map(([k, n]) => `<button data-pref="${k}" class="${th === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+        ${th === 'glass' ? `<div class="glass-pick"><span class="small">Farbe vom Glas</span>
+          <div class="glass-colors">${GLASS_COLORS.map(([c, n]) => `<button data-glass="${c}" class="${c === color ? 'on' : ''}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${c === color}"></button>`).join('')}</div>
+          <label class="glass-own"><input type="color" id="st-glass" value="${color}"><span>Eigene Farbe${own ? ` <b class="num">${color}</b>` : ''}</span></label>
+          <p class="small" style="margin:10px 0 0">Helle Farben ergeben helles Glas, dunkle Farben dunkles. Die Schrift passt sich an.</p></div>` : ''}`;
+    }
+    function paintSync() {
+      const used = usedMB();
+      root.querySelector('#st-sync').innerHTML = `<div class="card-h"><h2>Synchronisation</h2><button class="btn ghost small" data-sync>Jetzt synchronisieren</button></div>
         <p class="muted" style="margin:0">Status: <b>${esc({ ok: 'alles synchron', syncing: 'läuft…', pending: 'Änderungen warten', offline: 'offline', error: 'Fehler', local: 'Demo-Modus', idle: '–' }[status.state] || status.state)}</b>${pendingCount() ? ` · ${pendingCount()} Änderungen warten auf Upload` : ''}</p>
         ${status.error ? `<p class="err">${esc(status.error)}</p>` : ''}
-        <p class="small">Zuletzt: ${status.last ? esc(new Date(status.last).toLocaleString('de-DE')) : 'noch nie'}</p></div>
+        ${status.full ? '<p class="err">Der Speicher auf diesem Gerät ist voll. Neue Änderungen sind erst sicher, wenn sie hochgeladen sind.</p>' : ''}
+        <p class="small">Zuletzt: ${status.last ? esc(new Date(status.last).toLocaleString('de-DE')) : 'noch nie'} · Speicher auf diesem Gerät: ${used.toFixed(1).replace('.', ',')} von etwa 5 MB</p>`;
+    }
+    function paint() {
+      const lg = detectLegacy(), cfg = getConfig(), place = getPlace();
+      const ep = ls.get('dash:widget:endpoint', '');
+      root.innerHTML = `<div style="max-width:760px;margin:0 auto" class="grid">
+      <div class="card" id="st-theme"></div>
+      <div class="card" id="st-sync"></div>
 
       <div class="card"><div class="card-h"><h2>Alte Daten übernehmen</h2></div>
         <p class="small">Die alten Apps werden dabei nicht verändert. Ein Import ersetzt die Daten im jeweiligen Modul.</p>
@@ -54,17 +71,19 @@ export default {
 
       <div class="card"><div class="card-h"><h2>App installieren</h2></div>
         ${standalone() ? '<p class="muted" style="margin:0">✅ Läuft als installierte App.</p>' : isIOS ? '<ol class="muted" style="padding-left:20px;margin:0"><li>Diese Seite in <b>Safari</b> öffnen</li><li>Unten auf <b>Teilen</b> (□↑) tippen</li><li><b>Zum Home-Bildschirm</b> → Hinzufügen</li></ol>'
-          : `<p class="muted" style="margin:0">In Edge oder Chrome: Menü <b>⋯</b> → <b>Apps</b> → <b>Diese Website als App installieren</b>.</p>${installEvt ? '<div class="btn-row"><button class="btn" data-install>Jetzt installieren</button></div>' : ''}`}</div>
+          : `<p class="muted" style="margin:0">In Edge oder Chrome: Menü <b>⋯</b> → <b>Apps</b> → <b>Diese Website als App installieren</b>.</p>${install.event ? '<div class="btn-row"><button class="btn" data-install>Jetzt installieren</button></div>' : ''}`}</div>
 
       <div class="card"><div class="card-h"><h2>Konto</h2></div>
         <p class="muted" style="margin:0">Angemeldet als <b id="st-mail">${esc(email)}</b></p>
         <div class="btn-row"><button class="btn ghost" data-export>Alle Daten exportieren</button><button class="btn ghost" data-logout>Abmelden</button></div></div>
       </div>`;
+      paintTheme(); paintSync();
     }
     root.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.pref) { setThemePref(b.dataset.pref); paint(); }
-      else if (b.hasAttribute('data-sync')) { await sync(); paint(); toast(status.state === 'ok' ? 'Synchronisiert' : status.error || 'Nicht möglich'); }
+      if (b.dataset.pref) setThemePref(b.dataset.pref);
+      else if (b.dataset.glass) setGlassColor(b.dataset.glass);
+      else if (b.hasAttribute('data-sync')) { document.activeElement?.blur?.(); refreshEvents(); await sync(); toast(status.state === 'ok' ? 'Synchronisiert' : status.error || 'Nicht möglich'); }
       else if (b.hasAttribute('data-imp-abi-auto') || b.hasAttribute('data-imp-abi')) {
         const d = b.hasAttribute('data-imp-abi-auto') ? detectLegacy().abi : parseAbi(root.querySelector('#st-abi').value);
         if (!d) return toast('Keine gültigen Abi-Rechner-Daten');
@@ -93,15 +112,28 @@ export default {
         try { const r = await fetch(ep); const j = await r.json(); out.textContent = `HTTP ${r.status}\n` + JSON.stringify(j, null, 2); }
         catch (err) { out.textContent = 'Fehler: ' + err.message; }
       }
-      else if (b.hasAttribute('data-install') && installEvt) { installEvt.prompt(); installEvt = null; }
+      else if (b.hasAttribute('data-install') && install.event) { install.event.prompt(); install.event = null; }
       else if (b.hasAttribute('data-export')) {
         const blob = new Blob([JSON.stringify(exportAll(), null, 2)], { type: 'application/json' });
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `dashboard-backup-${new Date().toISOString().slice(0, 10)}.json`;
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       }
-      else if (b.hasAttribute('data-logout')) { if (await confirmBox('Abmelden?', 'Die lokal gespeicherten Daten auf diesem Gerät werden entfernt. In deinem Konto bleibt alles erhalten.', 'Abmelden', false)) { await sync(); await sb().auth.signOut(); } }
+      else if (b.hasAttribute('data-logout')) { if (await confirmBox('Abmelden?', 'Die lokal gespeicherten Daten auf diesem Gerät werden entfernt. In deinem Konto bleibt alles erhalten.', 'Abmelden', false)) await logout(); }
     });
+    async function logout() {
+      await sync();
+      const n = pendingCount();
+      if (n && !(await confirmBox('Trotzdem abmelden?', `${n} Änderung${n === 1 ? ' ist' : 'en sind'} noch nicht hochgeladen und ${n === 1 ? 'geht' : 'gehen'} beim Abmelden verloren.`, 'Trotzdem abmelden'))) return;
+      ls.set('dash:logout', true);
+      // Nur dieses Gerät abmelden, die anderen bleiben angemeldet
+      const { error } = await sb().then(c => c.auth.signOut({ scope: 'local' })).catch(e => ({ error: e }));
+      if (error) { ls.del('dash:logout'); toast('Abmelden hat nicht geklappt: ' + error.message); }
+    }
+    // Farbe schon beim Ziehen im Farbwähler zeigen; die Karte erst danach neu zeichnen, sonst schließt sich der Wähler
+    let picking = false;
+    root.addEventListener('input', e => { if (e.target.id === 'st-glass') { picking = true; setGlassColor(e.target.value); picking = false; } });
     root.addEventListener('change', e => {
+      if (e.target.id === 'st-glass') { setGlassColor(e.target.value); return; }
       if (e.target.id !== 'st-fin') return;
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       const rd = new FileReader();
@@ -113,8 +145,9 @@ export default {
       };
       rd.readAsText(f);
     });
-    const off = onChange(t => { if (t === '_status') paint(); });
+    const off = onChange(t => { if (t === '_status') paintSync(); });
     paint();
-    return off;
+    const offTheme = onTheme(() => { if (!picking) paintTheme(); }); // auch wenn oben über den Knopf gewechselt wird
+    return () => { off(); offTheme(); };
   }
 };

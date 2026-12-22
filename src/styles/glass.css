@@ -1,0 +1,62 @@
+/* Design „Glas“. Die Farben (--g-*) berechnet lib/glass.js aus der gewählten Farbe und setzt sie auf <html>.
+   backdrop-filter kostet auf dem iPhone Akku und Bilder pro Sekunde, darum nur dort, wo Inhalt darunter durchscrollt:
+   Kopfzeile, Tab-Leiste, Blätter und Menüs. Karten sind nur halbtransparent: Der Verlauf dahinter ist schon weich,
+   ein Weichzeichner wäre dort nicht zu sehen. */
+[data-theme=glass] {
+  --bg: var(--g-bg); --surface: var(--g-surface); --surface-2: var(--g-surface-2);
+  --ink: var(--g-ink); --ink-2: var(--g-ink-2); --ink-3: var(--g-ink-3); --line: var(--g-line);
+  --accent: var(--g-accent); --accent-ink: var(--g-accent-ink); --accent-soft: var(--g-accent-soft); --on-accent-muted: var(--g-on-accent-muted);
+  --good: var(--g-good); --good-soft: var(--g-good-soft); --warn: var(--g-warn); --warn-soft: var(--g-warn-soft); --bad: var(--g-bad); --bad-soft: var(--g-bad-soft);
+  --shadow: inset 0 0 0 1px var(--g-edge), 0 10px 30px -18px var(--g-shadow);
+  --lift: inset 0 0 0 1px var(--g-edge), 0 22px 48px -18px var(--g-shadow);
+  --scrim: rgba(0, 0, 0, .4); --ring: var(--g-ink);
+}
+
+/* Farbiger Hintergrund: eigene, stehende Ebene (background-attachment: fixed ruckelt auf iOS) */
+html[data-theme=glass] body { background: transparent; }
+html[data-theme=glass] body::before { content: ""; position: fixed; z-index: -1; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; pointer-events: none;
+  background: radial-gradient(90% 60% at 0% 0%, var(--g-1), transparent), radial-gradient(90% 70% at 100% 100%, var(--g-2), transparent), var(--g-bg); }
+
+/* Leisten und Blätter mit echtem Weichzeichner */
+html[data-theme=glass] .topbar::before { background: var(--g-bar); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+html[data-theme=glass] .tabbar { background: var(--g-bar); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+html[data-theme=glass] .tabbar a:not(.on) { color: var(--ink-2); }
+@media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine) {
+  html[data-theme=glass] .tb-row { background: var(--g-bar); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+  html[data-theme=glass] .tabbar { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+html[data-theme=glass] .sheet-bg { -webkit-backdrop-filter: none; backdrop-filter: none; } /* nur eine Ebene weichzeichnen: das Blatt */
+html[data-theme=glass] .sheet, html[data-theme=glass] .nt-slash, html[data-theme=glass] .fin .fsheet, html[data-theme=glass] .fin .fdialog, html[data-theme=glass] .abi #abi-sheet .pn {
+  background: color-mix(in srgb, var(--g-solid) 88%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4); }
+
+/* Stellen, die eine deckende Farbe brauchen */
+html[data-theme=glass] :is(select, .hm-w-grip, .nt-tools, .hm-tray .chip) { background-color: var(--g-solid-2); }
+html[data-theme=glass] option { background: var(--g-solid); color: var(--ink); }
+html[data-theme=glass] :is(.hm-w-rm, .fin .acc:not(.cash)) { color: var(--g-solid); }
+html[data-theme=glass] :is(.btn.danger, .nt-mic.rec, .fin .btn.danger, .abi .btn.r, .abi .inst, .abi nav i) { color: var(--g-on-bad); }
+html[data-theme=glass] .abi .inst button { background: var(--g-on-bad); }
+html[data-theme=glass] .abi :is(.seg button:not(.on), select, .res, .kp div, input[type=text], textarea) { background-color: var(--surface-2); }
+html[data-theme=glass] .abi select { background-color: var(--g-solid-2); }
+html[data-theme=glass] .chip[style*="color-mix"] { color: var(--ink) !important; } /* feste Signalfarben als Schrift wären nicht bei jeder Farbe lesbar */
+html[data-theme=glass] :is(.ev, .wev, .tblock).past { opacity: .75; }
+html[data-theme=glass] .hc-ty.sl { fill: var(--ink-2); }
+html[data-theme=glass] .hc-dot { stroke: var(--g-solid); }
+
+/* Kein Weichzeichner möglich, oder am Gerät „Transparenz reduzieren“ / „Kontrast erhöhen“ eingeschaltet: deckende Flächen */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-theme=glass] :is(.tabbar, .tb-row, .sheet, .nt-slash, .fin .fsheet, .fin .fdialog, .abi #abi-sheet .pn), html[data-theme=glass] .topbar::before { background: var(--g-solid); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html[data-theme=glass] { --surface: var(--g-solid); --surface-2: var(--g-solid-2); --g-bar: var(--g-solid); }
+  html[data-theme=glass] :is(.tabbar, .tb-row, .sheet, .nt-slash, .fin .fsheet, .fin .fdialog, .abi #abi-sheet .pn) { background: var(--g-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-theme=glass] .topbar::before { background: var(--g-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ---------- Farbwahl in den Einstellungen ---------- */
+@media (max-width: 767px) { .theme-seg { display: flex; } .theme-seg button { flex: 1 0 auto; padding: 7px 6px; } }
+.glass-pick { margin-top: 14px; }
+.glass-colors { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.glass-colors button { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 2px solid var(--line); background: var(--c); }
+.glass-colors button.on { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 4px var(--ink); }
+.glass-own { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 15px; }
+.glass-own input { width: 56px; height: 44px; padding: 4px; flex: none; cursor: pointer; }

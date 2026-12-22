@@ -11,14 +11,16 @@ export const json = (body: unknown, status = 200, extra: Record<string, string> 
 const serviceKey = () => Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_SECRET_KEY') || '';
 export const admin = (): SupabaseClient => createClient(Deno.env.get('SUPABASE_URL')!, serviceKey(), { auth: { persistSession: false } });
 
-/** Prüft den Login (JWT) aus dem Authorization-Header. Optional nur eine erlaubte E-Mail. */
+/** Prüft den Login (JWT) aus dem Authorization-Header. Nur der Besitzer darf: Ein fremdes Konto im selben Projekt
+ *  käme sonst über die Funktion an den iCloud-Kalender. Dafür muss OWNER_USER_ID (oder OWNER_EMAIL) gesetzt sein. */
 export async function requireUser(req: Request) {
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!token) throw Object.assign(new Error('Nicht angemeldet'), { status: 401 });
   const { data, error } = await admin().auth.getUser(token);
   if (error || !data.user) throw Object.assign(new Error('Login ungültig'), { status: 401 });
-  const owner = Deno.env.get('OWNER_EMAIL');
-  if (owner && data.user.email?.toLowerCase() !== owner.toLowerCase()) throw Object.assign(new Error('Kein Zugriff'), { status: 403 });
+  const ownerId = Deno.env.get('OWNER_USER_ID'), owner = Deno.env.get('OWNER_EMAIL');
+  if (!ownerId && !owner) throw Object.assign(new Error('Secret OWNER_USER_ID fehlt'), { status: 500 });
+  if ((ownerId && data.user.id !== ownerId) || (owner && data.user.email?.toLowerCase() !== owner.toLowerCase())) throw Object.assign(new Error('Kein Zugriff'), { status: 403 });
   return data.user;
 }
 

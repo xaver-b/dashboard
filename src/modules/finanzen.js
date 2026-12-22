@@ -1,6 +1,8 @@
 // fin-core (mit Chart.js) wird erst geladen, wenn man Finanzen öffnet → App startet schneller
 import './fin.css';
-import { getDoc, putDoc, onChange } from '../lib/store.js';
+import { getDoc, onChange } from '../lib/store.js';
+import { docSession } from '../lib/docsession.js';
+import { finBalance } from '../lib/finance.js';
 import { toast } from '../lib/ui.js';
 import { onTheme } from '../lib/theme.js';
 import { detectLegacy } from '../lib/importer.js';
@@ -8,13 +10,6 @@ import { detectLegacy } from '../lib/importer.js';
 const clone = o => JSON.parse(JSON.stringify(o));
 const eur = v => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(v);
 
-/** Gesamtstand (Bank + Bar) aus dem FINANZEN-Datenstand */
-export function finBalance(s) {
-  if (!s || !s.setup) return null;
-  let b = (+s.setup.bankStart || 0) + (+s.setup.cashStart || 0);
-  for (const t of s.tx || []) b += t.type === 'income' || t.type === 'correction' ? +t.amount : t.type === 'expense' ? -t.amount : 0;
-  return Math.round(b * 100) / 100;
-}
 
 export default {
   id: 'finanzen', title: 'Finanzen', icon: '💶',
@@ -22,13 +17,17 @@ export default {
     const banner = document.createElement('div');
     const host = document.createElement('div');
     root.append(banner, host);
+    const doc = docSession('finanzen');
     const api = {
-      load: () => { const d = getDoc('finanzen'); return d ? clone(d) : null; },
-      save: s => { putDoc('finanzen', clone(s)); paintBanner(); },
+      load: doc.load,
+      save: s => { doc.save(s); paintBanner(); },
       toast, onTheme, firstRun: false,
       onImported: () => paintBanner()
     };
-    let core = null, alive = true;
+    let core = null, alive = true, stale = false;
+    // Änderung vom anderen Gerät, während ein Blatt offen ist: nach dem Schließen neu laden
+    const refresh = () => { if (!core || !stale || core.isBusy()) return; stale = false; core.reload(); paintBanner(); };
+    root.addEventListener('click', () => { if (stale) setTimeout(refresh, 400); });
 
     function paintBanner() {
       const has = getDoc('finanzen');
@@ -52,7 +51,7 @@ export default {
       if (params.get('neu')) setTimeout(() => core && core.openNew(), 200);
     }).catch(e => { host.innerHTML = '<p class="muted">Finanzen konnten nicht geladen werden: ' + e.message + '</p>'; });
 
-    const off = onChange((t, src) => { if (core && t === 'docs' && src === 'remote' && !core.isBusy()) { core.reload(); paintBanner(); } });
+    const off = onChange((t, src) => { if (core && t === 'docs' && src === 'remote') { stale = true; refresh(); } });
     return () => { alive = false; off(); core && core.destroy(); };
   }
 };

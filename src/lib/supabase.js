@@ -1,4 +1,3 @@
-import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { ls } from './util.js';
 
@@ -10,17 +9,23 @@ export function getConfig() {
 export const isConfigured = () => { const c = getConfig(); return !!(c.url && c.key); };
 
 let client = null;
+/** Supabase-Client (Promise). Die Bibliothek wird erst nach dem ersten Zeichnen geladen, damit die App schneller startet. */
 export function sb() {
-  if (!client) {
+  client ||= import('@supabase/supabase-js').then(({ createClient }) => {
     const c = getConfig();
-    client = createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'dash:auth' } });
-  }
+    return createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'dash:auth' } });
+  }).catch(e => { client = null; throw e; });
   return client;
+}
+/** Gespeicherter Login auf diesem Gerät: Nutzer-ID, '' (unbekannt) oder null (nicht angemeldet) */
+export function savedUser() {
+  const s = ls.get('dash:auth', null);
+  return s ? s.user?.id || '' : null;
 }
 
 /** Ruft eine Edge Function mit dem Login des Nutzers auf. */
 export async function callFunction(name, body) {
-  const { data, error } = await sb().functions.invoke(name, { body });
+  const { data, error } = await (await sb()).functions.invoke(name, { body });
   if (error) {
     let msg = error.message;
     try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {}

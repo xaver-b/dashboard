@@ -25,10 +25,13 @@ export default {
       const first = new Date(d.getFullYear(), d.getMonth(), 1), s = startOfWeek(first);
       return [isoDate(s), isoDate(addDays(s, 41))];
     }
+    let turn = 0;
     function fetch() {
-      const [a, b] = range();
-      st.loading = true; paint();
-      loadEvents(a, b, r => { if (!alive) return; st.events = r.events || []; st.calendars = r.calendars || st.calendars; st.error = r.error || null; st.loading = !!r.fromCache && !r.error; paint(); });
+      const [a, b] = range(), my = ++turn;
+      st.loading = true;
+      let sync = true;
+      loadEvents(a, b, r => { if (!alive || my !== turn) return; st.events = r.events || []; st.calendars = r.calendars || st.calendars; st.error = r.error || null; st.loading = !!r.fromCache && !r.error; if (!sync) paint(); });
+      sync = false; paint(); // gespeicherte Termine sind hier schon da: einmal zeichnen statt zweimal
     }
     const calColor = href => (st.calendars.find(c => c.href === href) || {}).color || 'var(--accent)';
     const showLessons = () => getDoc('cal_show_lessons', true) !== false;
@@ -142,7 +145,7 @@ export default {
       const s = sheet(e.title, `<div class="list">
         <div class="item"><span>🕒</span><div class="main"><span class="t">${esc(when)}</span></div></div>
         ${e.location ? `<div class="item"><span>📍</span><div class="main"><span class="t">${esc(e.location)}</span></div></div>` : ''}
-        ${cal ? `<div class="item"><span style="color:${cal.color || 'var(--accent)'}">●</span><div class="main"><span class="t">${esc(cal.name)}</span></div></div>` : ''}
+        ${cal ? `<div class="item"><span style="color:${esc(cal.color || 'var(--accent)')}">●</span><div class="main"><span class="t">${esc(cal.name)}</span></div></div>` : ''}
         ${e.exam ? `<div class="item"><span>📝</span><div class="main"><span class="t">Aus „Stundenplan & Klausuren“</span></div></div>` : ''}
         ${e.notes ? `<div class="item"><span>🗒️</span><div class="main"><span class="t" style="white-space:pre-wrap;font-weight:400">${esc(e.notes)}</span></div></div>` : ''}
       </div>${e.href ? `<div class="btn-row"><button class="btn ghost" data-del>Termin löschen</button></div>` : ''}`);

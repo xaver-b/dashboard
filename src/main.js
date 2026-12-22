@@ -1,18 +1,22 @@
 import './app.css';
-import { $, $$, esc, ls, compactMQ } from './lib/util.js';
+import { $, $$, esc, ls, today } from './lib/util.js';
 import { toast, closeAllSheets } from './lib/ui.js';
-import { openVoice } from './lib/voice.js';
+import './lib/install.js';
 import { clearImages } from './lib/wardrobe-img.js';
 import { syncPendingExams } from './lib/examcal.js';
-import { sb, isConfigured, getConfig } from './lib/supabase.js';
+import { refreshEvents } from './lib/calendar.js';
+import { sb, isConfigured, getConfig, savedUser } from './lib/supabase.js';
 import { initStore, sync, syncIfDue, onChange, status, clearStore } from './lib/store.js';
-import { applyTheme, currentTheme, isDark, setThemePref, onTheme } from './lib/theme.js';
+import { applyTheme, currentTheme, setThemePref, onTheme } from './lib/theme.js';
 import { ICONS, NAV_LABELS, RICH_EXTRA, positionNavIndicator, wireNavIndicator } from './lib/nav.js';
-import { MODULES, TABBAR } from './modules/index.js';
+import { MODULES, TABBAR, preloadModules } from './modules/index.js';
 
 applyTheme();
 const app = $('#app');
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
+let voice = null; // schon geladen: direkt öffnen, damit das Mikrofon noch zum Antippen zählt (iPhone)
+const loadVoice = () => import('./lib/voice.js').then(m => voice = m);
+const openVoice = opt => voice ? voice.openVoice(opt) : loadVoice().then(m => m.openVoice(opt)).catch(() => toast('Konnte nicht geladen werden. Bitte die App neu öffnen.'));
 
 // ---------- Service Worker (offline + Windows-Widget) ----------
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
@@ -54,10 +58,10 @@ function renderLogin() {
   $('#login').onsubmit = async e => {
     e.preventDefault();
     const btn = $('#l-go'), err = $('#l-err'); btn.disabled = true; err.classList.add('hidden');
-    const { error } = await sb().auth.signInWithPassword({ email: $('#l-mail').value.trim(), password: $('#l-pw').value });
+    const { data, error } = await sb().then(c => c.auth.signInWithPassword({ email: $('#l-mail').value.trim(), password: $('#l-pw').value })).catch(e => ({ error: e }));
     btn.disabled = false;
     if (error) { err.textContent = error.message === 'Invalid login credentials' ? 'E-Mail oder Passwort falsch.' : error.message; err.classList.remove('hidden'); return; }
-    start();
+    start(data.user.id);
   };
 }
 
@@ -83,9 +87,10 @@ function renderShell() {
     <main class="content" id="view"></main>
   </div>`;
   const tg = $('#theme-tg');
-  // Zyklus Hell -> Warm -> Dunkel -> Hell; das Icon zeigt das nächste Design
+  // Zyklus Hell -> Warm -> Dunkel -> Glas -> Hell; das Icon zeigt das nächste Design
+  const DROP = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4 6 7 6 10.2a6 6 0 0 1-12 0C6 10.5 8.5 7.5 12 3.5z"/><path d="M9.2 14a2.9 2.9 0 0 0 2.6 2.8"/></svg>';
   const CUP = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10h12v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z"/><path d="M16.5 11.5h1.5a2.5 2.5 0 0 1 0 5h-1.5M8 3.5c-.8 1 .8 1.8 0 3M12 3.5c-.8 1 .8 1.8 0 3"/></svg>';
-  const NEXT = { light: ['warm', CUP, 'Warm'], warm: ['dark', ICONS.moon, 'Dunkel'], dark: ['light', ICONS.sun, 'Hell'] };
+  const NEXT = { light: ['warm', CUP, 'Warm'], warm: ['dark', ICONS.moon, 'Dunkel'], dark: ['glass', DROP, 'Glas'], glass: ['light', ICONS.sun, 'Hell'] };
   const paintTheme = () => {
     const [, icon, name] = NEXT[currentTheme()] || NEXT.light;
     tg.innerHTML = icon; tg.title = `Design: ${name}`; tg.setAttribute('aria-label', `Zu Design ${name} wechseln`);
@@ -94,8 +99,18 @@ function renderShell() {
   onTheme(paintTheme); paintTheme();
   $('#talk').onclick = () => openVoice({ auto: true });
   document.addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) { e.preventDefault(); openVoice(); } });
-  $('#sync').onclick = () => sync().then(() => toast(status.state === 'ok' ? 'Synchronisiert' : status.error || 'Offline – wird später hochgeladen'));
-  onChange(t => { if (t === '_status') paintSync(); });
+  $('#sync').onclick = () => {
+    document.activeElement?.blur?.(); // solange ein Feld aktiv ist, wird nichts heruntergeladen
+    refreshEvents();
+    sync().then(() => toast(status.state === 'ok' ? 'Synchronisiert' : status.error || (status.state === 'offline' ? 'Offline – wird später hochgeladen' : 'Wird gleich synchronisiert')));
+  };
+  let warned = false;
+  onChange(t => {
+    if (t !== '_status') return;
+    paintSync();
+    if (status.full && !warned) { warned = true; toast('Der Speicher auf diesem Gerät ist voll. Bitte online bleiben, bis alles synchron ist.'); }
+    if (!status.full) warned = false;
+  });
   paintSync();
   window.addEventListener('hashchange', route);
   window.addEventListener('hashchange', positionNavIndicator); // läuft nach route(): Pille zum aktiven Link schieben
@@ -156,19 +171,46 @@ function route() {
   view.addEventListener('animationend', () => view.classList.remove('pg-in', 'fwd', 'back'), { once: true });
 }
 
-async function start() {
-  initStore({ demo: DEMO });
+// ---------- Nach längerer Pause auffrischen ----------
+// Die installierte App bleibt oft tagelang offen. Ohne das stünde morgens noch „Heute“ von gestern mit altem Wetter da.
+function wireRefresh() {
+  let day = today(), seenAt = Date.now();
+  const check = () => {
+    if (document.hidden) return;
+    const away = Date.now() - seenAt; seenAt = Date.now();
+    const newDay = day !== today();
+    if (!newDay && !(away > 15 * 60e3 && currentId === 'heute')) return;
+    if (!['heute', 'kalender', 'todos', 'stundenplan', 'habits', 'schrank'].includes(currentId)) { day = today(); return; }
+    const el = document.activeElement;
+    if (document.querySelector('.sheet-bg, .hm-editing') || /INPUT|TEXTAREA|SELECT/.test(el?.tagName)) return; // nicht mitten in einer Eingabe
+    day = today(); route();
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) seenAt = Date.now(); else check(); });
+  setInterval(check, 60000);
+}
+
+function start(user = null) {
+  initStore({ demo: DEMO, user });
   renderShell();
+  wireRefresh();
   syncIfDue().then(() => setTimeout(syncPendingExams, 3000));
+  // Übrige Bereiche im Hintergrund laden, wenn die Startseite steht: Wechsel gehen dann ohne Warten
+  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { preloadModules(); loadVoice().catch(() => {}); }), 1200);
 }
 
 async function boot() {
   if (DEMO) return start();
   if (!isConfigured()) return renderSetup();
-  let session = null;
-  try { session = (await sb().auth.getSession()).data.session; } catch {}
-  // Offline: mit dem gespeicherten Login trotzdem starten (Daten liegen lokal)
-  if (session || (!navigator.onLine && localStorage.getItem('dash:auth'))) start(); else renderLogin();
-  sb().auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') { clearStore(); clearImages().catch(() => {}); location.hash = ''; location.reload(); } });
+  // Mit gespeichertem Login sofort starten (Daten liegen lokal), ohne auf das Netz zu warten.
+  // Ist der Login abgelaufen, meldet Supabase gleich SIGNED_OUT und es erscheint die Anmeldung.
+  const user = savedUser();
+  if (user != null) start(user || null); else renderLogin();
+  (await sb()).auth.onAuthStateChange(ev => {
+    if (ev !== 'SIGNED_OUT') return;
+    // Nur beim bewussten Abmelden die lokalen Daten löschen. Läuft bloß der Login ab, bleiben sie (samt noch nicht
+    // hochgeladener Änderungen) und sind nach dem Anmelden wieder da.
+    if (ls.get('dash:logout')) { ls.del('dash:logout'); clearStore(); clearImages().catch(() => {}); }
+    location.hash = ''; location.reload();
+  });
 }
 boot();
