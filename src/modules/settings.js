@@ -135,7 +135,7 @@ export default {
         <div class="btn-row"><button class="btn ghost" data-logout>Abmelden</button></div></div>
 
       <div class="card"><div class="card-h"><h2>Backup</h2></div>
-        <p class="muted" style="margin:0">Sichert alle Einträge in einer Datei. ${lastBackup() ? `Zuletzt am ${esc(new Date(lastBackup() + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }))}.` : 'Du hast noch keins.'} Einmal im Monat erinnert dich die Startseite daran.</p>
+        <p class="muted" style="margin:0">Sichert alle Einträge in einer Datei. ${lastBackup() ? `Zuletzt am ${esc(new Date(lastBackup() + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }))}.` : 'Du hast noch keins.'} Es reicht, das auf einem Gerät zu machen.</p>
         <p class="small">Die Datei ist nicht verschlüsselt. Heb sie nur dort auf, wo niemand sonst hinkommt.</p>
         <div class="btn-row"><button class="btn ghost" data-restore>Zurückholen</button><button class="btn" data-export>Jetzt sichern</button></div><input type="file" id="st-bk" accept=".json,application/json" hidden></div>
       </div>`;
