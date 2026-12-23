@@ -193,3 +193,9 @@
 @media (prefers-reduced-motion:reduce){
 .fin *,.fin *::before,.fin *::after{animation:none!important;transition:none!important}
 }
+
+/* Auge zum Ein- und Ausblenden */
+.fin .hero{position:relative}
+.fin .hero-eye{position:absolute;top:-10px;right:-12px;z-index:1;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:var(--head-ink-2);cursor:pointer}
+.fin .hero-top{padding-right:36px}
+@media (min-width:768px){.fin .hero>div:last-child{padding-top:32px}}

@@ -156,3 +156,7 @@
 
 .hm .hm-backup { align-items: center; flex-wrap: wrap; margin-bottom: 14px; cursor: default; padding-block: 12px; }
 .hm-backup-b { display: flex; gap: 8px; }
+
+.hm-kpi-w { position: relative; display: grid; min-width: 0; }
+.hm-kpi-w .hm-kpi { min-width: 0; }
+.hm .hm-eye { position: absolute; top: 6px; right: 8px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; }

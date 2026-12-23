@@ -9,6 +9,7 @@ import { backupHint, saveBackup, snoozeBackup } from '../lib/backup.js';
 import { upcomingExams, editExam, lessonsOn, periodTimes } from './schedule.js';
 import { vData, myCodes, entries as vEntries, kindOf, KIND, hours as vHours } from '../lib/vertretung.js';
 import { habitsActive, habitRow, toggleHabit, isDone, journalQs } from './habits.js';
+import { MASK, balanceHidden, toggleBalance, eyeIcon, eyeLabel } from '../lib/balance-eye.js';
 import { finBalance } from '../lib/finance.js';
 import { fitState } from '../lib/fitness-data.js';
 import { nextTraining, daySlot, weekInfo } from '../lib/fitness.js';
@@ -112,7 +113,7 @@ export default {
         ${ex ? tile(2, '#/stundenplan?tab=klausuren', 'Nächste Klausur', n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${n}<small> Tage</small>`, `${esc(ex.subject || ex.kind || 'Klausur')} · ${esc(fmtDate(ex.date))}`)
           : `<button class="hm-kpi" data-newexam><span class="hm-kpi-l">Nächste Klausur</span><b class="hm-kpi-v">–</b><span class="hm-kpi-c">Klausur eintragen</span></button>`}
         ${tile(3, '#/abi', 'Abi-Schnitt', abiNote ?? '–', abi?.punkte != null ? `${abi.punkte} Punkte` : 'noch keine Noten')}
-        ${tile(4, '#/finanzen', 'Kontostand', bal != null ? esc(eur(bal)) : '–', bal != null ? 'alle Konten zusammen' : 'nicht eingerichtet')}
+        <div class="hm-kpi-w">${tile(4, '#/finanzen', 'Kontostand', bal == null ? '–' : balanceHidden() ? MASK : esc(eur(bal)), bal != null ? 'alle Konten zusammen' : 'nicht eingerichtet')}${bal != null ? `<button class="hm-eye" data-eye aria-label="${eyeLabel()}" title="${eyeLabel()}">${eyeIcon()}</button>` : ''}</div>
       </section>`;
     }
 
@@ -391,7 +392,8 @@ export default {
     }
     root.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.hasAttribute('data-wedit')) setEditing(true);
+      if (b.hasAttribute('data-eye')) { toggleBalance(); paint(); }
+      else if (b.hasAttribute('data-wedit')) setEditing(true);
       else if (b.hasAttribute('data-wdone')) setEditing(false);
       else if (b.hasAttribute('data-wreset')) { resetLayout(mode()); toast('Startseite zurückgesetzt'); }
       else if (b.dataset.wrm) { const id = b.dataset.wrm, w = b.closest('.hm-w'); const done = () => saveLayout(mode(), getLayout(mode()).order.filter(x => x !== id)); if (w && !reduce()) { w.classList.add('out'); setTimeout(done, 180); } else done(); }
