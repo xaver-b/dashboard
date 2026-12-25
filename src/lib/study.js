@@ -40,11 +40,12 @@ function group(list, n) {
 export function studyPlan({ themes, from, exam, min, days = [0, 1, 2, 3, 4, 5, 6], half = () => false }) {
   if (!themes.length) return [];
   const D = [];
-  for (let d = from; d < exam && D.length < 120; d = shift(d, 1)) if (days.includes(weekday(d))) {
+  for (let d = from; d < exam && D.length < 1000; d = shift(d, 1)) if (days.includes(weekday(d))) {
     const m = half(d) ? Math.max(10, Math.round(min / 10) * 5) : min;
     D.push({ date: d, min: m, n: Math.max(1, Math.floor(m / 30)), items: [] });
   }
   if (!D.length) return [];
+  D.splice(0, D.length - 120); // Prüfung weit weg: die letzten 120 Lerntage davor
   const add = (day, ts, part) => {
     const m = day.min / day.n, same = day.items.find(x => x.part === part && x.ts.join('|') === ts.join('|'));
     if (same) same.min += m; else day.items.push({ ts, part, min: m });
@@ -62,12 +63,13 @@ export function studyPlan({ themes, from, exam, min, days = [0, 1, 2, 3, 4, 5, 6
   }
   const queue = units.flatMap((u, i) => Array.from({ length: quota[i] }, (_, k) => ({ u, end: k === quota[i] - 1 })));
   const pool = themes.filter(t => t.known).map(t => ({ ts: [t.t], w: t.w, at: -9, seen: 0 })); // fertig gelernt
-  let budget = reviews + pool.length, wasReview = false;
+  let budget = reviews + pool.length, wasReview = false, slots = N;
   work.forEach((day, i) => {
     const used = new Set(); let reviewed = 0;
     for (let b = 0; b < day.n; b++) {
+      const room = slots-- > queue.length; // bleibt nach einer Wiederholung noch Platz für alles Neue?
       const due = pool.filter(p => !p.seen && p.at <= i - 2 && !used.has(p)).sort((a, c) => c.w - a.w || a.at - c.at)[0];
-      if (queue.length && !(due && budget > 0 && !reviewed && (day.n > 1 ? b === day.n - 1 : !wasReview))) {
+      if (queue.length && !(due && room && budget > 0 && !reviewed && (day.n > 1 ? b === day.n - 1 : !wasReview))) {
         const { u, end } = queue.shift(); add(day, u.ts, 'neu'); wasReview = false;
         if (end) { const p = { ...u, at: i, seen: 0 }; pool.push(p); used.add(p); }
         continue;

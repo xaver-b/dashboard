@@ -51,3 +51,15 @@ test('Kein Lerntag, keine Themen, langer Zeitraum', () => {
   assert.equal(shift('2027-03-27', 2), '2027-03-29');
   assert.equal(itemTitle({ ts: ['A', 'B'], part: 'neu' }), 'A + B lernen');
 });
+
+test('Neu verteilen: Bekanntes nimmt neuen Themen nie den Platz weg', () => {
+  for (let neu = 1; neu <= 6; neu++) for (let alt = 1; alt <= 5; alt++) for (let days = 2; days <= 12; days++) for (const min of [20, 30, 60, 90]) {
+    const themes = [...Array.from({ length: alt }, (_, i) => ({ t: 'alt' + i, w: 1 + i % 3, known: true })), ...Array.from({ length: neu }, (_, i) => ({ t: 'neu' + i, w: 1 + i % 3 }))];
+    const p = studyPlan({ from: '2027-01-04', exam: shift('2027-01-04', days), min, themes }), learnt = new Set(flat(p).filter(x => x.part === 'neu').flatMap(x => x.ts));
+    for (let i = 0; i < neu; i++) assert.ok(learnt.has('neu' + i), `${neu} neu, ${alt} alt, ${days} Tage, ${min} Min: neu${i} fehlt`);
+  }
+});
+test('Prüfung weit weg: der Plan endet am Tag davor, nicht mittendrin', () => {
+  const p = studyPlan({ from: '2027-01-01', exam: '2027-07-01', min: 30, themes: T(2, 2) });
+  assert.equal(p.at(-1).date, '2027-06-30'); assert.equal(p.at(-1).items[0].part, 'alles'); assert.ok(p.length <= 120);
+});
