@@ -27,6 +27,7 @@ export function initStore({ demo = false, user = null } = {}) {
   localOnly = demo;
   // Meldet sich ein anderes Konto an, dürfen sich die Daten nicht mischen
   if (user) { const prev = ls.get('dash:uid', null); if (prev && prev !== user) clearStore(); ls.set('dash:uid', user); }
+  ver = ls.get(VER); touched.clear();
   outbox = ls.get('dash:outbox', {}) || {};
   bases = ls.get('dash:base', {}) || {};
   cursors = ls.get('dash:cursors', {}) || {}; savedCursors = { ...cursors };
@@ -37,14 +38,19 @@ export function initStore({ demo = false, user = null } = {}) {
   }
   dropUnread();
   status.last = ls.get('dash:lastsync', null);
+  // Beim Verlassen speichern: Was andere Bereiche erst danach ablegen (z. B. eine offene Notiz), schreibt queue() sofort
+  const leave = () => { leaving = true; persistNow(); }, back = () => { leaving = false; };
+  window.addEventListener('pagehide', leave); window.addEventListener('pageshow', back);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' ? back() : leave());
+  window.addEventListener('storage', e => { if (e.key === VER) adopt(); });
   if (!demo) {
     // Herunterladen bei jedem Öffnen, bei offener App alle 2 Stunden; Hochladen passiert nach Änderungen (3 s Pause) und beim Verlassen.
     window.addEventListener('online', () => syncIfDue());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') syncOnOpen();
-      else { persistNow(); if (pendingCount()) upload(); }
+      else if (pendingCount()) upload();
     });
-    window.addEventListener('pagehide', () => { persistNow(); if (pendingCount()) upload(); });
+    window.addEventListener('pagehide', () => { if (pendingCount()) upload(); });
     setInterval(() => { if (document.visibilityState === 'visible') syncIfDue(); }, 60000);
     document.addEventListener('focusout', () => setTimeout(flushDeferred, 60));
   }
@@ -53,8 +59,9 @@ export function initStore({ demo = false, user = null } = {}) {
 export function clearStore() {
   forgetKey();
   for (const t of TABLES) { ls.del(keyRows(t)); rows[t] = new Map(); }
-  outbox = {}; bases = {}; cursors = {}; savedCursors = {}; dirty.clear();
-  for (const k of ['dash:outbox', 'dash:base', 'dash:cursors', 'dash:lastsync', 'dash:uid', 'dash:f1:at', 'dash:subs:at', DONE, ...CACHES]) ls.del(k);
+  outbox = {}; bases = {}; cursors = {}; savedCursors = {}; dirty.clear(); touched.clear();
+  for (const k of ['dash:outbox', 'dash:base', 'dash:cursors', 'dash:lastsync', 'dash:uid', 'dash:f1:at', 'dash:subs:at', DONE, 'dash:cal:lastcal', 'nt:collapsed', 'dash:fit:draft', ...CACHES]) ls.del(k);
+  globalThis.caches?.delete('weather').catch(() => {});
 }
 
 // ---------- Verschlüsselung (crypt.js) ----------
@@ -72,11 +79,11 @@ function dropUnread() {
   for (const t of TABLES) for (const [id, r] of rows[t]) {
     const k = t + '|' + id;
     if (!isEnc(r.data) && !isEnc(bases[k]?.data)) continue;
-    rows[t].delete(id); delete outbox[k]; delete bases[k]; bad.add(t); save(t);
+    rows[t].delete(id); delete outbox[k]; delete bases[k]; bad.add(t); save(t, id);
   }
   if (bad.size) { reload(bad); persistNow(); }
 }
-function setMeta(r) { rows.docs.set('crypt', r); save('docs'); persistNow(); }
+function setMeta(r) { rows.docs.set('crypt', r); save('docs', 'crypt'); persistNow(); }
 const one = async q => { const { data, error } = await q; if (error) throw new Error(/duplicate|unique/i.test(error.message) ? 'Die Verschlüsselung ist schon eingerichtet. Synchronisiere und gib dort dein Passwort ein.' : error.message); if (!data?.length) throw new Error('Der Server hat nichts gespeichert'); return data[0]; };
 /** Verschlüsselung einschalten und alles auf dem Server umwandeln */
 export async function startCrypt(password, code) {
@@ -127,7 +134,27 @@ async function encryptRest() {
 // Reihenfolge: erst die Einträge, dann Warteschlange und Lesezeichen. So zeigt ein Lesezeichen nie auf Daten, die lokal fehlen.
 const CACHES = ['dash:weather']; // kommt jederzeit neu aus dem Netz
 const dirty = new Set();
-let metaDirty = false, savedCursors = {};
+let metaDirty = false, savedCursors = {}, leaving = false;
+// Zwei Fenster auf einem Gerät: VER ändert sich bei jedem Speichern. Hat das andere Fenster seit unserem letzten Lesen gespeichert,
+// wird erst dessen Stand übernommen. touched = hier geänderte, noch nicht gespeicherte Einträge, die behalten wir.
+const VER = 'dash:ver', touched = new Set();
+let ver = null;
+function adopt() {
+  const now = ls.get(VER); if (now === ver) return;
+  ver = now;
+  const take = (key, mine) => { const o = ls.get(key, {}) || {}; for (const k of touched) if (k in mine) o[k] = mine[k]; else delete o[k]; return o; };
+  outbox = take('dash:outbox', outbox); bases = take('dash:base', bases);
+  const cur = ls.get('dash:cursors', {}) || {}, changed = [];
+  for (const t of TABLES) {
+    if (!cur[t]) delete cursors[t]; else if (!cursors[t] || cur[t] > cursors[t]) cursors[t] = cur[t];
+    const next = new Map((ls.get(keyRows(t), []) || []).filter(r => !r.deleted || outbox[t + '|' + r.id]).map(r => [r.id, r]));
+    for (const k of touched) if (k.startsWith(t + '|')) { const id = k.slice(t.length + 1), r = rows[t].get(id); if (r) next.set(id, r); else next.delete(id); }
+    if (JSON.stringify([...next.values()]) !== JSON.stringify([...rows[t].values()])) changed.push(t);
+    rows[t] = next;
+  }
+  savedCursors = { ...cur }; status.last = ls.get('dash:lastsync', status.last);
+  for (const t of changed) emit(t, 'remote');
+}
 function write(k, v) {
   if (ls.set(k, v)) return true;
   CACHES.forEach(ls.del); // Speicher voll: Zwischenspeicher opfern und noch einmal versuchen
@@ -135,17 +162,19 @@ function write(k, v) {
 }
 export function persistNow() {
   if (!dirty.size && !metaDirty) return; // nichts geändert (ein zweites offenes Fenster soll nichts überschreiben)
+  adopt();
   let ok = true;
   for (const t of [...dirty]) if (write(keyRows(t), [...rows[t].values()])) dirty.delete(t); else ok = false;
   if (!write('dash:base', bases)) ok = false;
   if (!write('dash:outbox', outbox)) ok = false;
   for (const t of TABLES) if (!dirty.has(t) && cursors[t]) savedCursors[t] = cursors[t];
   ls.set('dash:cursors', savedCursors);
-  metaDirty = !ok;
+  metaDirty = !ok; if (ok) touched.clear();
+  ls.set(VER, ver = uid());
   if (status.full === ok) { status.full = !ok; emit('_status', 'status'); }
 }
 const persistSoon = debounce(persistNow, 150);
-function save(t) { dirty.add(t); metaDirty = true; persistSoon(); }
+function save(t, ...ids) { dirty.add(t); for (const id of ids) touched.add(t + '|' + id); metaDirty = true; persistSoon(); }
 
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 const rawEmit = (table, source) => listeners.forEach(fn => { try { fn(table, source); } catch (e) { console.error(e); } });
@@ -216,10 +245,11 @@ function queue(table, id, old) {
   const k = table + '|' + id;
   if (!(k in outbox)) bases[k] = old ? { data: old.data, deleted: !!old.deleted, updated_at: old.updated_at } : null;
   outbox[k] = Date.now() + ++rev / 1000; // auch nach einem Neustart eindeutig
-  save(table);
+  save(table, id);
+  if (leaving) persistNow();
   emit(table, 'local');
   if (!localOnly && !running && status.state !== 'pending' && status.state !== 'offline') setStatus('pending');
-  scheduleFlush();
+  if (leaving && !localOnly) upload(); else scheduleFlush();
 }
 const scheduleFlush = debounce(() => upload(), 3000);
 
@@ -304,15 +334,20 @@ async function flushPart(t, ids, snap) {
     await pressed();
     let changed = false;
     for (const r of theirs) { const x = resolve(t, r); if (x === 'wait') held.add(r.id); else if (x) changed = true; }
-    if (changed) { save(t); emit(t, 'remote'); }
+    save(t, ...theirs.map(r => r.id)); if (changed) emit(t, 'remote');
   }
-  for (const id of ids) if (!rows[t].has(id)) { delete outbox[key(id)]; delete bases[key(id)]; metaDirty = true; }
+  for (const id of ids) if (!rows[t].has(id)) { delete outbox[key(id)]; delete bases[key(id)]; touched.add(key(id)); metaDirty = true; }
   const sent = new Map(ids.filter(id => !held.has(id)).map(id => [id, rows[t].get(id)]).filter(([, r]) => r));
   if (!sent.size) return;
   const hide = !!cryptMeta(), out = await Promise.all([...sent.values()].map(async r => ({ id: r.id, data: hide && isSecret(t, r.id) ? await encode(t, r.id, r.data) : r.data, deleted: !!r.deleted })));
+  // Merken, was unterwegs ist: Kommt es an, aber die Antwort geht verloren, ist es beim nächsten Mal unser eigener Stand und kein fremder
+  for (const [id, r] of sent) bases[key(id)] = { updated_at: null, ...bases[key(id)], sent: sig(r) };
+  save(t, ...sent.keys()); persistNow();
   const done = await ask(db.from(t).upsert(out, { onConflict: 'user_id,id' }).select('id,updated_at'));
   for (const { id, updated_at } of done) {
     const k = key(id), r = sent.get(id); if (!r) continue;
+    touched.add(k);
+    if (!(k in outbox)) { delete bases[k]; continue; } // ein zweites Fenster war schneller
     if (outbox[k] !== snap[k]) { bases[k] = { data: r.data, deleted: !!r.deleted, updated_at }; continue; } // während des Hochladens weiter geändert
     delete outbox[k]; delete bases[k];
     if (r.deleted) rows[t].delete(id); else rows[t].set(id, { ...rows[t].get(id), updated_at });
@@ -320,10 +355,12 @@ async function flushPart(t, ids, snap) {
   save(t);
 }
 
+const sig = r => stable([!!r.deleted, r.data]);
 /** Fremde Änderung an einem Eintrag mit wartender eigener Änderung. true = Inhalt hier hat sich geändert, 'wait' = erst nach dem Tippen. */
 function resolve(t, theirs) {
   const k = t + '|' + theirs.id, base = bases[k], mine = rows[t].get(theirs.id);
   if (!mine || (base && base.deleted === !!theirs.deleted && stable(base.data) === stable(theirs.data))) { bases[k] = theirs; return false; }
+  if (base?.sent && base.sent === sig(theirs)) { bases[k] = theirs; return false; } // unser eigener Stand, nur die Antwort fehlte
   if (isEditing()) { wantMerge = true; return 'wait'; }
   let data = mine.data;
   if (mine.deleted) data = theirs.data;                 // hier gelöscht: bleibt gelöscht, der Server behält den neuesten Inhalt
@@ -370,7 +407,7 @@ async function pull() {
       else if (loc && stable(loc.data) === stable(r.data)) rows[t].set(r.id, { ...loc, updated_at: r.updated_at }); // gleicher Inhalt: kein Neuzeichnen
       else { rows[t].set(r.id, r); diff = true; }
     }
-    if (got[i].length) save(t);
+    if (got[i].length) save(t, ...got[i].map(r => r.id).filter(id => !outbox[t + '|' + id]));
     if (diff) changed.push(t);
   });
   persistNow();
@@ -389,16 +426,16 @@ export function importMissing(o) {
   if (!o || typeof o !== 'object' || !TABLES.some(t => Array.isArray(o[t]))) return null;
   let n = 0;
   for (const t of TABLES) {
-    let hit = false;
+    const hit = [];
     for (const r of Array.isArray(o[t]) ? o[t] : []) {
       if (!r || typeof r.id !== 'string' || !r.id || r.id.length > 200 || !r.data || typeof r.data !== 'object' || isEnc(r.data) || (t === 'docs' && ['crypt', 'backup'].includes(r.id))) continue;
       const old = rows[t].get(r.id); if (old && !old.deleted) continue;
       const k = t + '|' + r.id;
       if (!(k in outbox)) bases[k] = old ? { data: old.data, deleted: !!old.deleted, updated_at: old.updated_at } : null;
       rows[t].set(r.id, { id: r.id, data: r.data, deleted: false, updated_at: new Date().toISOString() });
-      outbox[k] = Date.now() + ++rev / 1000; hit = true; n++;
+      outbox[k] = Date.now() + ++rev / 1000; hit.push(r.id); n++;
     }
-    if (hit) { save(t); emit(t, 'local'); }
+    if (hit.length) { save(t, ...hit); emit(t, 'local'); }
   }
   if (n) { persistNow(); if (!localOnly) scheduleFlush(); }
   return n;

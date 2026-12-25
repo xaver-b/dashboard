@@ -8,7 +8,7 @@ registerHooks({
   resolve(s, ctx, next) { return s === './supabase.js' ? { url: 'data:text/javascript,export const sb = async () => globalThis.fakeSb', shortCircuit: true } : next(s, ctx); }
 });
 
-const db = {}; let clock = 0, failWrites = false, failUpdates = 0;
+const db = {}; let clock = 0, failWrites = false, failUpdates = 0, dropAnswer = false;
 // Wie in der Datenbank (005_verschluesselung.sql): Ist die Verschlüsselung eingerichtet, kommt Privates nur noch verschlüsselt an
 const guard = (t, r) => { if (isSecret(t, r.id) && db.docs?.has('crypt') && !isEnc(r.data)) throw new Error('Dieser Bereich ist verschlüsselt'); };
 globalThis.fakeSb = {
@@ -19,7 +19,9 @@ globalThis.fakeSb = {
       return { order: c => q(rows.sort((a, b) => a[c] < b[c] ? -1 : 1), act), limit: () => q(rows, act), select: () => q(rows, act), gt: (c, v) => w(r => r[c] > v), eq: (c, v) => w(r => r[c] === v), is: (c, v) => w(r => val(r, c) === v), in: (_, ids) => w(r => ids.includes(r.id)),
         then: f => { let data; try { data = structuredClone(act ? rows.map(act) : rows); } catch (e) { return f({ data: null, error: e }); } return f({ data, error: null }); } }; };
     return {
-      select: () => q([...T.values()]), upsert: list => q(list, store),
+      select: () => q([...T.values()]),
+      // dropAnswer: Der Server speichert, aber die Antwort kommt nicht mehr an (Funkloch, iPhone legt die App schlafen)
+      upsert: list => { if (dropAnswer) { list.forEach(store); return { select: async () => ({ data: null, error: new Error('Antwort verloren') }) }; } return q(list, store); },
       insert: r => q([r], x => { if (T.has(x.id)) throw new Error('duplicate key'); return store({ deleted: false, ...x }); }),
       update: p => q([...T.values()], r => { if (failUpdates && !--failUpdates) throw new Error('Netz weg'); return store({ ...r, ...p }); })
     };
@@ -34,12 +36,15 @@ globalThis.document = { addEventListener: noop, visibilityState: 'visible', body
 globalThis.window = { addEventListener: noop };
 globalThis.matchMedia = () => ({ matches: false });
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+// Verzögertes Speichern gehört zu dem Gerät, auf dem es ausgelöst wurde
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (fn, ms) => { const own = globalThis.localStorage; return realTimeout(() => { const now = globalThis.localStorage; globalThis.localStorage = own; try { fn(); } finally { globalThis.localStorage = now; } }, ms); };
 const realInterval = globalThis.setInterval; globalThis.setInterval = noop;
 
 const { isSecret, isEnc, newCode, unlock, SECRET_DOCS, SECRET_TABLES } = await import('./crypt.js');
 let n = 0;
-async function device() {
-  const store = new Storage(); globalThis.localStorage = store;
+async function device(store = new Storage()) {
+  globalThis.localStorage = store;
   const mod = await import('./store.js?d=' + ++n); mod.initStore();
   const on = fn => async (...a) => { globalThis.localStorage = store; return fn(...a); };
   const boot = async () => { globalThis.localStorage = store; const m = await import('./store.js?d=' + ++n); m.initStore(); return m; };
@@ -167,4 +172,38 @@ test('Beim Öffnen wird abgeglichen, aber nicht ständig', async () => {
   await m.syncOnOpen(); assert.equal(m.get('todos', 'auf1'), null); // vor Sekunden erst abgeglichen
   m.status.last = new Date(Date.now() - 5 * 60e3).toISOString();
   await m.syncOnOpen(); assert.equal(m.get('todos', 'auf1').title, 'vom anderen Gerät');
+});
+
+test('Antwort beim Hochladen verloren: der eigene Stand gilt nicht als fremde Änderung', async () => {
+  for (const t in db) delete db[t]; // leerer Server ohne Verschlüsselung
+  const a = await device(), lost = async () => { dropAnswer = true; await a.sync(); dropAnswer = false; };
+  await a.put('todos', 'v1', { title: 'x', done: false }); await a.put('notes', 'v2', { title: 'N', html: 'a' }); await a.put('docs', 'v3', { value: { tx: [{ id: '1' }] } }); await a.sync();
+  await a.put('todos', 'v1', { title: 'x', done: true }); await a.put('notes', 'v2', { title: 'N', html: 'ab' }); await a.put('docs', 'v3', { value: { tx: [{ id: '1' }, { id: 'falsch' }] } }); await lost();
+  assert.equal(db.todos.get('v1').data.done, true); assert.ok(a.pending() >= 3);
+  await a.put('todos', 'v1', { title: 'x', done: false }); await a.put('notes', 'v2', { title: 'N', html: 'abc' }); await a.put('docs', 'v3', { value: { tx: [{ id: '1' }] } }); await a.sync(); await a.sync();
+  assert.equal(a.get('todos', 'v1').done, false); assert.equal(db.todos.get('v1').data.done, false);
+  assert.deepEqual(a.list('notes').filter(x => /^N/.test(x.title)).map(x => x.html), ['abc']);
+  assert.deepEqual(a.get('docs', 'v3').value.tx.map(x => x.id), ['1']); assert.equal(a.pending(), 0);
+});
+test('Antwort verloren und danach hat ein anderes Gerät geändert: beides bleibt', async () => {
+  const a = await device(), b = await device();
+  await a.put('docs', 'v4', { value: { tx: [{ id: '1' }] } }); await a.sync(); await b.sync();
+  await a.put('docs', 'v4', { value: { tx: [{ id: '1' }, { id: 'a' }] } }); dropAnswer = true; await a.sync(); dropAnswer = false;
+  await b.sync(); await b.put('docs', 'v4', { value: { tx: [{ id: '1' }, { id: 'a' }, { id: 'b' }] } }); await b.sync(); await a.sync();
+  assert.deepEqual(a.get('docs', 'v4').value.tx.map(x => x.id).sort(), ['1', 'a', 'b']);
+});
+test('Zwei Fenster auf einem Gerät überschreiben sich nicht', async () => {
+  const s = new Storage(), a = await device(s), b = await device(s);
+  await a.put('todos', 'f1', { title: 'aus Fenster 1' }); await a.persist();
+  await b.put('todos', 'f2', { title: 'aus Fenster 2' }); await b.persist();
+  const ids = JSON.parse(s.getItem('dash:t:todos')).map(r => r.id); assert.ok(ids.includes('f1') && ids.includes('f2'), ids.join());
+  assert.deepEqual(Object.keys(JSON.parse(s.getItem('dash:outbox'))).sort(), ['todos|f1', 'todos|f2']);
+  assert.equal(b.get('todos', 'f1').title, 'aus Fenster 1');
+  await b.sync(); assert.equal(db.todos.get('f1').data.title, 'aus Fenster 1'); assert.equal(db.todos.get('f2').data.title, 'aus Fenster 2');
+  // Löschen und Ändern in verschiedenen Fenstern
+  await a.persist(); await a.put('todos', 'f3', { title: 'drei' }); await a.persist(); await b.put('todos', 'f4', { title: 'vier' }); await b.remove('todos', 'f2'); await b.persist();
+  await a.put('todos', 'f1', { title: 'geändert' }); await a.persist(); await a.sync();
+  assert.equal(db.todos.get('f2').deleted, true); assert.equal(db.todos.get('f1').data.title, 'geändert'); assert.equal(db.todos.get('f4').data.title, 'vier');
+  await b.persist(); await b.put('todos', 'f5', { title: 'fünf' }); await b.sync();
+  assert.equal(b.pending(), 0); assert.equal(b.get('todos', 'f1').title, 'geändert'); assert.equal(b.get('todos', 'f2'), null);
 });

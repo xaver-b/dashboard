@@ -105,7 +105,7 @@ function editHabit(id) {
     <div class="btn-row">${id ? '<button type="button" class="btn ghost" data-arch>Archivieren</button>' : ''}<button class="btn">Speichern</button></div></form>`);
   const f = s.el.querySelector('#hf');
   s.el.querySelectorAll('[data-em]').forEach(b => b.onclick = () => { f.emoji.value = b.dataset.em; });
-  f.onsubmit = e => { e.preventDefault(); put('habits', id || uid(), { ...h, name: f.name.value.trim(), emoji: f.emoji.value.trim() || '✅', order: h.order ?? Date.now() }); s.close(); };
+  f.onsubmit = e => { e.preventDefault(); if (!f.name.value.trim()) return toast('Trag einen Namen ein'); put('habits', id || uid(), { ...h, name: f.name.value.trim(), emoji: f.emoji.value.trim() || '✅', order: h.order ?? Date.now() }); s.close(); };
   const a = s.el.querySelector('[data-arch]');
   if (a) a.onclick = async () => { if (await confirmBox('Archivieren?', `„${h.name}“ wird ausgeblendet. Die bisherigen Haken bleiben gespeichert.`, 'Archivieren', false)) { put('habits', id, { ...h, archived: true }); s.close(); } };
 }
@@ -180,11 +180,10 @@ export default {
     });
     root.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.habit) toggleHabit(b.dataset.habit, b.dataset.hday);
+      if (b.dataset.habit) { if (typing) saveJournal(); toggleHabit(b.dataset.habit, b.dataset.hday); }
       else if (b.dataset.cyc) { const n = cyc + +b.dataset.cyc; if (n >= 0 && n <= currentCycle()) { cyc = n; paint(); } }
       else if (b.dataset.rate) { if (typing) saveJournal(); const j = get('journal', day) || {}; const r = +b.dataset.rate; put('journal', day, { ...j, date: day, rating: j.rating === r ? null : r }); }
       else if (b.dataset.dd) { if (typing) saveJournal(); const n = isoDate(addDays(parseDate(day), +b.dataset.dd)); if (n <= today()) { day = n; paint(); } }
-      else if (b.dataset.goto) { if (typing) saveJournal(); day = b.dataset.goto; paint(); }
       else if (b.hasAttribute('data-newh')) editHabit(null);
       else if (b.hasAttribute('data-manage')) {
         const s = sheet('Habits bearbeiten', `<div class="list">${habitsActive().map((h, i, arr) => `<div class="item"><span class="hb-em">${esc(h.emoji)}</span><span class="main"><span class="t">${esc(h.name)}</span></span>
@@ -201,8 +200,10 @@ export default {
       }
     });
     const off = onChange((t, src) => { if (['habits', 'habit_logs'].includes(t) || (t === 'journal' && (!typing || src === 'remote'))) { if (!typing) paint(); } });
+    // Seite wird verlassen oder neu geladen: nicht auf die Tipp-Pause warten
+    const leave = () => { if (typing) saveJournal(); }, onVis = () => { if (document.visibilityState === 'hidden') leave(); };
+    document.addEventListener('visibilitychange', onVis); window.addEventListener('pagehide', leave);
     paint();
-    void toast;
-    return () => { if (typing) saveJournal(); off(); };
+    return () => { leave(); off(); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pagehide', leave); };
   }
 };
