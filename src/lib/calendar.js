@@ -66,19 +66,6 @@ export async function exportCalendar() {
   return await deliver(`kalender-${isoDate(new Date())}.ics`, toIcs({ events, birthdays, exams, cals: ownCalendars() }), 'text/calendar') ? n : -1;
 }
 
-/** An welchen lokalen Tagen findet ein Termin statt? */
-export function eventDays(e) {
-  const days = [];
-  if (e.allDay) {
-    let d = parseDate(e.start); const end = parseDate(e.end);
-    do { days.push(isoDate(d)); d = addDays(d, 1); } while (d < end && days.length < 60);
-  } else {
-    const s = new Date(e.start), en = new Date(Math.max(new Date(e.end) - 1, s));
-    let d = new Date(s.getFullYear(), s.getMonth(), s.getDate());
-    while (d <= en && days.length < 60) { days.push(isoDate(d)); d = addDays(d, 1); }
-  }
-  return days;
-}
 export function eventsOn(events, day) {
   const from = parseDate(day), to = addDays(from, 1);
   const on = e => {

@@ -9,7 +9,6 @@ import './schedule.css';
 
 export { examCat, examColor, examTitle, EXAM_CATS };
 
-export const EXAM_KINDS = [...KLAUSUR_KINDS, ...TEST_KINDS];
 const DEFAULT_TIMES = [['08:00', '08:45'], ['08:45', '09:30'], ['09:50', '10:35'], ['10:35', '11:20'], ['11:35', '12:20'], ['12:20', '13:05'], ['13:15', '14:00'], ['14:00', '14:45'], ['14:45', '15:30'], ['15:30', '16:15'], ['16:15', '17:00']];
 const okTime = t => (/^\d{1,2}:\d\d$/.test(t) ? t : '');
 export const periodTimes = () => { const T = getDoc('schedule_times'); return Array.isArray(T) ? T.map(t => [okTime(t?.[0]), okTime(t?.[1])]) : DEFAULT_TIMES; };

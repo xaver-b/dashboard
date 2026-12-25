@@ -73,7 +73,6 @@
 .hm-tl-row:hover .hm-pill { transform: translateX(2px); }
 .hm-pill .t { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hm-pill .s { margin-left: auto; font-size: 13px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hm-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; }
 .hm-tl-row.past .hm-pill { opacity: .7; }
 .hm-tl-row.past .hm-tl-time { color: var(--ink-3); }
 .hm-tl-row.current .hm-pill { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--ring); }

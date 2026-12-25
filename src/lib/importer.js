@@ -17,8 +17,6 @@ export function detectLegacy() {
   try { const d = JSON.parse(raw(FIN_KEY)); if (validFin(d)) fin = d; } catch {}
   return { abi, fin };
 }
-export const hasAbi = () => !!getDoc('abi');
-export const hasFin = () => !!getDoc('finanzen');
 
 /** Akzeptiert den Text aus „Daten kopieren“ (Abi) bzw. eine Backup-Datei (FINANZEN). */
 export function parseAbi(text) { try { const d = JSON.parse(String(text).trim()); return validAbi(d) ? d : null; } catch { return null; } }

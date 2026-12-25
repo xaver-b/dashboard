@@ -3,16 +3,15 @@
 Der Code ist fertig. Ein paar Dinge kann nur **du** erledigen, weil sie deine Konten betreffen.
 Plane dafür etwa 45 Minuten ein. Arbeite die Schritte der Reihe nach ab und hake sie ab.
 
-> **Wichtig:** Passwörter und Tokens gibst du nur auf den Seiten von Supabase, Apple oder GitHub ein,
+> **Wichtig:** Passwörter und Tokens gibst du nur auf den Seiten von Supabase oder GitHub ein,
 > nie im Code und nie in einem Chat. Geheime Schlüssel liegen nur als „Secret“ auf dem Supabase-Server.
 
 ## Stand: Was schon erledigt ist
 
-- ✅ Schritt 1, 2, 4, 7 und 8 hat Claude erledigt: Supabase-Projekt `dashboard` (Ref `byfpgweisrjnhxixupkk`),
+- ✅ Alles ist eingerichtet und läuft. Du brauchst die Schritte nur, wenn du das Dashboard noch einmal neu aufsetzt. Bestehend: Supabase-Projekt `dashboard` (Ref `byfpgweisrjnhxixupkk`),
   Datenbank mit Row Level Security, Server-Funktionen `ical`, `news`, `push` und `vertretung`, App online unter
   **https://xaver-b.github.io/dashboard/**
-- ⬜ **Du musst noch:** Schritt 3 (Login anlegen, Registrierung sperren), Schritt 6 (Secrets),
-  danach Schritt 9 und 10. Überall, wo `DEINE_REF` steht, setzt du `byfpgweisrjnhxixupkk` ein.
+- Die Registrierung ist gesperrt, es kann sich also niemand sonst ein Konto anlegen. Überall, wo `DEINE_REF` steht, setzt du `byfpgweisrjnhxixupkk` ein.
 
 ---
 
@@ -72,7 +71,11 @@ Das Dashboard hat einen eigenen Kalender. Ein Passwort von Apple brauchst du nic
    |---|---|
    | `OWNER_USER_ID` | die User UID aus Schritt 3 |
    | `OWNER_EMAIL` | deine Dashboard-Login-E-Mail (zusätzliche Sicherung) |
-   | `TIMEZONE` | `Europe/Berlin` (optional, das ist der Standard) |
+   | `INFOPORTAL_EMAIL` | deine Anmelde-E-Mail beim Schülerportal (für den Vertretungsplan) |
+   | `INFOPORTAL_PASSWORD` | dein Passwort beim Schülerportal |
+
+   Der Zeitplan für Vertretungsplan und Mitteilungen kommt aus `supabase/migrations/002_vertretung_zeitplan.sql` und
+   `004_benachrichtigungen.sql`. Er braucht einen geheimen Token im Supabase-Tresor, die Zeile dafür steht oben in Datei 002.
 
 2. **Save**.
 

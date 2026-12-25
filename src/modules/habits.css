@@ -21,16 +21,6 @@
 #jr-a, #jr-t { background: var(--surface-2); border: 1px solid transparent; border-radius: var(--r-inner); line-height: 1.6; resize: vertical; }
 #jr-a:focus, #jr-t:focus { background: var(--surface); border-color: var(--line); }
 
-/* 30-Tage-Chart: graue Balken, ausgewählter Tag in Ink */
-.hb-chart { position: relative; height: 96px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
-.hb-bar {
-  position: absolute; bottom: 0; width: calc(100% / 30 - 4px); border: 0; padding: 0;
-  border-radius: 6px 6px 2px 2px; background: var(--ink-3); opacity: .45;
-  transition: background-color .2s var(--ease), opacity .2s var(--ease);
-}
-.hb-bar:hover { opacity: .8; }
-.hb-bar.sel { background: var(--ink); opacity: 1 !important; }
-
 /* Habit-Raster: erledigt = Ink-Quadrat, offen = surface-2 */
 .hb-grid { display: grid; gap: 4px; align-items: center; font-size: 12px; }
 .hb-grid i { display: block; aspect-ratio: 1; border-radius: 6px; background: var(--surface-2); }
@@ -66,8 +56,6 @@
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .rating { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
   .rating button { min-height: 44px; transition: none; }
-  .hb-chart { height: 72px; }
-  .hb-bar { transition: none; width: calc(100% / 30 - 2px); border-radius: 3px 3px 1px 1px; }
   .hb-grid { gap: 3px; }
   .hc-tx, .hc-ty { font-size: 20px; }
   .hb-grid i { border-radius: 4px; }

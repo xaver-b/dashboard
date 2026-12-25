@@ -8,13 +8,10 @@
 .cal-nav .btn { border-radius: var(--r-pill); }
 .cal-title { font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; margin: 18px 2px 14px; }
 .cal-title .small { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-3); }
-.warnbox { background: var(--warn-soft); border-color: transparent; margin-bottom: 12px; }
 
 /* ---------- Termin-Pille (gemeinsam) ---------- */
 .cal-les { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
 .cal-les input { accent-color: var(--ink); }
-.hol { font-size: 12px; font-weight: 500; color: var(--ink-3); background: var(--surface-2); border-radius: var(--r-pill); padding: 3px 10px; margin-bottom: 8px; width: fit-content; max-width: 100%; }
-.wday-evs .hol { margin-bottom: 0; }
 /* To-do-Eintrag: Umriss in Fachfarbe, Häkchen-Kreis */
 .td-item { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; border: 1.5px solid var(--c, var(--ink-3)); border-radius: var(--r-pill); padding: 4px 12px 4px 6px; font-size: 14px; color: var(--ink); background: var(--surface); }
 .td-item .tk, .mtd .tk { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--c, var(--ink-3)); background: none; padding: 0; }
@@ -110,7 +107,6 @@
   .mevs i { display: flex; align-items: center; gap: 5px; font-style: normal; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; padding: 2px 8px 2px 6px; border-radius: var(--r-pill); background: var(--c, var(--accent)); color: var(--on, var(--accent-ink)); text-overflow: ellipsis; }
   .mevs i.mtd { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--c, var(--ink-3)); }
   .mevs i .tk { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--c, var(--ink-3)); text-decoration: none; }
-  .mevs .mhol { font-size: 11px; color: var(--ink-3); padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mevs em { font-style: normal; font-size: 11px; color: var(--ink-3); padding-left: 6px; }
 }
 

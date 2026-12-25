@@ -38,7 +38,6 @@ html .fin :focus-visible { outline-color: var(--ring); }
 
 /* Hero-Kopf: Akzent-Kachel */
 html .fin .head { border-radius: var(--r-card); }
-html .fin .iconbtn { background: color-mix(in srgb, var(--accent-ink) 10%, transparent); }
 html .fin .band .z { background: color-mix(in srgb, var(--accent-ink) 14%, transparent); }
 html .fin .v.neg, html .fin .total.neg { color: color-mix(in srgb, var(--bad) 55%, var(--accent-ink)); }
 

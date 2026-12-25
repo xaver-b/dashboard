@@ -65,14 +65,16 @@ index.html              Einstieg
 vite.config.js          Build + PWA
 public/                 Icons, Manifest
 src/
-  main.js, router.js, app.css
+  main.js, styles/
   lib/                  supabase, sync (store), Datum, Markdown, UI-Helfer
-  modules/              home, calendar, finanzen, abi, todos, schedule, notes, habits, settings
+  modules/              home, calendar, finanzen, abi, todos, schedule, study, notes, habits, fitness, zukunft, news, settings
   sw.js                 Service Worker (Offline + Mitteilungen)
 supabase/
-  migrations/001_schema.sql
+  migrations/           001 bis 005 (Schema, Zeitpläne, Mitteilungen, Verschlüsselung)
   functions/ical/       Kalender per Link holen
   functions/push/       Mitteilungen
+  functions/news/       Nachrichten
+  functions/vertretung/ Vertretungsplan aus dem Schülerportal
   functions/_shared/    gemeinsamer Code (Kalender, Mitteilungen)
 .github/workflows/deploy.yml   automatisches Deployment auf GitHub Pages
 ANLEITUNG.md            Schritt für Schritt, was du selbst tun musst
