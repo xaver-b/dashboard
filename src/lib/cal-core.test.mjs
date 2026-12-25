@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seriesDays, expandEvents, birthdayEvents, f1Events, parseF1, parseIcs, toIcs, makeRule, untilOf, baseRule, examEvent, eventsFromDocs, zonedToUtc, slimSub, layoutBars } from './cal-core.js';
+import * as core from './cal-core.js';
 
 const ics = (...l) => ['BEGIN:VCALENDAR', ...l, 'END:VCALENDAR'].join('\r\n');
 test('Serien: Wochentage, Monatsende, n-ter Wochentag, Anzahl, Ende', () => {
@@ -66,4 +67,21 @@ test('Balken: mehrtägige Termine bekommen eigene Zeilen, Mitternacht zählt nic
   const ad = (title, start, end) => ({ title, allDay: true, start, end }), tm = (title, start, end) => ({ title, allDay: false, start, end });
   const r = layoutBars([ad('Trip', '2027-03-16', '2027-03-19'), ad('Ein Tag', '2027-03-16', '2027-03-17'), tm('Party', '2027-03-19T21:00:00Z', '2027-03-20T02:00:00Z'), tm('Lager', '2027-03-18T09:00:00Z', '2027-03-23T09:00:00Z'), ad('Davor', '2027-03-10', '2027-03-17'), ad('Weg', '2027-03-22', '2027-03-25')], days);
   assert.deepEqual(r.map(b => [b.e.title, b.a, b.b, b.lane, b.from, b.to]), [['Davor', 0, 1, 0, false, true], ['Trip', 1, 3, 1, true, true], ['Lager', 3, 6, 0, true, false]]);
+});
+
+test('Tagesansicht: Uhrzeit bleibt Uhrzeit, auch an Tagen mit Zeitumstellung', () => {
+  for (const day of ['2027-03-28', '2027-10-31', '2027-04-04']) {
+    const [y, m, d] = day.split('-').map(Number), at = (h, min = 0, plus = 0) => new Date(y, m - 1, d + plus, h, min);
+    assert.equal(core.dayHour(at(8), day), 8); assert.equal(core.dayHour(at(17, 30), day), 17.5); assert.equal(core.dayHour(at(23, 30, -1), day), 0); assert.equal(core.dayHour(at(0, 30, 1), day), 24);
+  }
+});
+test('Serie aus einem Link in anderer Zeitzone: Wochentag wandert über Mitternacht mit', () => {
+  const ics = (start, rule) => `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:u\r\nSUMMARY:x\r\nDTSTART${start}\r\nRRULE:${rule}\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+  const days = (start, rule) => { const [e] = core.parseIcs(ics(start, rule), 'privat'); return core.expandEvents([{ id: e.id, ...e.data }], '2027-01-01', '2027-01-20').map(x => x.day); };
+  assert.deepEqual(days(':20270104T233000Z', 'FREQ=WEEKLY;BYDAY=MO'), ['2027-01-05', '2027-01-12', '2027-01-19']);
+  assert.deepEqual(days(';TZID=America/New_York:20270104T200000', 'FREQ=WEEKLY;BYDAY=MO,SU'), ['2027-01-05', '2027-01-11', '2027-01-12', '2027-01-18', '2027-01-19']);
+  assert.deepEqual(days(':20270104T100000Z', 'FREQ=WEEKLY;BYDAY=MO'), ['2027-01-04', '2027-01-11', '2027-01-18']);
+});
+test('Klausur mit kaputter Uhrzeit wird ganztägig statt alles anzuhalten', () => {
+  assert.equal(core.examEvent({ id: 'a', date: '2027-01-05', time: 'kaputt' }, 'x').allDay, true); assert.equal(core.examEvent({ id: 'a', date: '2027-01-05', time: '08:00' }, 'x').allDay, false);
 });

@@ -138,10 +138,16 @@ export function f1Events(years, show, from, to) {
   return out;
 }
 
+/** Stunde auf der Tagesleiste (8.5 = 8:30) nach der Uhr, nicht nach vergangener Zeit: stimmt auch bei Zeitumstellung. Tage davor/danach: 0 / 24 */
+export function dayHour(d, day) {
+  const x = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  return x < day ? 0 : x > day ? 24 : d.getHours() + d.getMinutes() / 60;
+}
+
 /** Klausur oder Schultermin als Kalendereintrag */
 export function examEvent(e, title) {
   const base = { id: 'exam-' + e.id, exam: true, title, calendar: 'exam', location: e.room || '', notes: e.topic || '' };
-  if (!e.time) return { ...base, allDay: true, start: e.date, end: plusDays(e.date, 1) };
+  if (!/^\d{1,2}:\d\d/.test(e.time || '')) return { ...base, allDay: true, start: e.date, end: plusDays(e.date, 1) };
   const s = zonedToUtc(...e.date.split('-').map(Number), ...e.time.split(':').map(Number));
   return { ...base, allDay: false, start: new Date(s).toISOString(), end: new Date(s + 90 * 6e4).toISOString() };
 }
@@ -214,7 +220,9 @@ export function parseIcs(ics, cal) {
     if (s.allDay) { const end = e ? e.day : plusDays(s.day, Math.max(1, Math.round(dur / DAY))); data.end = end > s.day ? end : plusDays(s.day, 1); }
     else data.end = new Date(Math.max(s.ms, e && !e.allDay ? e.ms : s.ms + dur)).toISOString();
     if (rrule) {
-      data.rrule = rrule;
+      // Steht der Termin dort an einem anderen Tag als hier (Zeitzone über Mitternacht), wandern die Wochentage mit
+      const src = get(b, 'DTSTART').value.trim(), off = s.allDay ? 0 : Math.round((dayMs(s.day) - dayMs(`${src.slice(0, 4)}-${src.slice(4, 6)}-${src.slice(6, 8)}`)) / DAY);
+      data.rrule = off && /FREQ=(WEEKLY|DAILY)/i.test(rrule) ? rrule.replace(/BYDAY=([^;]+)/i, (_, l) => 'BYDAY=' + l.split(',').map(x => WDS[(WDS.indexOf(x.trim().toUpperCase()) + off + 7) % 7] || x).join(',')) : rrule;
       const ex = [...(moved[uidOf(b)] || []), ...b.filter(p => p.name === 'EXDATE').flatMap(p => p.value.split(',').map(v => moment({ ...p, value: v })?.day)).filter(Boolean)];
       if (ex.length) data.ex = [...new Set(ex)];
     }

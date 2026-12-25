@@ -2,7 +2,7 @@ import { esc, isoDate, today, parseDate, addDays, startOfWeek, wdIndex, WD, MONT
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { eventsBetween, allCalendars, eventsOn, deleteEntry, skipDay, colorVars, LESSON_VARS, LESSON_DOT, EXAM_CATS } from '../lib/calendar.js';
 import { ensureHolidays, onHolidaysChange, isSchoolFree } from '../lib/holidays.js';
-import { layoutBars } from '../lib/cal-core.js';
+import { layoutBars, dayHour } from '../lib/cal-core.js';
 import { openEntry } from '../lib/cal-form.js';
 import { openColors } from './cal-colors.js';
 import { FERIEN } from '../lib/cal-core.js';
@@ -72,10 +72,10 @@ export default {
 
     function dayView() {
       const evs = dayItems(st.day), ad = evs.filter(e => e.allDay), timed = evs.filter(e => !e.allDay);
-      const H0 = 6, H1 = 24, PX = 48, base = parseDate(st.day);
+      const H0 = 6, H1 = 24, PX = 48;
       const bl = timed.map(e => {
         const s = new Date(e.start), en = new Date(e.end);
-        const top = Math.max(0, (s - base) / 36e5 - H0), bot = Math.min(H1 - H0, (en - base) / 36e5 - H0);
+        const top = Math.max(0, dayHour(s, st.day) - H0), bot = Math.min(H1, dayHour(en, st.day)) - H0;
         return { e, top, bot: Math.max(bot, top + 22 / PX), col: 0, n: 1 };
       }).sort((a, b) => a.top - b.top);
       // überlappende Blöcke nebeneinander statt übereinander
