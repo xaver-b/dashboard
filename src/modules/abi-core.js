@@ -22,7 +22,15 @@ const defState=()=>({v:1,subs:[mk('Deutsch','de',{abi:true}),mk('Mathematik','ma
 let S=null;
 try{S=api.load()}catch(e){}
 if(!S||S.v!==1||!Array.isArray(S.subs))S=defState();
-const migr=d=>{d.subs.forEach(s=>{if(s.type!=='gw')return;const n=String(s.name).toLowerCase();s.type=/gesch/.test(n)?'ge':/politik|pug|sozialkunde/.test(n)?'pug':/geo/.test(n)?'geo':/wirtschaft|^wr\b/.test(n)?'wr':'gw'})};
+// Eingefügte oder geladene Daten: nur echte Noten und harmlose Kennungen durchlassen, sie landen ungefiltert im HTML
+const pt=v=>{const n=v===''||v==null?null:Number(v);return Number.isInteger(n)&&n>=0&&n<=15?n:null};
+const chipsOk=a=>(Array.isArray(a)?a:[]).filter(c=>c&&pt(c.v)!=null).map(c=>c.v===pt(c.v)?c:{...c,v:pt(c.v)});
+const clean=d=>{
+  d.subs=d.subs.filter(s=>s&&typeof s==='object'&&Array.isArray(s.sem));
+  d.subs.forEach(s=>{if(!/^[\w-]+$/.test(s.id))s.id=uid();s.sem.forEach(m=>{if(!m)return;['kl','pr','tkl'].forEach(f=>{m[f]=chipsOk(m[f])});['sa','ex','tsa'].forEach(f=>{m[f]=pt(m[f])})});if(s.ex)['s','m','p'].forEach(f=>{s.ex[f]=pt(s.ex[f])})});
+  if(d.w){d.w.kl=[0,1].map(i=>chipsOk(d.w.kl&&d.w.kl[i]))}
+};
+const migr=d=>{clean(d);d.subs.forEach(s=>{if(s.type!=='gw')return;const n=String(s.name).toLowerCase();s.type=/gesch/.test(n)?'ge':/politik|pug|sozialkunde/.test(n)?'pug':/geo/.test(n)?'geo':/wirtschaft|^wr\b/.test(n)?'wr':'gw'})};
 migr(S);S.zul=S.zul||{bel:false,fs2:false};S.ui=S.ui||{};S.opt=S.opt||{option:'auto'};
 if(!['0','1','2','3','abi','fach'].includes(S.ui.tab))S.ui.tab='0';
 const save=()=>{api.save(S,M)};
@@ -386,6 +394,7 @@ function render(){
   const nt=$id('note'),sb=$id('sub');
   if(M.P==null){nt.textContent='–';sb.textContent='Noch keine Noten'}
   else if(M.P<300){nt.textContent='4,0+';sb.textContent=M.complete?'unter 300 Punkten':'aktuell unter 4,0'}
+  else if(M.complete&&M.zul.bv==='r'){nt.textContent='–';sb.textContent='nicht bestanden · '+M.P+' P'}
   else{const x=Math.floor(Math.max(100,(1020-M.P)/1.8)+1e-6)/100;nt.textContent=x.toFixed(2).replace('.',',');sb.textContent=(M.complete?'Abi-Note ':'offiziell ')+nf(noteOf(M.P))+' · '+M.P+' P'}
   $id('tabs').innerHTML=TABS.map(([k,n])=>`<button data-a="tab" data-k="${k}" class="${S.ui.tab===k?'on':''}">${n}${k==='abi'&&M.todo.length+(M.zul.zv==='r')+(M.zul.bv==='r')?`<i>${M.todo.length+(M.zul.zv==='r')+(M.zul.bv==='r')}</i>`:''}</button>`).join('');
   const t=S.ui.tab;

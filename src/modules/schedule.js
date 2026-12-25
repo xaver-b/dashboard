@@ -11,7 +11,8 @@ export { examCat, examColor, examTitle, EXAM_CATS };
 
 export const EXAM_KINDS = [...KLAUSUR_KINDS, ...TEST_KINDS];
 const DEFAULT_TIMES = [['08:00', '08:45'], ['08:45', '09:30'], ['09:50', '10:35'], ['10:35', '11:20'], ['11:35', '12:20'], ['12:20', '13:05'], ['13:15', '14:00'], ['14:00', '14:45'], ['14:45', '15:30'], ['15:30', '16:15'], ['16:15', '17:00']];
-export const periodTimes = () => (getDoc('schedule_times') || DEFAULT_TIMES);
+const okTime = t => (/^\d{1,2}:\d\d$/.test(t) ? t : '');
+export const periodTimes = () => { const T = getDoc('schedule_times'); return Array.isArray(T) ? T.map(t => [okTime(t?.[0]), okTime(t?.[1])]) : DEFAULT_TIMES; };
 
 export const upcomingExams = () => list('exams').filter(e => e.date && e.date >= today()).sort((a, b) => (a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1);
 export const lessonsOn = day => list('lessons').filter(l => +l.day === day).sort((a, b) => a.period - b.period);
@@ -53,6 +54,7 @@ export function editExam(id, preset = {}) {
   f.onsubmit = ev => {
     ev.preventDefault();
     const nid = id || uid(), t = cat === 'termin';
+    if (!(t ? f.title : f.subject).value.trim()) return toast(t ? 'Trag einen Titel ein' : 'Trag ein Fach ein');
     const base = id ? get('exams', id) : {};
     put('exams', nid, { ...base, cat, kind: t ? '' : f.kind.value, subject: t ? '' : f.subject.value.trim(), title: t ? f.title.value.trim() : '', date: f.date.value, time: f.time.value, room: f.room.value.trim(), topic: f.topic.value.trim(), grade: t ? '' : f.grade.value.trim() });
     s.close();
@@ -82,6 +84,7 @@ function editLesson(id, preset = {}) {
   const f = s.el.querySelector('#lf');
   f.onsubmit = ev => {
     ev.preventDefault();
+    if (!f.subject.value.trim()) return toast('Trag ein Fach ein');
     put('lessons', id || uid(), { subject: f.subject.value.trim(), day: +f.day.value, period: +f.period.value, len: +f.len.value, room: f.room.value.trim(), teacher: f.teacher.value.trim() });
     s.close();
   };
@@ -162,7 +165,7 @@ export default {
         ${Array.from({ length: maxP }, (_, k) => { const p = k + 1, t = T[k] || ['', '']; return `<div class="sp-t ${wd < 5 && p === np ? 'now' : ''}"><b>${p}</b><span class="num">${t[0]}</span></div>` + [0, 1, 2, 3, 4].map(d => cell(d, p)).join(''); }).join('')}</div>`;
       const dayL = lessonsOn(day);
       const mobile = `<div class="sp-mobile"><div class="seg" style="width:100%">${WD.slice(0, 5).map((w, i) => `<button data-day="${i}" class="${i === day ? 'on' : ''}" style="flex:1">${w}</button>`).join('')}</div>
-        <div class="card" style="margin-top:10px"><div class="list">${dayL.length ? dayL.map(l => { const t = T[l.period - 1] || ['', ''], te = T[l.period - 1 + (l.len || 1) - 1] || t; return `<button class="item ${day === wd && np >= l.period && np < l.period + (l.len || 1) ? 'now' : ''}" data-lesson="${esc(l.id)}"><span class="sp-num num">${l.period}</span><span class="main"><span class="t"><i class="sp-dot" style="--c:${subjectColor(l.subject)}"></i>${esc(l.subject)}</span><span class="s">${t[0]}–${te[1]}${l.room ? ' · ' + esc(l.room) : ''}${l.teacher ? ' · ' + esc(l.teacher) : ''}</span></span></button>`; }).join('') : empty('Keine Stunden eingetragen')}</div>
+        <div class="card" style="margin-top:10px"><div class="list">${dayL.length ? dayL.map(l => { const t = T[l.period - 1] || ['', ''], te = T[l.period - 1 + (l.len || 1) - 1] || t; return `<button class="item ${day === wd && np >= l.period && np < l.period + (l.len || 1) ? 'now' : ''}" data-lesson="${esc(l.id)}"><span class="sp-num num">${esc(l.period)}</span><span class="main"><span class="t"><i class="sp-dot" style="--c:${subjectColor(l.subject)}"></i>${esc(l.subject)}</span><span class="s">${t[0]}–${te[1]}${l.room ? ' · ' + esc(l.room) : ''}${l.teacher ? ' · ' + esc(l.teacher) : ''}</span></span></button>`; }).join('') : empty('Keine Stunden eingetragen')}</div>
         <div class="btn-row"><button class="btn ghost" data-add="${day}:${(dayL.length ? Math.max(...dayL.map(l => l.period + (l.len || 1))) : 1)}">+ Stunde am ${WD_LONG[day]}</button></div></div></div>`;
       return `<div class="row tight" style="justify-content:flex-end;margin-bottom:8px"><button class="btn ghost small" data-times>Zeiten ändern</button></div>${mobile}<div class="sp-desk card">${grid}</div>`;
     }

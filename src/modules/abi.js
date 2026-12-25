@@ -15,7 +15,7 @@ export function abiSummary(M) {
   Object.values(M.V || {}).forEach(a => a.forEach(v => { if (typeof v === 'number') vals.push(v); }));
   const schnitt = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length * 10) / 10 : null;
   let note = null, noteExakt = null;
-  if (P != null && P >= 300) {
+  if (P != null && P >= 300 && !(M.complete && M.zul?.bv === 'r')) { // alle Noten da, aber eine Bedingung nicht erfüllt: keine Abi-Note
     note = Math.max(10, Math.floor((1020 - P) / 18)) / 10;
     noteExakt = Math.floor(Math.max(100, (1020 - P) / 1.8) + 1e-6) / 100;
   }

@@ -105,13 +105,13 @@ export default {
       const due = open.filter(t => t.due <= td).length, over = open.filter(t => t.due < td).length, tm = open.filter(t => t.due === tomorrow).length;
       const ex = upcomingExams().find(e => examCat(e) !== 'termin'), n = ex ? daysBetween(td, ex.date) : null;
       const abi = getDoc('abi_summary'), bal = finBalance(getDoc('finanzen'));
-      const abiNote = abi?.note != null ? String(abi.note.toFixed ? abi.note.toFixed(1) : abi.note).replace('.', ',') : null;
+      const abiNote = Number.isFinite(abi?.note) ? abi.note.toFixed(1).replace('.', ',') : null;
       const tile = (i, href, label, value, cap, extra = '') => `<a class="hm-kpi${extra}" href="${href}"><span class="hm-kpi-l">${label}</span><b class="hm-kpi-v num">${value}</b><span class="hm-kpi-c">${cap}</span></a>`;
       return `<section class="hm-kpis" aria-label="Überblick">
         ${tile(1, '#/todos', 'Heute fällig', due, `${over ? `<span class="hm-badge">${over} überfällig</span>` : ''}<span>${tm ? `morgen ${tm} weitere` : due ? 'offene To-dos' : 'alles erledigt'}</span>`, ' hero')}
         ${ex ? tile(2, '#/stundenplan?tab=klausuren', 'Nächste Klausur', n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${n}<small> Tage</small>`, `${esc(ex.subject || ex.kind || 'Klausur')} · ${esc(fmtDate(ex.date))}`)
           : `<button class="hm-kpi" data-newexam><span class="hm-kpi-l">Nächste Klausur</span><b class="hm-kpi-v">–</b><span class="hm-kpi-c">Klausur eintragen</span></button>`}
-        ${tile(3, '#/abi', 'Abi-Schnitt', abiNote ?? '–', abi?.punkte != null ? `${abi.punkte} Punkte` : 'noch keine Noten')}
+        ${tile(3, '#/abi', 'Abi-Schnitt', abiNote ?? '–', abi?.punkte != null ? `${esc(abi.punkte)} Punkte` : 'noch keine Noten')}
         <div class="hm-kpi-w">${tile(4, '#/finanzen', 'Kontostand', bal == null ? '–' : balanceHidden() ? MASK : esc(eur(bal)), bal != null ? 'alle Konten zusammen' : 'nicht eingerichtet')}${bal != null ? `<button class="hm-eye" data-eye aria-label="${eyeLabel()}" title="${eyeLabel()}">${eyeIcon()}</button>` : ''}</div>
       </section>`;
     }
@@ -120,7 +120,7 @@ export default {
     function timelineItems() {
       const isSchool = e => (calNames[e.calendar] || '').match(/schule/i) && String(e.title || '').trim().toLowerCase() === 'schule';
       const exams = list('exams').filter(e => e.date === td);
-      const items = eventsOn(events, td).filter(e => !e.exam && !(getDoc('cal_show_lessons', true) !== false && isSchool(e))).map(e => ({
+      const items = eventsOn(events, td).filter(e => !e.exam && !isSchool(e)).map(e => ({
         allDay: !!e.allDay, s: e.allDay ? null : new Date(e.start), e: e.allDay ? null : new Date(e.end),
         title: e.title, sub: e.location || '', color: e.color || calColors[e.calendar] || '', href: `#/kalender?v=tag&d=${td}`
       }));
@@ -231,7 +231,7 @@ export default {
       return `<div class="card hm-habits"><div class="card-h"><h2>Habits</h2><span class="small num">${done} / ${H.length} heute</span></div>
         ${H.length ? `<div class="hm-bars" aria-hidden="true">${bars}</div>` : ''}
         <div class="list">${H.map(h => habitRow(h, td)).join('') || empty('Noch keine Habits', '')}</div>
-        <a class="item" href="#/habits"><span class="hb-em">📔</span><span class="main"><span class="t">${j && (j.rating || j.text || j.answer || j.answer2) ? `Tagebuch${j.rating ? ' · ' + j.rating + '/10' : ''}` : 'Tagebuch schreiben'}</span><span class="s">${esc(journalQs(td, j || {})[0])}</span></span><span>›</span></a></div>`;
+        <a class="item" href="#/habits"><span class="hb-em">📔</span><span class="main"><span class="t">${j && (j.rating || j.text || j.answer || j.answer2) ? `Tagebuch${j.rating ? ' · ' + esc(j.rating) + '/10' : ''}` : 'Tagebuch schreiben'}</span><span class="s">${esc(journalQs(td, j || {})[0])}</span></span><span>›</span></a></div>`;
     }
     function tomorrowCard() {
       const tmE = eventsOn(events, tomorrow);
@@ -319,6 +319,7 @@ export default {
 
     let press = null, swallowClick = false;
     root.addEventListener('pointerdown', e => {
+      swallowClick = false; // gilt nur für den Klick zum langen Drücken, nicht für den nächsten
       const w = e.target.closest('.hm-w'); if (!w || e.button > 0) return;
       if (!editing) {
         // Langes Drücken (0,5 s) startet den Bearbeiten-Modus
