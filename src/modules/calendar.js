@@ -89,7 +89,7 @@ export default {
       flush();
       const blocks = bl.map(({ e, top, bot, col, n }) => {
         const pos = n > 1 ? `left:calc(6px + (100% - 10px) * ${col} / ${n});right:auto;width:calc((100% - 10px) / ${n} - 2px);` : '';
-        return `<button class="tblock ${isPast(e) ? 'past' : ''} ${(bot - top) * PX < 44 || n > 2 ? 'short' : ''}" ${evAttr(e)} style="top:${top * PX}px;height:${Math.max(22, (bot - top) * PX - 2)}px;${pos}${sty(e)}"><b>${esc(e.title)}</b><span class="num">${evTime(e)}${e.location ? ' · ' + esc(e.location) : ''}</span></button>`;
+        return `<button class="tblock ${isPast(e) ? 'past' : ''} ${n > 2 ? 'narrow' : (bot - top) * PX < 44 ? 'short' : ''}" ${evAttr(e)} style="top:${top * PX}px;height:${Math.max(22, (bot - top) * PX - 2)}px;${pos}${sty(e)}"><b>${esc(e.title)}</b><span class="num">${evTime(e)}${e.location ? ' · ' + esc(e.location) : ''}</span></button>`;
       }).join('');
       const nowLine = st.day === today() ? (() => { const n = new Date(), h = n.getHours() + n.getMinutes() / 60 - H0; return h >= 0 ? `<div class="now" style="top:${h * PX}px"><span class="num">${pad(n.getHours())}:${pad(n.getMinutes())}</span></div>` : ''; })() : '';
       return `${ad.length ?`<div class="allday">${ad.map(chip).join('')}</div>` : ''}

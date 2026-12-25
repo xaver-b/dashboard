@@ -13,7 +13,7 @@
    Der prefers-color-scheme-Block greift nur, bevor JS gelaufen ist (kein data-theme). */
 :root, [data-theme=light] {
   --bg: #d9dcd5; --surface: #e9ebe5; --surface-2: #dfe2db;
-  --ink: #111311; --ink-2: #545952; --ink-3: #868b84;
+  --ink: #111311; --ink-2: #545952; --ink-3: #5c615a;
   --line: #cdd0c8;
   --accent: #111311; --accent-ink: #ffffff; --accent-soft: #d3d6ce;
   --good: #3f7a52; --good-soft: #dfeadf; --warn: #a06a1f; --warn-soft: #f2e8d6; --bad: #b3473b; --bad-soft: #f3e0dc;
@@ -29,7 +29,7 @@
 }
 [data-theme=dark] {
   --bg: #0d0e0d; --surface: #171917; --surface-2: #21231f;
-  --ink: #f2f3ef; --ink-2: #a6aaa3; --ink-3: #6d716a;
+  --ink: #f2f3ef; --ink-2: #a6aaa3; --ink-3: #8c9088;
   --line: #2a2c28;
   --accent: #f2f3ef; --accent-ink: #0d0e0d; --accent-soft: #2a2c28;
   --good: #7fbf8e; --good-soft: #1c2a20; --warn: #d9ad62; --warn-soft: #2e2617; --bad: #e08377; --bad-soft: #33201d;
@@ -43,7 +43,7 @@
 /* Warm: winterlich gemütlich, dunkles Kaffeebraun mit Creme und Honig (dunkles Design) */
 [data-theme=warm] {
   --bg: #1c1510; --surface: #262019; --surface-2: #30281f;
-  --ink: #f1e6d4; --ink-2: #c2b09a; --ink-3: #8c7a66;
+  --ink: #f1e6d4; --ink-2: #c2b09a; --ink-3: #ab9882;
   --line: #3a3026;
   --accent: #e0b46a; --accent-ink: #1c1510; --accent-soft: #3a3026;
   --good: #9cbf7a; --good-soft: #27301c; --warn: #e0b46a; --warn-soft: #3a2c16; --bad: #e08a74; --bad-soft: #3b231b;
@@ -57,7 +57,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --bg: #0d0e0d; --surface: #171917; --surface-2: #21231f;
-    --ink: #f2f3ef; --ink-2: #a6aaa3; --ink-3: #6d716a;
+    --ink: #f2f3ef; --ink-2: #a6aaa3; --ink-3: #8c9088;
     --line: #2a2c28;
     --accent: #f2f3ef; --accent-ink: #0d0e0d; --accent-soft: #2a2c28;
     --good: #7fbf8e; --good-soft: #1c2a20; --warn: #d9ad62; --warn-soft: #2e2617; --bad: #e08377; --bad-soft: #33201d;

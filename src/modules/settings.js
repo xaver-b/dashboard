@@ -115,7 +115,7 @@ export default {
         <h3 style="font-size:15px;margin-top:12px">Abi-Rechner</h3>
         ${lg.abi ? `<p class="muted">Auf diesem Gerät gefunden: ${lg.abi.subs.length} Fächer.</p><div class="btn-row"><button class="btn" data-imp-abi-auto>Gefundene Noten übernehmen</button></div>` : ''}
         <p class="small">Im alten Abi-Rechner: Tab „Fächer“ → „Daten kopieren“, dann hier einfügen:</p>
-        <textarea id="st-abi" style="min-height:70px;font:13px ui-monospace,monospace" placeholder="Kopierte Abi-Daten"></textarea>
+        <textarea id="st-abi" style="min-height:70px;font:16px ui-monospace,monospace" placeholder="Kopierte Abi-Daten"></textarea>
         <div class="btn-row"><button class="btn ghost" data-imp-abi>Abi-Daten übernehmen</button></div>
         <h3 style="font-size:15px;margin-top:16px">FINANZEN</h3>
         ${lg.fin ? `<p class="muted">Auf diesem Gerät gefunden: ${lg.fin.tx.length} Buchungen.</p><div class="btn-row"><button class="btn" data-imp-fin-auto>Gefundene Buchungen übernehmen</button></div>` : ''}

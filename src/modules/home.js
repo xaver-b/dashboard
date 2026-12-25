@@ -162,7 +162,7 @@ export default {
     function vertretungCard() {
       const d = vData(), codes = myCodes();
       const es = vEntries({ day: td, onlyMine: !!codes.length }).filter(it => kindOf(it) !== 'info');
-      const row = it => { const k = kindOf(it), c = KIND[k].color; return `<a class="item" href="#/stundenplan?tab=vertretungen"><span class="sp-num num">${it.hour ?? ''}</span><span class="main"><span class="t">${esc(it.uf || '–')}</span><span class="s"><span class="chip" style="background:color-mix(in srgb, ${c} 16%, transparent);color:${c};font-weight:600">${KIND[k].name}</span>${it.room && it.room !== '-' ? `<span>Raum ${esc(it.room)}</span>` : ''}</span></span><span class="small num">${esc(vHours(it))}</span></a>`; };
+      const row = it => { const k = kindOf(it), c = KIND[k].color; return `<a class="item" href="#/stundenplan?tab=vertretungen"><span class="sp-num num">${it.hour ?? ''}</span><span class="main"><span class="t">${esc(it.uf || '–')}</span><span class="s"><span class="chip" style="background:color-mix(in srgb, ${c} 16%, transparent);color:color-mix(in srgb, ${c} 55%, var(--ink));font-weight:600">${KIND[k].name}</span>${it.room && it.room !== '-' ? `<span>Raum ${esc(it.room)}</span>` : ''}</span></span><span class="small num">${esc(vHours(it))}</span></a>`; };
       const body = !d ? empty('Noch keine Daten', 'Im Stundenplan unter „Vertretungen“ aktualisieren.')
         : !codes.length ? empty('Kurse auswählen', 'Im Stundenplan unter „Vertretungen“ bei „Meine Kurse“.')
         : es.length ? es.map(row).join('') : empty('Heute keine Vertretungen 🎉', '');

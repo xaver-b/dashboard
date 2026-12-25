@@ -115,7 +115,7 @@ export default {
     let day = Math.min(4, wdIndex(new Date()));
     let flt = 'alle';
     let vAll = ls.get('vp:all', false), vBusy = false, vErr = '';
-    const chipFor = k => `<span class="chip" style="background:color-mix(in srgb, ${KIND[k].color} 16%, transparent);color:${KIND[k].color};font-weight:600">${KIND[k].name}</span>`;
+    const chipFor = k => `<span class="chip" style="background:color-mix(in srgb, ${KIND[k].color} 16%, transparent);color:color-mix(in srgb, ${KIND[k].color} 55%, var(--ink));font-weight:600">${KIND[k].name}</span>`;
     function vertHTML() {
       const d = vData(), codes = myCodes(), all = entries();
       const shown = codes.length && !vAll ? all.filter(it => isMine(it, codes)) : all;
@@ -180,6 +180,8 @@ export default {
     function paint() {
       root.innerHTML = `<div style="max-width:1100px;margin:0 auto"><div class="seg" style="margin-bottom:14px">${[['plan', 'Stundenplan'], ['klausuren', 'Klausuren & Termine'], ['vertretungen', 'Vertretungen']].map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
         ${tab === 'plan' ? planHTML() : tab === 'vertretungen' ? vertHTML() : examsHTML()}</div>${tab === 'vertretungen' ? '' : '<button class="fab" data-new aria-label="Neu">+</button>'}`;
+      // Der gewählte Reiter soll auf dem Handy ganz zu sehen sein
+      for (const on of root.querySelectorAll('.seg > .on')) { const s = on.parentElement; s.scrollLeft = on.offsetLeft - s.offsetLeft - (s.clientWidth - on.offsetWidth) / 2; }
     }
     root.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
