@@ -4,7 +4,8 @@ import { registerRoute, NavigationRoute } from 'workbox-routing';
 import { NetworkFirst } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
 
-self.skipWaiting();
+// Kein sofortiges skipWaiting: Die offene App braucht ihre alten Dateien noch. main.js gibt beim nächsten Start das Zeichen.
+self.addEventListener('message', e => { if (e.data?.type === 'skip') self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(Promise.all([self.clients.claim(), caches.delete('dash-widget')]))); // dash-widget: Rest vom früheren Widget
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);

@@ -17,6 +17,15 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./favicon-64.png">
 <script>
+      // Fehlt eine Programmdatei (die App wurde genau beim Wechsel auf eine neue Version geöffnet): einmal neu laden statt leer zu bleiben
+      window.__again = function () {
+        try { if (Date.now() - (+sessionStorage.getItem('dash:again') || 0) < 60000) return false; sessionStorage.setItem('dash:again', Date.now()); } catch (e) { return false; }
+        location.reload(); return true;
+      };
+      addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') __again(); }, true);
+      addEventListener('vite:preloadError', function () { if (navigator.onLine) __again(); });
+    </script>
+    <script>
   // Farbschema vor dem ersten Zeichnen setzen (kein weißes Aufblitzen)
   (function(){var p='auto',g='',r=document.documentElement;try{p=localStorage.getItem('dash:theme')||'auto';g=localStorage.getItem('dash:glass:css')||''}catch(e){}
   var d=p==='dark'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);

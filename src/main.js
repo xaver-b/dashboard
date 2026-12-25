@@ -21,6 +21,11 @@ const openVoice = opt => voice ? voice.openVoice(opt) : loadVoice().then(m => m.
 
 // ---------- Service Worker (offline + Mitteilungen) ----------
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  // Ein geladenes Update wartet, bis die App das nächste Mal startet. Mittendrin aktiviert, fehlten der laufenden App ihre alten Dateien.
+  let asked = false;
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (asked || (had && document.hidden)) location.reload(); });
+  navigator.serviceWorker.getRegistration().then(r => { if (r?.waiting && had) { asked = true; r.waiting.postMessage({ type: 'skip' }); } }).catch(() => {});
   navigator.serviceWorker.register('./sw.js').then(reg => {
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
@@ -182,9 +187,9 @@ function wireRefresh() {
     const away = Date.now() - seenAt; seenAt = Date.now();
     const newDay = day !== today();
     if (!newDay && !(away > 15 * 60e3 && currentId === 'heute')) return;
-    if (!['heute', 'kalender', 'todos', 'stundenplan', 'habits'].includes(currentId)) { day = today(); return; }
+    if (!['heute', 'kalender', 'todos', 'stundenplan', 'habits', 'fitness'].includes(currentId)) { day = today(); return; }
     const el = document.activeElement;
-    if (document.querySelector('.sheet-bg, .hm-editing') || /INPUT|TEXTAREA|SELECT/.test(el?.tagName)) return; // nicht mitten in einer Eingabe
+    if (document.querySelector('.sheet-bg, .hm-editing, .ft-setup') || /INPUT|TEXTAREA|SELECT/.test(el?.tagName)) return; // nicht mitten in einer Eingabe
     day = today(); bookSubs(); route();
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) seenAt = Date.now(); else check(); });
@@ -197,6 +202,7 @@ async function lockScreen() {
   renderLocked(app, async () => {
     const n = pendingCount();
     if (!(await confirmBox('Abmelden?', n ? `${n} Änderungen auf diesem Gerät sind noch nicht hochgeladen und gehen dabei verloren.` : 'In deinem Konto bleibt alles erhalten.', 'Abmelden', !!n))) return;
+    if (!DEMO) await import('./lib/push.js').then(p => p.isOn() && p.disable()).catch(() => {}); // abgemeldete Geräte bekommen nichts mehr
     ls.set('dash:logout', true); const { error } = await (await sb()).auth.signOut({ scope: 'local' }).catch(e => ({ error: e }));
     if (error) { ls.del('dash:logout'); toast('Abmelden hat nicht geklappt: ' + error.message); }
   });
