@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bookDue, nextDue, perMonth, finBalance } from './finance.js';
 import { merge } from './merge.js';
+import * as fin from './finance.js';
+const parseAmount = s => fin.parseAmount(s);
 
 const abo = (x = {}) => ({ id: 'a', name: 'Netflix', amount: 9.99, account: 'bank', category: 'abos', every: 1, from: '2027-01-31', done: null, ...x });
 const st = (...subs) => ({ version: 1, setup: { bankStart: 100, cashStart: 0 }, tx: [], subs });
@@ -30,4 +32,15 @@ test('Kosten pro Monat', () => { assert.equal(perMonth([abo(), abo({ every: 12, 
 test('Gesamtstand mit PayPal; ohne PayPal-Startwert bleibt alles wie vorher', () => {
   const tx = [{ id: '1', type: 'expense', amount: 5, account: 'paypal', date: '2027-01-01' }, { id: '2', type: 'transfer', amount: 20, from: 'bank', to: 'paypal', date: '2027-01-01' }];
   assert.equal(finBalance({ setup: { bankStart: 100, cashStart: 10, paypalStart: 30 }, tx }), 135); assert.equal(finBalance({ setup: { bankStart: 100, cashStart: 10 }, tx: [] }), 110);
+});
+
+test('Beträge lesen: deutsch, einfach und eingefügt; Unklares wird abgelehnt statt falsch gespeichert', () => {
+  for (const [s, v] of [['12,50', 12.5], ['12.50', 12.5], ['1.234,56', 1234.56], ['1234', 1234], ['1.234', 1234], ['1.234.567', 1234567], ['1.234.567,8', 1234567.8], ['-5', -5], ['−5,5', -5.5], [' 3 € ', 3], ['0.500', .5], ['0,1', .1], [',5', .5], ['.5', .5], ['12,', 12], ['0', 0]])
+    assert.equal(parseAmount(s).value, v, s);
+  for (const s of ['1,234.56', '1.234.5', '12.34,5', '1,2,3', 'abc', '1e5', '-', ',', '1..2']) assert.equal(parseAmount(s).invalid, true, s);
+  assert.equal(parseAmount('').empty, true); assert.equal(parseAmount(null).empty, true);
+});
+test('Leeres Konto ist 0 und nicht -0', () => {
+  const s = { setup: { bankStart: .3, cashStart: 0 }, tx: [.1, .2].map((amount, i) => ({ id: '' + i, type: 'expense', amount, account: 'bank', date: '2027-01-01' })) };
+  assert.ok(Object.is(finBalance(s), 0), String(finBalance(s)));
 });

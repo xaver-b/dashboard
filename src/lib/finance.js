@@ -40,5 +40,16 @@ export function finBalance(s) {
   if (!s || !s.setup) return null;
   let b = (+s.setup.bankStart || 0) + (+s.setup.cashStart || 0) + (+s.setup.paypalStart || 0);
   for (const t of s.tx || []) b += t.type === 'income' || t.type === 'correction' ? +t.amount : t.type === 'expense' ? -t.amount : 0;
-  return Math.round(b * 100) / 100;
+  return Math.round(b * 100) / 100 || 0; // nie -0
+}
+
+/** Betrag lesen: 12,50 · 12.50 · 1.234,56 · 1234. Unklares wie 1,234.56 gilt als ungültig, statt still falsch gespeichert zu werden. */
+export function parseAmount(str) {
+  let s = String(str ?? '').trim().replace(/[\s€\u00a0\u202f]/g, '').replace(/^−/, '-');
+  if (!s) return { empty: true };
+  if (s.includes(',')) { if (!/^-?(\d{1,3}(\.\d{3})+|\d*),\d*$/.test(s) || !/\d/.test(s)) return { invalid: true }; s = s.replace(/\./g, '').replace(',', '.'); }
+  else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return { invalid: true };
+  const v = Number(s);
+  return isFinite(v) ? { value: Math.round(v * 100) / 100 } : { invalid: true };
 }

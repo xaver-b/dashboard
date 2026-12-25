@@ -1,4 +1,4 @@
-import { esc, uid, debounce, ls } from '../lib/util.js';
+import { esc, uid, debounce, ls, fmtLocal, fmtTime } from '../lib/util.js';
 import { toast, confirmBox, empty, sheet } from '../lib/ui.js';
 import { list, put, remove, get, onChange, getDoc, putDoc } from '../lib/store.js';
 import { legacyNoteHTML } from '../lib/markdown.js';
@@ -6,7 +6,7 @@ import { mountEditor } from './notes/editor.js';
 import './notes.css';
 
 const titleOf = n => (n.title || '').trim() || (n.body || '').split('\n').find(l => l.trim())?.replace(/^#+\s*/, '').slice(0, 80) || 'Neue Notiz';
-const when = s => { if (!s) return ''; const d = new Date(s); return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); };
+const when = s => { if (!s) return ''; const d = new Date(s); return fmtLocal(d, { day: 'numeric', month: 'short' }) + ' ' + fmtTime(d); };
 const FK = 'note_folders';
 const getFolders = () => { const f = getDoc(FK, []); return Array.isArray(f) ? f : []; };
 const setFolders = f => putDoc(FK, f);

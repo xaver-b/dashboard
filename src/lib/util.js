@@ -15,8 +15,16 @@ export const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 export const WD_LONG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 export const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 export const wdIndex = d => (d.getDay() + 6) % 7; // Montag = 0
-export const fmtDate = (s, opt = { weekday: 'short', day: 'numeric', month: 'short' }) => parseDate(s).toLocaleDateString('de-DE', opt);
-export const fmtTime = d => (d instanceof Date ? d : new Date(d)).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+// toLocaleDateString baut jedes Mal einen neuen Formatierer (teuer in langen Listen). Die Abweichung zur Weltzeit gehört zum Schlüssel, falls das Gerät die Zeitzone wechselt.
+const fmts = new Map();
+export function fmtLocal(d, opt) {
+  if (isNaN(d)) return 'Invalid Date';
+  const k = JSON.stringify(opt) + d.getTimezoneOffset(); let f = fmts.get(k);
+  if (!f) fmts.set(k, f = new Intl.DateTimeFormat('de-DE', opt));
+  return f.format(d);
+}
+export const fmtDate = (s, opt = { weekday: 'short', day: 'numeric', month: 'short' }) => fmtLocal(parseDate(s), opt);
+export const fmtTime = d => fmtLocal(d instanceof Date ? d : new Date(d), { hour: '2-digit', minute: '2-digit' });
 export function relDay(s) {
   const n = daysBetween(today(), s);
   if (n === 0) return 'heute';
