@@ -41,6 +41,7 @@ export function editTodo(id, preset = {}) {
   s.el.querySelectorAll('[data-due]').forEach(b => b.onclick = () => { f.due.value = b.dataset.due === '' ? '' : isoDate(addDays(new Date(), +b.dataset.due)); if (!f.due.value) f.time.value = ''; });
   f.onsubmit = e => {
     e.preventDefault();
+    if (!f.title.value.trim()) return toast('Trag einen Titel ein');
     const nid = id || uid();
     put('todos', nid, { ...t, title: f.title.value.trim(), kind, subject: f.subject.value.trim(), due: f.due.value || (f.time.value ? today() : null), time: f.time.value || null, notes: f.notes.value.trim(), created: t.created || new Date().toISOString() });
     s.close(); toast('Gespeichert');

@@ -64,7 +64,7 @@
   .wday-h { justify-self: start; }
   .wday-evs { justify-content: flex-start; }
   .wev { flex-direction: column; align-items: flex-start; gap: 1px; border-radius: 12px; padding: 8px 10px; }
-  .wev .tt { white-space: normal; align-items: baseline; }
+  .wev .tt { white-space: normal; align-items: baseline; max-width: 100%; overflow-wrap: anywhere; }
 }
 
 /* ---------- Balken für mehrtägige Termine (Woche und Monat) ---------- */

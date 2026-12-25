@@ -53,9 +53,9 @@ export function cryptCard(el) {
     if (!el.isConnected) return;
     const on = !!cryptMeta();
     el.innerHTML = `<div class="card-h"><h2>Verschlüsselung</h2></div>${on
-      ? `<p class="muted" style="margin:0"><b>Eingeschaltet</b> für ${WHAT}.${cryptDone() ? ' Auf dem Server ist davon nichts lesbar.' : ' Das Umwandeln ist noch nicht fertig, es geht beim nächsten Synchronisieren weiter.'}</p>
+      ? `<p class="muted" style="margin:0"><b>Eingeschaltet</b> für ${WHAT}.${cryptDone() ? ' Auf dem Server ist davon nichts lesbar. To-dos und Hausaufgaben, auch die aus dem Lernplan, sind nicht dabei: Der Server baut daraus deine Mitteilungen.' : ' Das Umwandeln ist noch nicht fertig, es geht beim nächsten Synchronisieren weiter.'}</p>
         <div class="btn-row"><button class="btn ghost" data-pw>Passwort ändern</button></div><div class="btn-row"><button class="btn ghost" data-new>Neuer Notfall-Code</button></div>`
-      : `<p class="muted" style="margin:0">${WHAT} liegen dann auf dem Server nur noch verschlüsselt. Lesen kannst du sie nur auf deinen Geräten.</p>
+      : `<p class="muted" style="margin:0">${WHAT} liegen dann auf dem Server nur noch verschlüsselt. Lesen kannst du sie nur auf deinen Geräten. To-dos und Hausaufgaben, auch die aus dem Lernplan, bleiben lesbar: Der Server baut daraus deine Mitteilungen.</p>
         <p class="small">Öffne vorher auf allen Geräten einmal die neue Version der App.</p>
         <div class="btn-row"><button class="btn" data-on>Einschalten</button></div>`}`;
   };

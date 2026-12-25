@@ -233,7 +233,7 @@ Unter **Wiederholt sich** auf der Übersicht siehst du alles auf einen Blick und
 |---|---|
 | „E-Mail oder Passwort falsch“ | Nutzer in Supabase → Authentication → Users prüfen. Ist er „confirmed“? |
 | Oben rechts „Sync-Fehler“ | Draufklicken, die Fehlermeldung lesen. Meist wurde Schritt 2 (SQL) nicht ausgeführt. |
-| Kalender per Link: „Failed to send a request to the Edge Function“ | Funktion `ical` nicht hochgeladen (Schritt 7) oder kein Internet. |
+| Kalender per Link: „Keine Verbindung zum Server“ | Funktion `ical` nicht hochgeladen (Schritt 7) oder kein Internet. |
 | „Dieser Bereich ist verschlüsselt“ | Auf diesem Gerät läuft noch eine alte Version: App ganz schließen und zweimal neu öffnen. |
 | App zeigt alte Version | App ganz schließen und neu öffnen; nach einem Update erscheint unten der Hinweis „Update geladen“. |
 | Offline | Alles außer News, Wetter und Kalendern per Link funktioniert offline. Änderungen werden später hochgeladen. |

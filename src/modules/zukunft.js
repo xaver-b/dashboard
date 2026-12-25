@@ -56,6 +56,7 @@ function editBucket(id, cat = 'erlebnisse') {
   const f = s.el.querySelector('#zf');
   f.onsubmit = e => {
     e.preventDefault();
+    if (!f.title.value.trim()) return toast('Trag einen Titel ein');
     put('docs', id || 'zk_b_' + uid(), { ...t, cat: subOf(t), title: f.title.value.trim(), year: f.year.value.trim(), note: f.note.value.trim(), created: t.created || new Date().toISOString() });
     s.close(); toast('Gespeichert');
   };

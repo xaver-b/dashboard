@@ -27,7 +27,7 @@ export function savedUser() {
 export async function callFunction(name, body) {
   const { data, error } = await (await sb()).functions.invoke(name, { body });
   if (error) {
-    let msg = error.message;
+    let msg = error.name === 'FunctionsFetchError' ? 'Keine Verbindung zum Server. Prüfe dein Internet und versuch es noch einmal.' : error.message;
     try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {}
     throw new Error(msg);
   }
