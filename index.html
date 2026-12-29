@@ -7,7 +7,7 @@
 <meta name="description" content="Mein persönliches Dashboard">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#d9dcd5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d0e0d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -27,10 +27,10 @@
     </script>
     <script>
   // Farbschema vor dem ersten Zeichnen setzen (kein weißes Aufblitzen)
-  (function(){var p='auto',g='',r=document.documentElement;try{p=localStorage.getItem('dash:theme')||'auto';g=localStorage.getItem('dash:glass:css')||''}catch(e){}
-  var d=p==='dark'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
-  if(p==='glass'&&g)r.style.cssText=g;
-  r.dataset.theme=p==='warm'||(p==='glass'&&g)?p:d?'dark':'light';})();
+  (function(){var p='auto',c='',t='',r=document.documentElement;try{p=localStorage.getItem('dash:theme')||'auto';c=localStorage.getItem('dash:accent:css')||'';t=localStorage.getItem('dash:loft:tone')||''}catch(e){}
+  var d=p==='dark'||p==='glass'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  if(d)r.style.cssText=c;if(p==='loft')r.dataset.tone=t||'eve';
+  r.dataset.theme=p==='warm'||p==='loft'?p:d?'dark':'light';})();
 </script>
 </head>
 <body>

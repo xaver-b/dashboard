@@ -1,33 +1,32 @@
-import { glassPalette, validColor } from './glass.js';
-const KEY = 'dash:theme', GLASS_KEY = 'dash:glass', GLASS_CSS = 'dash:glass:css';
-const listeners = new Set();
+// Themen: Hell, Warm, Schwarz (mit wählbarer Farbe) und Loft (Tag und Abend). Gilt pro Gerät.
+import { blackPalette, validColor } from './black.js';
+import { isDaylight } from './sun.js';
+const KEY = 'dash:theme', COLOR = 'dash:accent', CSS = 'dash:accent:css', LOFT = 'dash:loft', TONE = 'dash:loft:tone';
+const listeners = new Set(), root = document.documentElement, sysDark = matchMedia('(prefers-color-scheme: dark)');
 const read = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-export const getThemePref = () => read(KEY) || 'auto';
-export const getGlassColor = () => validColor(read(GLASS_KEY));
-export const currentTheme = () => document.documentElement.dataset.theme || 'light';
-const root = document.documentElement;
-const META_BG = { warm: '#1c1510' };
+export const THEMES = [['auto', 'Wie System'], ['light', 'Hell'], ['warm', 'Warm'], ['dark', 'Schwarz'], ['loft', 'Loft']];
+// „Glas“ gibt es nicht mehr, Geräte mit dieser Einstellung bekommen Schwarz
+export const getThemePref = () => { const p = read(KEY); return p === 'glass' ? 'dark' : THEMES.some(([k]) => k === p) ? p : 'auto'; };
+export const getAccent = () => validColor(read(COLOR));
+export const getLoft = () => (['day', 'eve'].includes(read(LOFT)) ? read(LOFT) : 'auto');
+export const currentTheme = () => root.dataset.theme || 'light';
+const META = { warm: '#1c1510', dark: '#000000', day: '#4b2f20', eve: '#1c110c' };
 export function applyTheme() {
-  const p = getThemePref();
-  const dark = p === 'dark' || (p === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  const t = p === 'warm' || p === 'glass' ? p : dark ? 'dark' : 'light';
-  root.style.cssText = '';
-  let meta = META_BG[t], isDarkTheme = t !== 'light';
-  if (t === 'glass') {
-    const g = glassPalette(getGlassColor()), css = Object.entries(g.vars).map(([k, v]) => `${k}:${v}`).join(';');
-    root.style.cssText = css; write(GLASS_CSS, css); // index.html setzt das beim nächsten Start vor dem ersten Zeichnen
-    meta = g.vars['--g-bg']; isDarkTheme = g.dark;
-  }
+  const p = getThemePref(), t = p === 'auto' ? (sysDark.matches ? 'dark' : 'light') : p;
+  const css = Object.entries(blackPalette(getAccent()).vars).map(([k, v]) => `${k}:${v}`).join(';'); write(CSS, css);
+  root.style.cssText = t === 'dark' ? css : '';
+  const tone = getLoft() === 'auto' ? (isDaylight() ? 'day' : 'eve') : getLoft(); write(TONE, tone);
+  if (t === 'loft') root.dataset.tone = tone; else delete root.dataset.tone;
   root.dataset.theme = t;
-  // Warm und Glas: Statusleistenfarbe explizit setzen (die Meta-Tags in index.html folgen sonst nur dem System-Modus)
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => {
-    if (!m.dataset.orig) m.dataset.orig = m.getAttribute('content');
-    m.setAttribute('content', meta || m.dataset.orig);
-  });
-  listeners.forEach(f => f(isDarkTheme));
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.dataset.orig ||= m.getAttribute('content'); m.setAttribute('content', META[t === 'loft' ? tone : t] || m.dataset.orig); });
+  listeners.forEach(f => f(t !== 'light'));
 }
 export function setThemePref(p) { write(KEY, p); applyTheme(); }
-export function setGlassColor(c) { write(GLASS_KEY, validColor(c)); applyTheme(); }
+export function setAccent(c) { write(COLOR, validColor(c)); applyTheme(); }
+export function setLoft(t) { write(LOFT, t); applyTheme(); }
 export const onTheme = f => { listeners.add(f); return () => listeners.delete(f); };
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+sysDark.addEventListener?.('change', applyTheme);
+// Loft wechselt bei Sonnenauf- und -untergang von selbst
+const recheck = () => { if (!document.hidden && root.dataset.tone && getLoft() === 'auto' && root.dataset.tone !== (isDaylight() ? 'day' : 'eve')) applyTheme(); };
+document.addEventListener('visibilitychange', recheck); setInterval(recheck, 60000);

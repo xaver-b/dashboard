@@ -76,7 +76,7 @@ export default {
       let body = '';
       if (filter === 'offen') {
         const g = groupOpen(sortTodos(items.filter(t => !t.done)));
-        body = Object.entries(g).filter(([, v]) => v.length).map(([k, v]) => `<div class="section-title">${k} · ${v.length}</div><div class="card"><div class="list">${v.map(todoRow).join('')}</div></div>`).join('') || `<div class="card">${empty('Alles erledigt 🎉', 'Tippe auf +, um etwas Neues einzutragen.')}</div>`;
+        body = Object.entries(g).filter(([, v]) => v.length).map(([k, v]) => `<section><div class="section-title">${k} · ${v.length}</div><div class="card"><div class="list">${v.map(todoRow).join('')}</div></div></section>`).join('').replace(/^(.+)$/s, '<div class="td-cols">$1</div>') || `<div class="card">${empty('Alles erledigt 🎉', 'Tippe auf +, um etwas Neues einzutragen.')}</div>`;
       } else if (filter === 'ha') {
         const v = sortTodos(items.filter(t => !t.done && t.kind === 'ha'));
         body = `<div class="card"><div class="list">${v.map(todoRow).join('') || empty('Keine offenen Hausaufgaben')}</div></div>`;
@@ -84,7 +84,7 @@ export default {
         const v = items.filter(t => t.done).sort((a, b) => (b.doneAt || '') < (a.doneAt || '') ? -1 : 1).slice(0, 200);
         body = `<div class="card"><div class="list">${v.map(todoRow).join('') || empty('Noch nichts erledigt')}</div></div>${v.length ? '<div class="btn-row"><button class="btn ghost" data-clear>Erledigte älter als 30 Tage löschen</button></div>' : ''}`;
       }
-      root.innerHTML = `<div style="max-width:820px;margin:0 auto">
+      root.innerHTML = `<div class="td">
         <form id="quick" class="row" style="margin-bottom:12px"><input name="q" placeholder="Schnell hinzufügen… (Enter)" maxlength="300" autocomplete="off"><button class="btn" style="flex:none">+</button></form>
         <div class="row tight" style="flex-wrap:wrap;gap:8px"><div class="seg">${[['offen', 'Offen'], ['ha', 'Hausaufgaben'], ['erledigt', 'Erledigt']].map(([k, n]) => `<button data-f="${k}" class="${filter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
         ${subs.length ? `<select id="subj" style="width:auto;padding:7px 10px"><option value="">Alle Fächer</option>${subs.map(s => `<option ${s === subj ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}</div>

@@ -1,0 +1,68 @@
+/* ---------- Schwarz: Akzent und Widget-Töne (--w2 bis --w4) berechnet lib/black.js ---------- */
+[data-theme=dark] .hm-w { color: var(--ink); }
+[data-theme=dark] :is(.hm-w[data-w=zukunft], .hm-w[data-w=exam], .hm-kpis .hm-kpi:nth-child(2)) { --surface: var(--w2); --surface-2: var(--w2r); --ink-2: var(--w2i); --ink-3: var(--w2i); }
+[data-theme=dark] :is(.hm-w[data-w=fitness], .hm-w[data-w=vertretung], .hm-kpis .hm-kpi:nth-child(3)) { --surface: var(--w3); --surface-2: var(--w3r); --ink-2: var(--w3i); --ink-3: var(--w3i); }
+[data-theme=dark] :is(.hm-w[data-w=weather], .hm-w[data-w=habits], .hm-w[data-w=tomorrow], .hm-kpis .hm-kpi-w) { --surface: var(--w4); --surface-2: var(--w4r); --ink-2: var(--w4i); --ink-3: var(--w4i); }
+[data-theme=dark] :is(.hm-w[data-w=zukunft], .hm-w[data-w=exam], .hm-w[data-w=fitness], .hm-w[data-w=vertretung], .hm-w[data-w=weather], .hm-w[data-w=habits], .hm-w[data-w=tomorrow]) { --ink: #fff; --line: rgba(255, 255, 255, .16); --accent: #fff; --accent-ink: #111113; }
+[data-theme=dark] .hm-kpi:not(.hero) { color: #fff; }
+
+/* ---------- Loft: Farben und Schrift (Abend, darunter die hellere Fassung für den Tag) ---------- */
+@font-face { font-family: 'Caprasimo'; font-display: swap; font-weight: 400; src: url('@fontsource/caprasimo/files/caprasimo-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree Variable'; font-display: swap; font-weight: 300 900; src: url('@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2-variations'); }
+[data-theme=loft] {
+  --bg: #1c110c; --surface: #2d1c14; --surface-2: #3b261b; --side: #120a07;
+  --ink: #fbe8d0; --ink-2: #ceb196; --ink-3: #c3a58a; --line: #432b1f;
+  --accent: #ffb566; --accent-ink: #321704; --accent-soft: #523420; --on-accent-muted: #5a3110;
+  --good: #a9c77f; --good-soft: #2c3319; --warn: #f3bd63; --warn-soft: #43301a; --bad: #ff9a80; --bad-soft: #4a2118;
+  --c-sleep: #8bb4e4; --c-mood: #ffa04d;
+  --sky: #8ba6c4; --sky-ink: #0f1c2b; --flip: #120a07; --flip-ink: #ffd9a6;
+  --a1: #ffa04d; --a1i: #321704; --a2: #8ba6c4; --a2i: #0f1c2b; --a3: #7d4327; --a4: #55633d; --a5: #6d3b46; --a6: #4d3024;
+  --shadow: none; --lift: 0 18px 44px -14px rgba(0, 0, 0, .7); --scrim: rgba(10, 5, 3, .62); --ring: #ffb566;
+  --font: "Figtree Variable", "Segoe UI", system-ui, sans-serif; --font-d: "Caprasimo", "Cooper Black", serif;
+  color-scheme: dark;
+}
+[data-theme=loft][data-tone=day] {
+  --bg: #4b2f20; --surface: #613f2c; --surface-2: #724c37; --side: #382115;
+  --ink: #fff2df; --ink-2: #efd8bd; --ink-3: #ecd3b6; --line: #7f5943;
+  --accent: #ffc27d; --accent-soft: #7f5338; --good: #cfe5a6; --good-soft: #4b5229; --warn: #ffd58c; --warn-soft: #6b4a22; --bad: #ffc4b2; --bad-soft: #74392b;
+  --sky: #a9c3dd; --flip: #382115; --flip-ink: #ffe3bb;
+  --a1: #ffb469; --a2: #a9c3dd; --a3: #8f4c2b; --a4: #5c6b40; --a5: #7d4450; --a6: #382115; --ring: #ffc27d;
+}
+/* Caprasimo gibt es nur in einer Stärke: nicht künstlich fetter machen */
+[data-theme=loft] :is(.topbar h1, .sheet-head h2, .hm-kpi-v, .hm-greet > span:first-child, .hm-temp, .hm-fit-t, .hm-zk-motto, .zk-year b, .ew-top h2, .ft-hero h2, .ft-rest h2, .ft-count, .stat, .auth h1),
+html[data-theme=loft] .fin :is(.total, .month .diff b, .donut-center .v, h2), html[data-theme=loft] .abi :is(.rv b, .kp b, .skv b, h2, .sh h2, .duo .pt, .res) {
+  font-family: var(--font-d); font-weight: 400; font-synthesis: none; letter-spacing: 0; }
+[data-theme=loft] .hm-greet > span:first-child b { font-weight: 400; }
+[data-theme=loft] .hm-kpi-v small { font-family: var(--font); }
+
+/* Loft: Klappzahlen, Abreißkalender und Radioskala */
+.fd.z, .hm-dial { display: none; }
+[data-theme=loft] .hm-kpi.hero { background: var(--surface); color: var(--ink); }
+[data-theme=loft] .hm-kpi.hero :is(.hm-kpi-l, .hm-kpi-c) { color: var(--ink-2); }
+[data-theme=loft] .hm-kpi.hero .hm-badge { background: var(--accent); color: var(--accent-ink); }
+[data-theme=loft] .hm-kpi.hero .hm-kpi-v { display: flex; gap: 5px; overflow: visible; }
+[data-theme=loft] .fd { display: grid; place-items: center; min-width: 1.06em; height: 1.3em; padding: 0 .12em; border-radius: 9px; background: var(--flip); color: var(--flip-ink); }
+[data-theme=loft] .hm-kpi.exam { padding-top: 0; overflow: hidden; text-align: center; align-items: center; }
+[data-theme=loft] .hm-kpi.exam .hm-kpi-l { align-self: stretch; margin: 0 -20px; padding: 9px 20px; background: var(--sky); color: var(--sky-ink); font-weight: 600; }
+[data-theme=loft] .hm-kpi.exam .hm-kpi-c { justify-content: center; }
+[data-theme=loft] .hm-dial { display: block; position: relative; height: 50px; margin: 2px 12px 16px; }
+.hm-dial > * { position: absolute; }
+.hm-dial .tk { top: 17px; width: 2px; height: 9px; margin-left: -1px; background: var(--ink-3); opacity: .7; } .hm-dial .tk.big { height: 14px; opacity: 1; }
+.hm-dial .hr { top: 33px; transform: translateX(-50%); font-size: 12px; font-style: normal; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.hm-dial .bl { top: 5px; height: 7px; border-radius: 4px; background: var(--c, var(--sky)); }
+.hm-dial .nw-n { top: 0; width: 4px; height: 33px; margin-left: -2px; border-radius: 3px; background: var(--a1); box-shadow: 0 0 0 2px var(--surface); }
+
+/* ---------- Themen-Auswahl ---------- */
+.th-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.th { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 8px 8px 10px; border: 0; border-radius: var(--r-inner); background: var(--surface-2); color: var(--ink); font-size: 14px; font-weight: 500; }
+.th[aria-pressed=true] { box-shadow: 0 0 0 2px var(--ring); font-weight: 600; }
+.th-pic { --p: #d9dcd5; --q: #111311; --r: #e9ebe5; position: relative; width: 100%; height: 56px; border-radius: 9px; overflow: hidden; background: var(--p); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .25); }
+.th-pic i { position: absolute; border-radius: 4px; background: var(--r); } .th-pic i:nth-child(1) { left: 7px; top: 7px; bottom: 7px; width: 18%; } .th-pic i:nth-child(2) { left: calc(18% + 13px); right: 7px; top: 7px; height: 18px; background: var(--q); } .th-pic i:nth-child(3) { left: calc(18% + 13px); right: 7px; bottom: 7px; height: 18px; }
+.th-auto .th-pic { background: linear-gradient(100deg, #d9dcd5 50%, #000 50%); --r: #8b8d89; --q: #6d6f6b; }
+.th-warm .th-pic { --p: #1c1510; --r: #3a3026; --q: #e0b46a; } .th-dark .th-pic { --p: #000; --r: #2a2a2e; --q: #e6d0a9; } .th-loft .th-pic { --p: #4b2f20; --r: #7a5440; --q: #ffb566; }
+[data-theme=dark] .th-dark .th-pic { --q: var(--accent); }
+.th-more { margin-top: 18px; } .th-more p { margin: 8px 0 0; }
+.th-colors { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.th-colors button { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 0; background: var(--c); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .4); }
+.th-colors button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink); }
+.th-own { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 15px; } .th-own input { width: 56px; height: 44px; padding: 4px; flex: none; cursor: pointer; }

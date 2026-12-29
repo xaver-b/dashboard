@@ -21,6 +21,8 @@ let localOnly = false;  // Demo-Modus ohne Server
 const listeners = new Set();
 export const status = { state: 'idle', last: null, error: null, full: false }; // full = Gerätespeicher voll
 
+export const isDemo = () => localOnly;
+
 const keyRows = t => 'dash:t:' + t;
 
 export function initStore({ demo = false, user = null } = {}) {
@@ -60,7 +62,7 @@ export function clearStore() {
   forgetKey();
   for (const t of TABLES) { ls.del(keyRows(t)); rows[t] = new Map(); }
   outbox = {}; bases = {}; cursors = {}; savedCursors = {}; dirty.clear(); touched.clear();
-  for (const k of ['dash:outbox', 'dash:base', 'dash:cursors', 'dash:lastsync', 'dash:uid', 'dash:f1:at', 'dash:subs:at', DONE, 'dash:cal:lastcal', 'nt:collapsed', 'dash:fit:draft', ...CACHES]) ls.del(k);
+  for (const k of ['dash:outbox', 'dash:base', 'dash:cursors', 'dash:lastsync', 'dash:uid', 'dash:f1:at', 'dash:subs:at', DONE, 'dash:cal:lastcal', 'nt:collapsed', 'dash:fit:draft', 'dash:face:wait', 'dash:face:del', ...CACHES]) ls.del(k);
   globalThis.caches?.delete('weather').catch(() => {});
 }
 

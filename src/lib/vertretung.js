@@ -42,3 +42,5 @@ export async function refreshVertretung() {
   await sync();
   return r;
 }
+/** Anzahl der Vertretungen in den eigenen Kursen heute (ohne ausgewählte Kurse: 0) */
+export const vEntriesToday = () => (myCodes().length ? entries({ day: today(), onlyMine: true }).filter(it => kindOf(it) !== 'info').length : 0);

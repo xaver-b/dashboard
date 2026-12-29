@@ -1,13 +1,14 @@
-// Zukunft: Vision Board (Foto pro Jahr, z. B. aus Canva) und Bucketlist (Erlebnisse + Länder).
+// Zukunft: Vision Board (Foto pro Jahr, z. B. aus Canva), Bucketlist (Erlebnisse + Länder) und Entwicklung (entwicklung.js).
 // Alles liegt als einzelne Einträge in der Tabelle "docs" (Schlüssel zk_board_<Jahr>, zk_b_<id>) und wird wie der Rest synchronisiert.
 // Alte Wunsch-Einträge (zk_w_*) werden nicht mehr angezeigt, bleiben aber in der Datenbank erhalten.
 import { esc, uid, ls, safeImg } from '../lib/util.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { list, put, remove, get, onChange } from '../lib/store.js';
+import { mountEntwicklung } from './entwicklung.js';
 import './zukunft.css';
 
 const BOARD = y => 'zk_board_' + y;
-const TABS = [['board', 'Vision Board'], ['bucket', 'Bucketlist']];
+const TABS = [['board', 'Vision Board'], ['bucket', 'Bucketlist'], ['face', 'Entwicklung']];
 // Unterkategorien der Bucketlist: Einträge ohne cat gehören zu „Erlebnisse“
 const SUBS = {
   erlebnisse: { name: 'Erlebnisse', one: 'Punkt', ph: 'Neuer Bucketlist-Punkt… (Enter)', ask: 'Was möchtest du erleben?', done: 'erlebt', doneT: 'Erlebt', emptyT: 'Noch nichts auf der Liste', emptyS: 'Was willst du unbedingt mal machen?', allT: 'Alles erlebt 🎉' },
@@ -76,7 +77,7 @@ export default {
   mount(root) {
     let tab = ls.get('zk:tab', 'board'); if (!TABS.some(([k]) => k === tab)) tab = 'board';
     let sub = ls.get('zk:sub', 'erlebnisse'); if (!SUBS[sub]) sub = 'erlebnisse';
-    let year = startYear();
+    let year = startYear(), offFace = null;
 
     const tickRow = (d, subline) => `<div class="item ${d.done ? 'done' : ''}">
       <button class="tick ${d.done ? 'on' : ''}" data-tick="${esc(d.id)}" aria-label="${d.done ? 'Als offen markieren' : 'Erledigt'}">✓</button>
@@ -109,9 +110,12 @@ export default {
     }
 
     function paint() {
-      const body = tab === 'board' ? paintBoard() : paintBucket();
+      if (tab === 'face' && offFace) return; // zeichnet sich selbst neu
+      offFace?.(); offFace = null;
+      const body = tab === 'board' ? paintBoard() : tab === 'face' ? '<div class="ew"></div>' : paintBucket();
       root.innerHTML = `<div class="zk"><div class="seg zk-seg">${TABS.map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}</div>
         ${tab === 'bucket' ? `<button class="fab" data-new aria-label="Neues ${esc(SUBS[sub].one)}">+</button>` : ''}`;
+      if (tab === 'face') { offFace = mountEntwicklung(root.querySelector('.ew')); return; }
       const q = root.querySelector('#quick');
       if (q) q.onsubmit = e => {
         e.preventDefault(); const v = e.target.q.value.trim(); if (!v) return;
@@ -153,6 +157,6 @@ export default {
 
     const off = onChange((t, src) => { if (t === 'docs' && src !== 'status') paint(); });
     paint();
-    return () => off();
+    return () => { off(); offFace?.(); };
   }
 };

@@ -45,7 +45,7 @@ export default {
     function paintBanner() {
       if (getDoc('abi')) { banner.innerHTML = ''; return; }
       const legacy = detectLegacy().abi;
-      banner.innerHTML = `<div class="card" style="max-width:760px;margin:0 auto 14px"><div class="card-h"><h2>Noten aus dem alten Abi-Rechner übernehmen</h2></div>
+      banner.innerHTML = `<div class="card" style="margin:0 0 14px"><div class="card-h"><h2>Noten aus dem alten Abi-Rechner übernehmen</h2></div>
         ${legacy ? `<p class="muted">Auf diesem Gerät habe ich Daten deines alten Abi-Rechners gefunden (${legacy.subs.length} Fächer).</p><div class="btn-row"><button class="btn" data-imp="auto">Jetzt übernehmen</button></div>`
         : `<ol class="muted" style="padding-left:20px;margin:6px 0"><li>Alten Abi-Rechner öffnen → Tab <b>„Fächer“</b> → ganz unten <b>„Daten kopieren“</b>.</li><li>Hier einfügen und auf „Übernehmen“ tippen.</li></ol>
            <textarea id="abi-imp" placeholder="Kopierte Daten hier einfügen" style="min-height:80px;font:16px ui-monospace,monospace"></textarea><div class="btn-row"><button class="btn" data-imp="paste">Übernehmen</button><button class="btn ghost" data-imp="skip">Neu anfangen</button></div>`}</div>`;

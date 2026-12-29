@@ -7,7 +7,7 @@ import { loadWeather, peekWeather, getPlace, setPlace, searchPlace, locate, wmo 
 import { todoRow, toggleTodo, editTodo, sortTodos } from './todos.js';
 import { upcomingExams, editExam, lessonsOn, periodTimes } from './schedule.js';
 import { vData, myCodes, entries as vEntries, kindOf, KIND, hours as vHours } from '../lib/vertretung.js';
-import { habitsActive, habitRow, toggleHabit, isDone, journalQs } from './habits.js';
+import { habitsActive, habitRow, toggleHabit, isDone, journalQ, hasJournal } from './habits.js';
 import { MASK, balanceHidden, toggleBalance, eyeIcon, eyeLabel } from '../lib/balance-eye.js';
 import { finBalance } from '../lib/finance.js';
 import { fitState } from '../lib/fitness-data.js';
@@ -20,6 +20,8 @@ import './zukunft.css'; // Fortschrittsbalken in den Widgets
 import './home.css';
 
 const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Hallo' : h < 22 ? 'Guten Abend' : 'Gute Nacht'; };
+/** Jede Ziffer einzeln, damit Loft sie als Klappzahlen zeigen kann (.z = führende Null, nur dort sichtbar) */
+const digits = n => `${n < 10 ? '<span class="fd z" aria-hidden="true">0</span>' : ''}${[...String(n)].map(c => `<span class="fd">${c}</span>`).join('')}`;
 const eur = v => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 }).format(v);
 const atTime = (day, hhmm) => { const [h, m] = String(hhmm || '').split(':').map(Number); const d = new Date(day + 'T00:00:00'); d.setHours(h || 0, m || 0, 0, 0); return d; };
 const examIn = n => n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} Tagen`;
@@ -29,23 +31,23 @@ let introDone = false;
 
 /* ---------- Widgets: Reihenfolge und Sichtbarkeit (pro Gerätetyp, wird synchronisiert) ---------- */
 export const WIDGETS = {
-  kpis: { name: 'Kennzahlen', span: 'full' },
-  timeline: { name: 'Zeitleiste heute', span: 2 },
+  kpis: { name: 'Kennzahlen', size: 'l' },
+  timeline: { name: 'Zeitleiste heute', size: 'm' },
   events: { name: 'Termine heute' },
   todos: { name: 'Fällige To-dos' },
   exam: { name: 'Nächste Klausur' },
   vertretung: { name: 'Vertretungen heute' },
-  habits: { name: 'Habits & Tagebuch' },
+  habits: { name: 'Habits & Journal' },
   tomorrow: { name: 'Morgen' },
   weather: { name: 'Wetter' },
   zukunft: { name: 'Zukunft' },
   fitness: { name: 'Fitness' },
   news: { name: 'News' },
-  module: { name: 'Alle Bereiche (Kacheln)', span: 'full' },
+  module: { name: 'Alle Bereiche (Kacheln)', size: 'l' },
 };
 const DEFAULTS = {
   rich: { order: ['kpis', 'vertretung', 'timeline', 'todos', 'habits', 'fitness', 'zukunft', 'tomorrow', 'news', 'weather'], hidden: ['events', 'exam'] },
-  compact: { order: ['events', 'vertretung', 'todos', 'exam', 'fitness', 'zukunft', 'news', 'weather', 'module'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow'] },
+  compact: { order: ['events', 'vertretung', 'todos', 'exam', 'fitness', 'zukunft', 'news', 'weather'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow', 'module'] },
 };
 const mode = () => compactMQ.matches ? 'compact' : 'rich';
 function getLayout(m) {
@@ -53,18 +55,20 @@ function getLayout(m) {
   const ids = Object.keys(WIDGETS);
   const order = (saved.order || []).filter(id => ids.includes(id));
   const hidden = ids.filter(id => !order.includes(id));
-  return { order, hidden };
+  return { order, hidden, sizes: saved.sizes || {} };
 }
-function saveLayout(m, order) {
+const SIZES = { s: ['Klein', 1], m: ['Mittel', 2], l: ['Groß', 'full'] };
+const sizeOf = (L, id) => (SIZES[L.sizes[id]] ? L.sizes[id] : WIDGETS[id].size || 's');
+function saveLayout(m, order, sizes = getLayout(m).sizes) {
   const all = { ...(getDoc('home_layout') || {}) };
-  all[m] = { order, hidden: Object.keys(WIDGETS).filter(id => !order.includes(id)) };
+  all[m] = { order, hidden: Object.keys(WIDGETS).filter(id => !order.includes(id)), sizes };
   putDoc('home_layout', all);
 }
 // Neue Widgets landen einmalig am Ende eines bereits gespeicherten Layouts (danach entscheidet der Nutzer)
 function addNewWidgets() {
   const all = getDoc('home_layout'); if (!all) return;
   const seen = all.seen || [];
-  const NEW = [['zukunft', ['rich', 'compact']], ['module', ['compact']], ['fitness', ['rich', 'compact']], ['news', ['rich', 'compact']]].filter(([id]) => !seen.includes(id));
+  const NEW = [['zukunft', ['rich', 'compact']], ['fitness', ['rich', 'compact']], ['news', ['rich', 'compact']]].filter(([id]) => !seen.includes(id));
   if (!NEW.length) return;
   const next = { ...all, seen: [...seen, ...NEW.map(([id]) => id)] };
   for (const [id, modes] of NEW) for (const m of modes) if (all[m] && !(next[m].order || []).includes(id)) next[m] = { ...next[m], order: [...(next[m].order || []), id] };
@@ -93,7 +97,7 @@ export default {
     }
     const DOTS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
     function head() {
-      if (editing) return `<div class="hm-head hm-edit-bar"><div><p class="hm-greet"><span>Startseite anpassen</span></p><p class="small">Ziehen zum Verschieben, − zum Entfernen</p></div>
+      if (editing) return `<div class="hm-head hm-edit-bar"><div><p class="hm-greet"><span>Startseite anpassen</span></p><p class="small">${mode() === 'rich' ? 'Ziehen zum Verschieben, unten rechts die Größe ändern, − zum Entfernen' : 'Ziehen zum Verschieben, − zum Entfernen'}</p></div>
         <div class="hm-edit-acts"><button class="btn ghost small" data-wreset>Zurücksetzen</button><button class="btn small" data-wdone>Fertig</button></div></div>`;
       return `<div class="hm-head"><p class="hm-greet"><span>${greet()}</span><span class="hm-date"> · ${esc(fmtDate(td, { weekday: 'long', day: 'numeric', month: 'long' }))}</span></p>
         <div class="hm-head-r">${mode() === 'rich' ? weatherPill() : ''}<button class="icon-btn hm-more" data-wedit aria-label="Startseite anpassen" title="Startseite anpassen">${DOTS}</button></div></div>`;
@@ -108,8 +112,8 @@ export default {
       const abiNote = Number.isFinite(abi?.note) ? abi.note.toFixed(1).replace('.', ',') : null;
       const tile = (i, href, label, value, cap, extra = '') => `<a class="hm-kpi${extra}" href="${href}"><span class="hm-kpi-l">${label}</span><b class="hm-kpi-v num">${value}</b><span class="hm-kpi-c">${cap}</span></a>`;
       return `<section class="hm-kpis" aria-label="Überblick">
-        ${tile(1, '#/todos', 'Heute fällig', due, `${over ? `<span class="hm-badge">${over} überfällig</span>` : ''}<span>${tm ? `morgen ${tm} weitere` : due ? 'offene To-dos' : 'alles erledigt'}</span>`, ' hero')}
-        ${ex ? tile(2, '#/stundenplan?tab=klausuren', 'Nächste Klausur', n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${n}<small> Tage</small>`, `${esc(ex.subject || ex.kind || 'Klausur')} · ${esc(fmtDate(ex.date))}`)
+        ${tile(1, '#/todos', 'Heute fällig', digits(due), `${over ? `<span class="hm-badge">${over} überfällig</span>` : ''}<span>${tm ? `morgen ${tm} weitere` : due ? 'offene To-dos' : 'alles erledigt'}</span>`, ' hero')}
+        ${ex ? tile(2, '#/stundenplan?tab=klausuren', 'Nächste Klausur', n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${n}<small> Tage</small>`, `${esc(ex.subject || ex.kind || 'Klausur')} · ${esc(fmtDate(ex.date))}`, ' exam')
           : `<button class="hm-kpi" data-newexam><span class="hm-kpi-l">Nächste Klausur</span><b class="hm-kpi-v">–</b><span class="hm-kpi-c">Klausur eintragen</span></button>`}
         ${tile(3, '#/abi', 'Abi-Schnitt', abiNote ?? '–', abi?.punkte != null ? `${esc(abi.punkte)} Punkte` : 'noch keine Noten')}
         <div class="hm-kpi-w">${tile(4, '#/finanzen', 'Kontostand', bal == null ? '–' : balanceHidden() ? MASK : esc(eur(bal)), bal != null ? 'alle Konten zusammen' : 'nicht eingerichtet')}${bal != null ? `<button class="hm-eye" data-eye aria-label="${eyeLabel()}" title="${eyeLabel()}">${eyeIcon()}</button>` : ''}</div>
@@ -136,6 +140,13 @@ export default {
       }
       return items.sort((x, y) => (y.allDay - x.allDay) || (x.s - y.s));
     }
+    /* Radioskala mit Zeiger auf die aktuelle Uhrzeit (nur im Thema Loft zu sehen) */
+    function dial(items) {
+      const timed = items.filter(x => !x.allDay), h = d => (d - atTime(td, '00:00')) / 36e5, now = h(new Date());
+      const a = Math.max(0, Math.floor(Math.min(8, ...timed.map(x => h(x.s))))), b = Math.min(24, Math.max(a + 6, Math.ceil(Math.max(18, ...timed.map(x => h(x.e)))))), x = v => ((Math.min(b, Math.max(a, v)) - a) / (b - a) * 100).toFixed(2) + '%';
+      const ticks = Array.from({ length: b - a + 1 }, (_, i) => `<i class="tk${i % 2 ? '' : ' big'}" style="left:${x(a + i)}"></i>${i % 2 ? '' : `<em class="hr" style="left:${x(a + i)}">${a + i}</em>`}`).join('');
+      return `<div class="hm-dial" aria-hidden="true">${ticks}${timed.map(t => `<i class="bl" style="left:${x(h(t.s))};width:calc(${x(h(t.e))} - ${x(h(t.s))})${t.color ? ';' + esc(colorVars(t.color)) : ''}"></i>`).join('')}${now >= a && now <= b ? `<i class="nw-n" style="left:${x(now)}"></i>` : ''}</div>`;
+    }
     function timelineCard() {
       const items = timelineItems(), now = new Date(), timed = items.filter(x => !x.allDay);
       const inRange = timed.length && now >= timed[0].s && now <= Math.max(...timed.map(x => +x.e));
@@ -149,14 +160,14 @@ export default {
           <span class="hm-pill"${x.grey ? ` style="${LESSON_VARS}"` : x.color ? ` style="${esc(colorVars(x.color))}"` : ''}><span class="t">${esc(x.title)}</span>${x.sub ? `<span class="s">${esc(x.sub)}</span>` : ''}</span></a>`;
       }).join('') + (nowDone ? '' : nowLine);
       return `<div class="card hm-timeline"><div class="card-h"><h2>Heute</h2><a href="#/kalender?v=tag&d=${td}">Kalender</a></div>
-        <div class="hm-tl">${items.length ? rows : empty('Heute keine Termine und kein Unterricht')}</div></div>`;
+        ${dial(items)}<div class="hm-tl">${items.length ? rows : empty('Heute keine Termine und kein Unterricht')}</div></div>`;
     }
 
     /* ---------- Termine heute (nur iPhone) ---------- */
     function eventsCompact() {
       const now = Date.now(), tdE = eventsOn(events, td), rest = tdE.filter(e => e.allDay || Date.parse(e.end) > now);
       const row = e => `<a class="item" href="#/kalender?v=tag&d=${td}"><span class="hm-time num">${e.allDay ? 'ganztägig' : fmtTime(e.start)}</span><span class="main"><span class="t">${esc(e.title)}</span>${e.location ? `<span class="s">${esc(e.location)}</span>` : ''}</span></a>`;
-      return `<div class="card hm-events"><div class="card-h"><h2>Termine heute</h2><a href="#/kalender">Kalender</a></div>
+      return `<div class="card hm-events"><div class="card-h"><h2>Termine heute</h2><a href="#/kalender">Kalender</a></div>${dial(timelineItems())}
         <div class="list">${rest.slice(0, 3).map(row).join('') || empty(tdE.length ? 'Für heute ist nichts mehr geplant' : 'Heute keine Termine')}</div></div>`;
     }
     function vertretungCard() {
@@ -231,7 +242,7 @@ export default {
       return `<div class="card hm-habits"><div class="card-h"><h2>Habits</h2><span class="small num">${done} / ${H.length} heute</span></div>
         ${H.length ? `<div class="hm-bars" aria-hidden="true">${bars}</div>` : ''}
         <div class="list">${H.map(h => habitRow(h, td)).join('') || empty('Noch keine Habits', '')}</div>
-        <a class="item" href="#/habits"><span class="hb-em">📔</span><span class="main"><span class="t">${j && (j.rating || j.text || j.answer || j.answer2) ? `Tagebuch${j.rating ? ' · ' + esc(j.rating) + '/10' : ''}` : 'Tagebuch schreiben'}</span><span class="s">${esc(journalQs(td, j || {})[0])}</span></span><span>›</span></a></div>`;
+        <a class="item" href="#/habits"><span class="hb-em">📔</span><span class="main"><span class="t">${hasJournal(j) ? `Journal${j.rating ? ' · ' + esc(j.rating) + '/10' : ''}` : 'Journal schreiben'}</span><span class="s">${esc(journalQ(td, j || {}))}</span></span><span>›</span></a></div>`;
     }
     function tomorrowCard() {
       const tmE = eventsOn(events, tomorrow);
@@ -282,19 +293,28 @@ export default {
         if (!html && editing) html = `<div class="card hm-ph"><div class="card-h"><h2>${esc(WIDGETS[id].name)}</h2></div><p class="small">Gerade nichts anzuzeigen</p></div>`;
         if (!html) return '';
         const ctl = editing ? `<button class="hm-w-rm" data-wrm="${id}" aria-label="${esc(WIDGETS[id].name)} entfernen">−</button>
-          <button class="hm-w-grip" data-wgrip="${id}" aria-label="${esc(WIDGETS[id].name)} verschieben (Pfeiltasten)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button>` : '';
-        return `<div class="hm-w" data-w="${id}" data-span="${WIDGETS[id].span || 1}" style="--i:${k + 1}">${ctl}<div class="hm-w-in">${html}</div></div>`;
+          <button class="hm-w-grip" data-wgrip="${id}" aria-label="${esc(WIDGETS[id].name)} verschieben (Pfeiltasten)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button>${m === 'rich' ? `<button class="hm-w-size" data-wsize="${id}" aria-label="Größe von ${esc(WIDGETS[id].name)} ändern, jetzt ${SIZES[sizeOf(L, id)][0]}">${SIZES[sizeOf(L, id)][0]}</button>` : ''}` : '';
+        return `<div class="hm-w" data-w="${id}" data-span="${SIZES[sizeOf(L, id)][1]}" style="--i:${k + 1}">${ctl}<div class="hm-w-in">${html}</div></div>`;
       }).join('');
       const tray = editing ? `<div class="hm-tray"><p class="section-title">Weitere Widgets</p><div class="hm-tray-list">${L.hidden.map(id => `<button class="chip" data-wadd="${id}">+ ${esc(WIDGETS[id].name)}</button>`).join('') || '<span class="small">Alle Widgets sind schon auf der Startseite.</span>'}</div></div>` : '';
       root.innerHTML = `<div class="hm${intro && !editing ? ' hm-intro' : ''}${editing ? ' hm-editing' : ''}" style="--el:${el}ms">
         <div style="--i:0">${head()}</div>
         <div class="hm-grid">${blocks || (editing ? '' : empty('Keine Widgets', 'Tippe oben auf ⋯, um welche hinzuzufügen'))}</div>${tray}</div>`;
+      ro.disconnect(); pack(); root.querySelectorAll('.hm-grid > .hm-w').forEach(w => ro.observe(w));
     }
     const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, zukunft: zukunftCard, fitness: fitnessCard, news: newsCard, module: modulesCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
 
     /* ---------- Bearbeiten: lange drücken oder ⋯ ---------- */
     const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     function setEditing(on) { editing = on; paint(); if (on) navigator.vibrate?.(8); }
+    // Am PC und iPad rücken die Widgets lückenlos zusammen, jedes so hoch wie sein Inhalt
+    const ro = new ResizeObserver(() => pack());
+    function pack() {
+      const g = root.querySelector('.hm-grid'); if (!g) return;
+      const rich = mode() === 'rich', ws = [...g.querySelectorAll(':scope > .hm-w')]; g.classList.toggle('pk', rich);
+      const spans = ws.map(w => (rich ? `span ${Math.ceil((w.offsetHeight + 14) / 2)}` : ''));
+      ws.forEach((w, i) => { if (w.style.gridRowEnd !== spans[i]) w.style.gridRowEnd = spans[i]; });
+    }
     const domOrder = () => [...root.querySelectorAll('.hm-grid > .hm-w')].map(w => w.dataset.w);
     function moveBy(id, dir) {
       const order = getLayout(mode()).order, i = order.indexOf(id), j = i + dir;
@@ -326,7 +346,7 @@ export default {
         press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; swallowClick = true; setEditing(true); }, 500) };
         return;
       }
-      if (e.target.closest('.hm-w-rm')) return;
+      if (e.target.closest('.hm-w-rm, .hm-w-size')) return;
       // Mit dem Finger nur am Griff ziehen, damit man die Seite weiter scrollen kann
       if (e.pointerType !== 'mouse' && !e.target.closest('.hm-w-grip')) return;
       e.preventDefault();
@@ -396,6 +416,7 @@ export default {
       else if (b.hasAttribute('data-wdone')) setEditing(false);
       else if (b.hasAttribute('data-wreset')) { resetLayout(mode()); toast('Startseite zurückgesetzt'); }
       else if (b.dataset.wrm) { const id = b.dataset.wrm, w = b.closest('.hm-w'); const done = () => saveLayout(mode(), getLayout(mode()).order.filter(x => x !== id)); if (w && !reduce()) { w.classList.add('out'); setTimeout(done, 180); } else done(); }
+      else if (b.dataset.wsize) { const m = mode(), L = getLayout(m), k = Object.keys(SIZES), id = b.dataset.wsize; saveLayout(m, L.order, { ...L.sizes, [id]: k[(k.indexOf(sizeOf(L, id)) + 1) % 3] }); root.querySelector(`[data-wsize="${id}"]`)?.focus(); }
       else if (b.dataset.wadd) saveLayout(mode(), [...getLayout(mode()).order, b.dataset.wadd]);
       else if (b.dataset.tick) toggleTodo(b.dataset.tick);
       else if (b.dataset.edit) editTodo(b.dataset.edit);
@@ -426,6 +447,6 @@ export default {
     if (getLayout(mode()).order.includes('news')) news.refresh({ auto: true });
     // „Jetzt“-Linie und vergangene Einträge jede Minute nachziehen
     const tick = setInterval(() => { if (!dragging && !root.querySelector('input:focus')) whenIdle('home', paint); }, 60000);
-    return () => { alive = false; off(); offHol(); offNews(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
+    return () => { alive = false; ro.disconnect(); off(); offHol(); offNews(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
   }
 };

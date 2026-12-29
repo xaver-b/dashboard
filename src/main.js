@@ -1,5 +1,5 @@
 import './app.css';
-import { $, $$, esc, ls, today } from './lib/util.js';
+import { $, $$, esc, ls, today, compactMQ } from './lib/util.js';
 import { toast, closeAllSheets, confirmBox } from './lib/ui.js';
 import './lib/install.js';
 import { refreshF1 } from './lib/calendar.js';
@@ -7,9 +7,10 @@ import { refreshSubs } from './lib/cal-subs.js';
 import { bookSubs } from './lib/fin-subs.js';
 import { sb, isConfigured, getConfig, savedUser } from './lib/supabase.js';
 import { initStore, sync, syncOnOpen, onChange, status, clearStore, isLocked, pendingCount, persistNow } from './lib/store.js';
-import { applyTheme, currentTheme, setThemePref, onTheme } from './lib/theme.js';
-import { ICONS, NAV_LABELS, RICH_EXTRA, positionNavIndicator, wireNavIndicator } from './lib/nav.js';
-import { MODULES, TABBAR, preloadModules } from './modules/index.js';
+import { applyTheme } from './lib/theme.js';
+import { openThemes } from './lib/theme-ui.js';
+import { ICONS, NAV_LABELS, navOrder } from './lib/nav.js';
+import { MODULES, preloadModules } from './modules/index.js';
 
 applyTheme();
 ls.del('dash:widget:endpoint'); // Rest vom früheren Widget
@@ -76,35 +77,21 @@ function renderLogin() {
 // ---------- App-Hülle ----------
 let current = null;
 function renderShell() {
-  // Eine Navigation für beide Modi: oben schwebende Pillen-Leiste (Windows/iPad), unten Tab-Leiste (iPhone)
-  const link = id => { const m = MODULES.find(x => x.id === id); const x = RICH_EXTRA[id]; return `<a href="#/${m.id}" data-m="${m.id}"${x ? ` data-x="${x}" title="${esc(m.title)}" aria-label="${esc(m.title)}"` : ''}><span class="ic">${ICONS[m.id] || m.icon}</span><span class="lb">${esc(NAV_LABELS[m.id] || m.short || m.title)}</span></a>`; };
+  // Windows/iPad: Leiste links mit allen Bereichen. iPhone: Liste (modules/more.js), die Knöpfe (.bar) liegen unten.
+  const act = (id, icon, label) => `<button id="${id}">${icon}<span>${label}</span></button>`;
   app.innerHTML = `<div class="shell">
-    <header class="topbar">
-      <div class="tb-row">
-        <a class="brand" href="#/heute" aria-label="Dashboard – Heute"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="5" width="6" height="6" rx="1.6"/><rect x="5" y="13" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="13" width="6" height="6" rx="1.6" opacity=".35"/></svg></span><b>Dashboard</b></a>
-        <nav class="tabbar" aria-label="Navigation"><span class="nav-ind" aria-hidden="true"></span>${[...TABBAR.filter(i => i !== 'mehr'), ...Object.keys(RICH_EXTRA), 'mehr'].map(link).join('')}</nav>
-        <div class="tb-actions">
-          <button class="sync" id="sync" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.5L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.5l1.7-2M20 20v-4.5h-4.5"/></svg><span></span></button>
-          <button class="talk" id="talk" title="Sprechen oder schreiben (Taste /)" aria-label="Sprechen"><span>${ICONS.mic}</span><b>Sag was</b></button>
-          <button class="icon-btn tb-theme" id="theme-tg" aria-label="Hell/Dunkel umschalten" title="Hell/Dunkel"></button>
-          <a class="icon-btn tb-set" href="#/einstellungen" data-m="einstellungen" aria-label="Einstellungen" title="Einstellungen">${ICONS.einstellungen}</a>
-        </div>
-      </div>
-      <h1 id="title"></h1>
-    </header>
+    <aside class="side">
+      <a class="brand" href="#/heute" aria-label="Dashboard, zur Seite Heute"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="5" width="6" height="6" rx="1.6"/><rect x="5" y="13" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="13" width="6" height="6" rx="1.6" opacity=".35"/></svg></span><b>Dashboard</b></a>
+      <nav class="nav" aria-label="Bereiche"></nav>
+      <div class="bar"><a href="#/einstellungen" data-m="einstellungen">${ICONS.einstellungen}<span>Einstellungen</span></a>${act('themes', ICONS.palette, 'Themen')}${act('talk', ICONS.mic, 'Sprechen')}${act('sync', ICONS.sync, 'Abgleich')}</div>
+    </aside>
+    <header class="topbar"><a class="tb-back" href="#/mehr" aria-label="Zurück zur Übersicht">${ICONS.back}</a><h1 id="title"></h1></header>
     <main class="content" id="view"></main>
   </div>`;
-  const tg = $('#theme-tg');
-  // Zyklus Hell -> Warm -> Dunkel -> Glas -> Hell; das Icon zeigt das nächste Design
-  const DROP = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.5 4 6 7 6 10.2a6 6 0 0 1-12 0C6 10.5 8.5 7.5 12 3.5z"/><path d="M9.2 14a2.9 2.9 0 0 0 2.6 2.8"/></svg>';
-  const CUP = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10h12v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z"/><path d="M16.5 11.5h1.5a2.5 2.5 0 0 1 0 5h-1.5M8 3.5c-.8 1 .8 1.8 0 3M12 3.5c-.8 1 .8 1.8 0 3"/></svg>';
-  const NEXT = { light: ['warm', CUP, 'Warm'], warm: ['dark', ICONS.moon, 'Dunkel'], dark: ['glass', DROP, 'Glas'], glass: ['light', ICONS.sun, 'Hell'] };
-  const paintTheme = () => {
-    const [, icon, name] = NEXT[currentTheme()] || NEXT.light;
-    tg.innerHTML = icon; tg.title = `Design: ${name}`; tg.setAttribute('aria-label', `Zu Design ${name} wechseln`);
-  };
-  tg.onclick = () => setThemePref((NEXT[currentTheme()] || NEXT.light)[0]);
-  onTheme(paintTheme); paintTheme();
+  let order = '';
+  const paintNav = () => { const ids = navOrder(); if (order === (order = ids.join())) return; $('.nav').innerHTML = ids.map(id => `<a href="#/${id}" data-m="${id}">${ICONS[id]}<span>${esc(NAV_LABELS[id])}</span></a>`).join(''); mark(); };
+  paintNav();
+  $('#themes').onclick = openThemes;
   $('#talk').onclick = () => openVoice({ auto: true });
   document.addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) { e.preventDefault(); openVoice(); } });
   $('#sync').onclick = () => {
@@ -113,6 +100,7 @@ function renderShell() {
   };
   let warned = false;
   onChange(t => {
+    if (t === 'docs') paintNav();
     if (t !== '_status') return;
     paintSync();
     if (status.full && !warned) { warned = true; toast('Der Speicher auf diesem Gerät ist voll. Bitte online bleiben, bis alles synchron ist.'); }
@@ -120,28 +108,29 @@ function renderShell() {
   });
   paintSync();
   window.addEventListener('hashchange', route);
-  window.addEventListener('hashchange', positionNavIndicator); // läuft nach route(): Pille zum aktiven Link schieben
+  compactMQ.addEventListener?.('change', route);
   route();
-  positionNavIndicator(); wireNavIndicator();
 }
-const SYNC_TXT = { idle: '', syncing: 'Sync…', ok: 'Synchron', pending: 'Ausstehend', offline: 'Offline', error: 'Sync-Fehler', local: 'Demo' };
+const SYNC_TXT = { syncing: 'Lädt…', offline: 'Offline', error: 'Fehler' };
 function paintSync() {
   const b = $('#sync'); if (!b) return;
-  b.className = 'sync ' + status.state; b.querySelector('span').textContent = SYNC_TXT[status.state] || '';
+  b.className = 'sync ' + status.state; b.querySelector('span').textContent = SYNC_TXT[status.state] || 'Abgleich';
   const last = status.last ? 'Zuletzt: ' + new Date(status.last).toLocaleString('de-DE') : 'Noch nicht synchronisiert';
   b.title = (status.error ? status.error + ' – ' : '') + last + ' (Klick: jetzt synchronisieren)';
 }
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '');
   const [path, qs] = h.split('?');
-  return { id: path || 'heute', params: new URLSearchParams(qs || '') };
+  const compact = compactMQ.matches;
+  return { id: (path === 'mehr' && !compact ? '' : path) || (compact ? 'mehr' : 'heute'), params: new URLSearchParams(qs || '') };
 }
 // ---------- Router mit Seitenwechsel-Animation ----------
 // route() = prepare (altes Modul weg, Blätter zu, Navigation markieren) + swap (Titel, neues Modul).
 // Danach wird die neue Seite sanft eingeblendet (siehe styles/motion.css).
 let currentId = null, navToken = 0;
 const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
-const NAV_ORDER = [...TABBAR, ...MODULES.map(m => m.id).filter(id => !TABBAR.includes(id))];
+const mark = () => $$('[data-m]').forEach(a => { const on = a.dataset.m === currentId; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+let listY = 0; // wo man in der Handy-Liste war
 function route() {
   // ---- prepare ----
   const { id, params } = parseHash();
@@ -151,8 +140,9 @@ function route() {
   if (typeof current === 'function') { try { current(); } catch (e) { console.error(e); } }
   current = null;
   closeAllSheets();
-  $$('[data-m]').forEach(a => a.classList.toggle('on', a.dataset.m === mod.id || (a.dataset.m === 'mehr' && a.closest('.tabbar') && !TABBAR.includes(mod.id))));
-  currentId = mod.id;
+  if (prevId === 'mehr' && mod.id !== 'mehr') listY = window.scrollY;
+  currentId = mod.id; mark();
+  document.documentElement.classList.toggle('is-list', mod.id === 'mehr');
   const token = ++navToken;
   // ---- swap ----
   const swap = () => {
@@ -166,6 +156,7 @@ function route() {
     if (params.get && params.get('sag')) setTimeout(() => openVoice({ auto: true }), 300);
     try { current = mod.mount(view, { params, setTitle: t => { $('#title').textContent = t; } }); }
     catch (e) { console.error(e); view.innerHTML = `<div class="card"><b>Fehler im Modul</b><p class="muted">${esc(e.message)}</p></div>`; }
+    if (mod.id === 'mehr' && listY) window.scrollTo(0, listY);
   };
   // ---- animieren oder direkt ----
   // Bewusst ohne View-Transition-API: die friert die Seite ein und fotografiert sie (ruckelt auf schwächeren PCs).
@@ -173,7 +164,7 @@ function route() {
   swap();
   if (prevId === null || prevId === mod.id || sheetOpen || reduceMQ.matches || document.hidden) return;
   const view = $('#view'), title = $('#title');
-  const dir = NAV_ORDER.indexOf(mod.id) >= NAV_ORDER.indexOf(prevId) ? 'fwd' : 'back';
+  const O = ['mehr', ...navOrder(), 'einstellungen'], dir = O.indexOf(mod.id) >= O.indexOf(prevId) ? 'fwd' : 'back';
   for (const n of [view, title]) { n.classList.remove('pg-in', 'fwd', 'back'); void n.offsetWidth; n.classList.add('pg-in', dir); }
   view.addEventListener('animationend', () => view.classList.remove('pg-in', 'fwd', 'back'), { once: true });
 }
@@ -187,7 +178,7 @@ function wireRefresh() {
     const away = Date.now() - seenAt; seenAt = Date.now();
     const newDay = day !== today();
     if (!newDay && !(away > 15 * 60e3 && currentId === 'heute')) return;
-    if (!['heute', 'kalender', 'todos', 'stundenplan', 'habits', 'fitness'].includes(currentId)) { day = today(); return; }
+    if (!['mehr', 'heute', 'kalender', 'todos', 'stundenplan', 'habits', 'fitness'].includes(currentId)) { day = today(); return; }
     const el = document.activeElement;
     if (document.querySelector('.sheet-bg, .hm-editing, .ft-setup') || /INPUT|TEXTAREA|SELECT/.test(el?.tagName)) return; // nicht mitten in einer Eingabe
     day = today(); bookSubs(); route();
@@ -215,6 +206,9 @@ function start(user = null) {
   renderShell();
   wireRefresh();
   syncOnOpen().then(() => { bookSubs(); setTimeout(() => { refreshF1().then(refreshSubs).catch(e => console.warn('Kalender', e)); }, 3000); });
+  // Fotos aus „Entwicklung“, die noch nicht hochgeladen sind
+  const faces = () => { if (!DEMO && ls.get('dash:face:wait')) import('./lib/face.js').then(f => f.flushFaces()).catch(e => console.warn('Foto', e)); };
+  setTimeout(faces, 5000); window.addEventListener('online', faces);
   // Übrige Bereiche im Hintergrund laden, wenn die Startseite steht: Wechsel gehen dann ohne Warten
   setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { preloadModules(); loadVoice().catch(() => {}); if (!DEMO) import('./lib/push.js').then(p => p.keepAlive()).catch(() => {}); }), 1200);
 }
@@ -230,7 +224,7 @@ async function boot() {
     if (ev !== 'SIGNED_OUT') return;
     // Nur beim bewussten Abmelden die lokalen Daten löschen. Läuft bloß der Login ab, bleiben sie (samt noch nicht
     // hochgeladener Änderungen) und sind nach dem Anmelden wieder da.
-    if (ls.get('dash:logout')) { ls.del('dash:logout'); clearStore(); await import('./lib/news.js').then(n => n.clearNews()).catch(() => {}); indexedDB.deleteDatabase('dash-wardrobe'); /* Fotos vom früheren Kleiderschrank */ }
+    if (ls.get('dash:logout')) { ls.del('dash:logout'); clearStore(); await import('./lib/news.js').then(n => n.clearNews()).catch(() => {}); indexedDB.deleteDatabase('dash-wardrobe'); /* Fotos vom früheren Kleiderschrank */ indexedDB.deleteDatabase('dash-face'); }
     location.hash = ''; location.reload();
   });
 }

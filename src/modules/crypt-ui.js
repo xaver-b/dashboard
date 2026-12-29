@@ -46,7 +46,7 @@ function openCode(done) {
   wire(s.el.querySelector('form'), async () => { await changeCrypt({ code }); s.close(); toast('Neuer Notfall-Code gilt'); done(); }, 'Übernehme…');
 }
 
-const WHAT = 'Finanzen, Tagebuch, Notizen, Kalender mit Klausuren und Zukunft';
+const WHAT = 'Finanzen, Journal, Notizen, Kalender mit Klausuren und Zukunft';
 /** Karte in den Einstellungen */
 export function cryptCard(el) {
   const paint = () => {

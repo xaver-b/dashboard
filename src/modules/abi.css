@@ -1,10 +1,10 @@
 /* Automatisch aus xaver-b/abi-rechner übernommen und auf .abi begrenzt */
-.abi{--mut:var(--ink-2);--card:var(--surface);--blue:var(--accent);--tint:var(--accent-soft);--red:var(--bad);--redt:var(--bad-soft);--hd:var(--accent);--hdink:var(--accent-ink);--rtk:color-mix(in srgb,var(--accent-ink) 22%,transparent);--ring:var(--accent-ink);--on:var(--accent-ink);max-width:760px;margin:0 auto}
+.abi{--mut:var(--ink-2);--card:var(--surface);--blue:var(--accent);--tint:var(--accent-soft);--red:var(--bad);--redt:var(--bad-soft);--hd:var(--accent);--hdink:var(--accent-ink);--rtk:color-mix(in srgb,var(--accent-ink) 22%,transparent);--ring:var(--accent-ink);--on:var(--accent-ink);margin:0 auto}
 .abi select,.abi input[type=text]{width:auto}
 .abi textarea{min-height:90px}
 .abi .seg{display:flex;gap:6px;flex-wrap:wrap}
 .abi .seg button{flex:1;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);font-weight:650}
-.abi .seg button.on{border-color:var(--blue);color:var(--blue)}
+.abi .seg button.on{border-color:var(--accent-tx,var(--blue));color:var(--accent-tx,var(--blue))}
 .abi .seg i{display:inline-block;width:14px;height:14px;border-radius:7px;margin-right:6px;vertical-align:-2px;border:1px solid #8888}
 .abi *{box-sizing:border-box;min-width:0}
 .abi button,.abi select,.abi input{font:inherit;color:inherit}
@@ -20,20 +20,20 @@
 .abi .rv b{font-size:40px;line-height:1;font-weight:750}
 .abi .rv small{font-size:12px;opacity:.85;margin-top:5px;line-height:1.25}
 .abi nav{position:relative;background:var(--bg);border-bottom:1px solid var(--line)}
-.abi nav div{max-width:760px;margin:0 auto;display:flex;overflow-x:auto}
+.abi nav div{margin:0 auto;display:flex;overflow-x:auto}
 .abi nav button{flex:1 0 auto;border:0;background:none;padding:13px 12px 11px;font-weight:650;color:var(--mut);border-bottom:3px solid transparent;min-height:48px}
-.abi nav button.on{color:var(--blue);border-color:var(--blue)}
+.abi nav button.on{color:var(--accent-tx,var(--blue));border-color:var(--accent-tx,var(--blue))}
 .abi nav i{font-style:normal;display:inline-block;min-width:19px;height:19px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:19px;margin-left:5px;padding:0 5px}
-.abi .abi-main{max-width:760px;margin:0 auto;padding:14px 0}
+.abi .abi-main{margin:0 auto;padding:14px 0}
 .abi .r{background:var(--card);border-radius:12px;padding:9px 10px 9px 12px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
 .abi .r h3{margin:0;font-size:16px;font-weight:650;grid-column:1;display:flex;gap:6px;align-items:center}
-.abi .t{font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;background:var(--tint);color:var(--blue)}
+.abi .t{font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;background:var(--tint);color:var(--accent-tx,var(--blue))}
 .abi .f{grid-column:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .abi .f span.l{font-size:13px;color:var(--mut)}
 .abi .f .gap{width:8px}
 .abi select{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:5px 8px;min-height:36px;font-size:16px}
-.abi select.v{border-color:var(--blue);font-weight:700}
-.abi select.p{color:var(--blue);font-weight:650;border-style:dashed}
+.abi select.v{border-color:var(--accent-tx,var(--blue));font-weight:700}
+.abi select.p{color:var(--accent-tx,var(--blue));font-weight:650;border-style:dashed}
 .abi .c{border:0;background:var(--tint);border-radius:16px;padding:0 10px;min-height:32px;font-weight:700;font-size:15px}
 .abi .c::after{content:" ×";font-weight:400;color:var(--mut)}
 .abi .res{grid-column:2;grid-row:1/span 3;min-width:58px;min-height:58px;border-radius:12px;border:2px solid var(--blue);background:var(--bg);font-size:26px;font-weight:750;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
@@ -80,7 +80,7 @@
 .abi .btn.r{background:var(--red);color:#fff}
 .abi input[type=text]{border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:16px;background:var(--bg);min-height:40px;flex:1}
 .abi label.k{display:inline-flex;gap:6px;align-items:center;min-height:36px;font-size:15px}
-.abi label.k input{width:20px;height:20px;accent-color:var(--blue)}
+.abi label.k input{width:20px;height:20px;accent-color:var(--accent-tx,var(--blue))}
 .abi .fc{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:grid;gap:6px}
 .abi .fc .row{gap:10px}
 .abi .m{color:var(--mut);font-size:13px}

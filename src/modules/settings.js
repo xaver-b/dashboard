@@ -6,10 +6,9 @@ import { allCalendars, calPrefs, setCalPrefs, refreshF1, subscriptions, exportCa
 import { addSub, removeSub, refreshSub, lastLoaded } from '../lib/cal-subs.js';
 import { fromApple, deleteFromApple } from '../lib/apple-entries.js';
 import { openColors } from './cal-colors.js';
-import { GLASS_COLORS } from '../lib/glass.js';
 import { saveBackup, lastBackup } from '../lib/backup.js';
 import { status, sync, pendingCount, importMissing, getDoc, putDoc, onChange } from '../lib/store.js';
-import { getThemePref, setThemePref, getGlassColor, setGlassColor, onTheme } from '../lib/theme.js';
+import { mountThemes } from '../lib/theme-ui.js';
 import { detectLegacy, parseAbi, parseFin, saveFin } from '../lib/importer.js';
 import { cryptCard, openPassword } from './crypt-ui.js';
 import { getPlace, setPlace } from '../lib/weather.js';
@@ -20,7 +19,6 @@ const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platfor
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 /** Belegter Gerätespeicher (Zeichen im localStorage) in MB */
 function usedMB() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch {} return n / 1e6; }
-const THEMES = [['auto', 'Wie System'], ['light', 'Hell'], ['warm', 'Warm'], ['dark', 'Dunkel'], ['glass', 'Glas']];
 
 export default {
   id: 'einstellungen', title: 'Einstellungen', icon: '⚙️', hidden: true,
@@ -28,15 +26,6 @@ export default {
     let email = '';
     sb().then(c => c.auth.getSession()).then(r => { email = r.data?.session?.user?.email || ''; const el = root.querySelector('#st-mail'); if (el) el.textContent = email; }).catch(() => { /* Demo ohne Supabase */ });
     // Darstellung und Sync-Status zeichnen sich einzeln neu, damit halb Eingetipptes in den anderen Karten stehen bleibt
-    function paintTheme() {
-      const th = getThemePref(), color = getGlassColor(), own = !GLASS_COLORS.some(([c]) => c === color);
-      root.querySelector('#st-theme').innerHTML = `<div class="card-h"><h2>Darstellung</h2></div>
-        <div class="seg theme-seg">${THEMES.map(([k, n]) => `<button data-pref="${k}" class="${th === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-        ${th === 'glass' ? `<div class="glass-pick"><span class="small">Farbe vom Glas</span>
-          <div class="glass-colors">${GLASS_COLORS.map(([c, n]) => `<button data-glass="${c}" class="${c === color ? 'on' : ''}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${c === color}"></button>`).join('')}</div>
-          <label class="glass-own"><input type="color" id="st-glass" value="${color}"><span>Eigene Farbe${own ? ` <b class="num">${color}</b>` : ''}</span></label>
-          <p class="small" style="margin:10px 0 0">Helle Farben ergeben helles Glas, dunkle Farben dunkles. Die Schrift passt sich an.</p></div>` : ''}`;
-    }
     function paintSync() {
       const used = usedMB();
       root.querySelector('#st-sync').innerHTML = `<div class="card-h"><h2>Synchronisation</h2><button class="btn ghost small" data-sync>Jetzt synchronisieren</button></div>
@@ -98,10 +87,11 @@ export default {
       try { await p; if (done) toast(done); } catch (e) { pushErr = e.message || 'Das hat nicht geklappt.'; }
       pushBusy = false; if (root.isConnected) paintPush();
     }
+    let offTheme = () => {};
     function paint() {
       const lg = detectLegacy(), place = getPlace();
-      root.innerHTML = `<div style="max-width:760px;margin:0 auto" class="grid">
-      <div class="card" id="st-theme"></div>
+      root.innerHTML = `<div class="st-cols">
+      <div class="card"><div class="card-h"><h2>Themen</h2></div><div id="st-th"></div></div>
       <div class="card" id="st-push"></div>
       <div class="card" id="st-cal"></div>
       <div class="card"><div class="card-h"><h2>News und mobile Daten</h2></div>
@@ -139,14 +129,12 @@ export default {
         <p class="small">Die Datei ist nicht verschlüsselt. Heb sie nur dort auf, wo niemand sonst hinkommt.</p>
         <div class="btn-row"><button class="btn ghost" data-restore>Zurückholen</button><button class="btn" data-export>Jetzt sichern</button></div><input type="file" id="st-bk" accept=".json,application/json" hidden></div>
       </div>`;
-      paintTheme(); paintPush(); paintCal(); paintSync(); paintCrypt = cryptCard(root.querySelector('#st-crypt'));
+      offTheme(); offTheme = mountThemes(root.querySelector('#st-th')); paintPush(); paintCal(); paintSync(); paintCrypt = cryptCard(root.querySelector('#st-crypt'));
     }
     let paintCrypt = () => {};
     root.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.pref) setThemePref(b.dataset.pref);
-      else if (b.dataset.glass) setGlassColor(b.dataset.glass);
-      else if (b.hasAttribute('data-push-on')) pushDo(push.enable, 'Mitteilungen eingeschaltet');
+      if (b.hasAttribute('data-push-on')) pushDo(push.enable, 'Mitteilungen eingeschaltet');
       else if (b.hasAttribute('data-push-off')) pushDo(push.disable, 'Auf diesem Gerät ausgeschaltet');
       else if (b.hasAttribute('data-push-test')) pushDo(push.test, 'Verschickt, sie kommt gleich an');
       else if (b.hasAttribute('data-sync')) { document.activeElement?.blur?.(); await sync(); toast(status.state === 'ok' ? 'Synchronisiert' : status.error || 'Nicht möglich'); }
@@ -192,11 +180,7 @@ export default {
       const { error } = await sb().then(c => c.auth.signOut({ scope: 'local' })).catch(e => ({ error: e }));
       if (error) { ls.del('dash:logout'); toast('Abmelden hat nicht geklappt: ' + error.message); }
     }
-    // Farbe schon beim Ziehen im Farbwähler zeigen; die Karte erst danach neu zeichnen, sonst schließt sich der Wähler
-    let picking = false;
-    root.addEventListener('input', e => { if (e.target.id === 'st-glass') { picking = true; setGlassColor(e.target.value); picking = false; } });
     root.addEventListener('change', async e => {
-      if (e.target.id === 'st-glass') { setGlassColor(e.target.value); return; }
       if (e.target.dataset.cal) { setCalPrefs({ [e.target.dataset.cal]: e.target.checked }); return; }
       if (e.target.id === 'st-f1') { setCalPrefs({ f1: e.target.value }); paintCal(); refreshF1().then(() => root.isConnected && paintCal()); return; }
       if (e.target.id === 'st-wifi') { setWifiOnly(e.target.checked); return; }
@@ -222,7 +206,6 @@ export default {
     const off = onChange(t => { if (t === '_status') { paintSync(); paintCrypt(); } });
     paint();
     if (sessionStorage.getItem('dash:crypt:renew')) { sessionStorage.removeItem('dash:crypt:renew'); openPassword(paintCrypt); } // mit Notfall-Code entsperrt: gleich ein neues Passwort
-    const offTheme = onTheme(() => { if (!picking) paintTheme(); }); // auch wenn oben über den Knopf gewechselt wird
     return () => { off(); offTheme(); };
   }
 };

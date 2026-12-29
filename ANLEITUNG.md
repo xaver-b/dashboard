@@ -158,7 +158,7 @@ Danach öffnest du einmal **Abinoten**, damit der Schnitt für die Startseite be
 
 ## Schritt 11: Verschlüsselung einschalten
 
-Verschlüsselt werden Finanzen, Tagebuch, Notizen, Zukunft und der Kalender samt Klausuren. Auf dem Server liegt davon dann nur noch Zeichensalat, lesen kannst du es nur auf deinen Geräten.
+Verschlüsselt werden Finanzen, Journal, Notizen, Zukunft und der Kalender samt Klausuren. Auf dem Server liegt davon dann nur noch Zeichensalat, lesen kannst du es nur auf deinen Geräten.
 
 1. Einmalig: `supabase/migrations/005_verschluesselung.sql` im SQL Editor ausführen (wie in Schritt 2).
 2. Die App auf **allen Geräten** einmal neu öffnen, damit überall die neue Version läuft.
@@ -166,12 +166,12 @@ Verschlüsselt werden Finanzen, Tagebuch, Notizen, Zukunft und der Kalender samt
 4. Den **Notfall-Code** aufschreiben. Ohne Passwort und ohne Code kann niemand die Daten zurückholen, wenn kein Gerät mehr entsperrt ist.
 5. Auf den anderen Geräten das Passwort einmal eingeben.
 
-Nicht verschlüsselt sind To-dos, Stundenplan, Abinoten, Habits, Fitness und Einstellungen. Sichtbar bleibt auch, wie viele Einträge es gibt, wann sie geändert wurden und an welchen Tagen ein Tagebucheintrag existiert.
+Nicht verschlüsselt sind To-dos, Stundenplan, Abinoten, Habits, Fitness und Einstellungen. Sichtbar bleibt auch, wie viele Einträge es gibt, wann sie geändert wurden und an welchen Tagen ein Foto unter „Entwicklung“ oder ein Journaleintrag existiert.
 Auf dem Gerät selbst liegen die Daten lesbar, dort schützt sie deine Gerätesperre.
 
 ## Schritt 12: Sprechen – Mikrofon in der App
 
-Oben rechts ist der Knopf **🎙️ Sag was** (am PC auch die Taste **/**). Beispiele:
+Am iPhone unten, am PC und iPad links unten ist der Knopf **Sprechen** (am PC auch die Taste **/**). Beispiele:
 
 | Du sagst | Das passiert |
 |---|---|
@@ -195,6 +195,16 @@ Am iPhone kann es sein, dass das App-Mikrofon nicht geht. Dann tippst du ins Fel
 
 Es kommen: Vertretungsplan um 7 Uhr (für heute) und um 18 Uhr (für morgen), jeweils nur wenn Schule ist, To-dos zur eingestellten Uhrzeit, Training kurz vor Beginn und um 20:30 Uhr die Themen der 20-Uhr-Tagesschau.
 Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `supabase/migrations/004_benachrichtigungen.sql`.
+
+## Aussehen und Ordnung
+
+- **Themen** (Knopf unten bzw. links unten): Wie System, Hell, Warm, Schwarz mit eigener Farbe, Loft. Loft wechselt mit Sonnenauf- und -untergang zwischen Tag und Abend, oder du legst es fest.
+- **Reihenfolge der Bereiche:** am iPhone in der Liste **Ordnen** antippen und am Griff ziehen. Die Reihenfolge gilt auch für die Leiste am PC und iPad.
+- **Widgets:** auf „Heute“ auf **⋯** tippen, dann verschieben, entfernen oder (PC und iPad) unten rechts zwischen Klein, Mittel und Groß wechseln.
+
+## Entwicklung (Zukunft)
+
+Ein Foto pro Tag, verschlüsselt gespeichert. Dafür muss die Verschlüsselung eingeschaltet sein. Auf dem Server gehört dazu `supabase/migrations/006_entwicklung.sql`.
 
 ## News
 

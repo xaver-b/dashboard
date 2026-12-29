@@ -42,5 +42,3 @@ const news = lazy({ id: 'news', title: 'News', icon: '📰' }, () => import('./n
 const settings = lazy({ id: 'einstellungen', title: 'Einstellungen', icon: '⚙️', hidden: true }, () => import('./settings.js'));
 
 export const MODULES = [home, calendar, todos, schedule, abi, finanzen, notes, habits, zukunft, fitness, news, settings, more];
-// Untere Leiste auf dem Handy (der Rest steckt unter „Mehr“)
-export const TABBAR = ['heute', 'kalender', 'todos', 'stundenplan', 'mehr'];

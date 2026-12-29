@@ -10,11 +10,13 @@
 @keyframes pg-in-back { from { opacity: 0; transform: translate3d(-18px, 0, 0); } }
 @keyframes pg-title { from { opacity: 0; transform: translate3d(0, 6px, 0); } }
 
-/* iPhone: nur sanft einblenden, kein Gleiten */
+/* iPhone: ein Bereich schiebt sich von rechts herein, zurück geht es nach links */
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  #view.pg-in, #view.pg-in.back { animation: pg-fade 220ms ease-out both; }
+  #view.pg-in { animation: pg-push 280ms cubic-bezier(.22, .8, .24, 1) both; }
+  #view.pg-in.back { animation-name: pg-pop; }
 }
-@keyframes pg-fade { from { opacity: 0; } }
+@keyframes pg-push { from { opacity: .3; transform: translate3d(34%, 0, 0); } }
+@keyframes pg-pop { from { opacity: .3; transform: translate3d(-18%, 0, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
   #view.pg-in, #title.pg-in { animation: none; }

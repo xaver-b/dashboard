@@ -1,4 +1,4 @@
-/* Habits + Tagebuch — monochrom, eine Ink-Hervorhebung */
+/* Journal + Habits — monochrom, eine Ink-Hervorhebung */
 .hb-em { font-size: 20px; width: 26px; text-align: center; flex: none; }
 .hb-count { font-size: 22px; font-weight: 750; color: var(--ink); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 
@@ -17,9 +17,9 @@
 .rating button:active { transform: scale(.94); }
 .rating button.on { background: var(--accent); color: var(--accent-ink); }
 
-/* Tagebuch-Textfelder: ruhig */
-#jr-a, #jr-t { background: var(--surface-2); border: 1px solid transparent; border-radius: var(--r-inner); line-height: 1.6; resize: vertical; }
-#jr-a:focus, #jr-t:focus { background: var(--surface); border-color: var(--line); }
+/* Journal-Textfelder: ruhig */
+#jr-a, #jr-t, #jr-a2 { min-height: 84px; background: var(--surface-2); border: 1px solid transparent; border-radius: var(--r-inner); line-height: 1.6; resize: vertical; }
+#jr-a:focus, #jr-t:focus, #jr-a2:focus { background: var(--surface); border-color: var(--line); }
 
 /* Habit-Raster: erledigt = Ink-Quadrat, offen = surface-2 */
 .hb-grid { display: grid; gap: 4px; align-items: center; font-size: 12px; }
@@ -37,17 +37,17 @@
 .hc-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .hc-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
 .hc-sw.bar { background: var(--ink-3); }
-.hc-sw.sl { background: #3b82f6; border-radius: 50%; }
+.hc-sw.sl { background: var(--c-sleep); border-radius: 50%; } .hc-sw.mo { background: var(--c-mood); border-radius: 50%; }
 .hc-svg { display: block; width: 100%; height: auto; }
 .hc-grid { stroke: var(--line); stroke-width: 1; }
 .hc-bar { fill: var(--ink-3); opacity: .55; }
 .hc-bar.today { fill: var(--ink); opacity: .85; }
 .hc-sel { fill: var(--ink); opacity: .1; }
 .hc-today { fill: var(--surface-2); opacity: .6; }
-.hc-line { fill: none; stroke: #3b82f6; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.hc-dot { fill: #3b82f6; stroke: var(--surface); stroke-width: 1.5; }
+.hc-line { fill: none; stroke: var(--c-sleep); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.hc-dot { fill: var(--c-sleep); stroke: var(--surface); stroke-width: 1.5; }
 .hc-tx, .hc-ty { fill: var(--ink-3); font-size: 10px; font-variant-numeric: tabular-nums; }
-.hc-ty.sl { fill: #3b82f6; }
+.hc-ty.sl { fill: var(--c-sleep); }
 .hc-hit { fill: transparent; cursor: pointer; }
 .hc-hit:hover { fill: var(--surface-2); opacity: .5; }
 .hc-info { min-height: 20px; margin-top: 8px; }
@@ -62,4 +62,10 @@
 }
 
 .jr-box { margin-bottom: 12px; }
-.jr-q { margin-bottom: 6px; font-weight: 600; text-overflow: ellipsis; }
+.jr-q { margin-bottom: 6px; appearance: none; -webkit-appearance: none; padding-right: 36px; background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 16px; font-weight: 600; text-overflow: ellipsis; }
+
+#jr-t { min-height: 120px; margin-bottom: 14px; }
+.hc-line.mo { stroke: var(--c-mood); } .hc-dot.mo { fill: var(--c-mood); }
+.hc-legend { flex-wrap: wrap; }
+.jr-below { display: grid; gap: 14px; margin-top: 14px; grid-template-columns: minmax(0, 1fr); } .jr-below > .card { margin: 0; } .jr-below { align-items: start; }
+@media (min-width: 1300px) { .jr-below { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }

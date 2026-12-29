@@ -82,6 +82,8 @@ html .fin .panel, html .fin .fdialog { border-radius: var(--r-card); }
 html .fin .panel { box-shadow: var(--shadow); }
 html .fin .nochart { border-radius: var(--r-inner); }
 
+/* iPad hochkant und schmale Fenster: Konten unter den Gesamtbetrag, nebeneinander überlappen sie */
+@media (min-width: 768px) and (max-width: 1099px) { html .fin .hero.hero { grid-template-columns: minmax(0, 1fr); } }
 /* fin.css nutzt 900px – Layout ab 768px (RICH) nachziehen */
 @media (min-width: 768px) and (max-width: 899px) {
   html .fin .add { bottom: 28px; right: 28px; }
