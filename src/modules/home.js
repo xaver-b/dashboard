@@ -12,8 +12,6 @@ import { MASK, balanceHidden, toggleBalance, eyeIcon, eyeLabel } from '../lib/ba
 import { finBalance } from '../lib/finance.js';
 import { fitState } from '../lib/fitness-data.js';
 import { nextTraining, daySlot, weekInfo } from '../lib/fitness.js';
-import * as news from '../lib/news.js';
-import './news.css';
 import { MODULES } from './index.js';
 import { ICONS, NAV_LABELS } from '../lib/nav.js';
 import './zukunft.css'; // Fortschrittsbalken in den Widgets
@@ -41,12 +39,11 @@ export const WIDGETS = {
   weather: { name: 'Wetter' },
   zukunft: { name: 'Zukunft' },
   fitness: { name: 'Fitness' },
-  news: { name: 'News' },
   module: { name: 'Alle Bereiche (Kacheln)', size: 'l' },
 };
 const DEFAULTS = {
-  rich: { order: ['kpis', 'vertretung', 'timeline', 'todos', 'habits', 'fitness', 'zukunft', 'tomorrow', 'news', 'weather'], hidden: ['events', 'exam'] },
-  compact: { order: ['events', 'vertretung', 'todos', 'exam', 'fitness', 'zukunft', 'news', 'weather'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow', 'module'] },
+  rich: { order: ['kpis', 'vertretung', 'timeline', 'todos', 'habits', 'fitness', 'zukunft', 'tomorrow', 'weather'], hidden: ['events', 'exam'] },
+  compact: { order: ['events', 'vertretung', 'todos', 'exam', 'fitness', 'zukunft', 'weather'], hidden: ['kpis', 'timeline', 'habits', 'tomorrow', 'module'] },
 };
 const mode = () => compactMQ.matches ? 'compact' : 'rich';
 function getLayout(m) {
@@ -67,7 +64,7 @@ function saveLayout(m, order, sizes = getLayout(m).sizes) {
 function addNewWidgets() {
   const all = getDoc('home_layout'); if (!all) return;
   const seen = all.seen || [];
-  const NEW = [['zukunft', ['rich', 'compact']], ['fitness', ['rich', 'compact']], ['news', ['rich', 'compact']]].filter(([id]) => !seen.includes(id));
+  const NEW = [['zukunft', ['rich', 'compact']], ['fitness', ['rich', 'compact']]].filter(([id]) => !seen.includes(id));
   if (!NEW.length) return;
   const next = { ...all, seen: [...seen, ...NEW.map(([id]) => id)] };
   for (const [id, modes] of NEW) for (const m of modes) if (all[m] && !(next[m].order || []).includes(id)) next[m] = { ...next[m], order: [...(next[m].order || []), id] };
@@ -212,12 +209,6 @@ export default {
           + (n ? row(n.training.title, `${when(n.day)} um ${esc(n.training.time)} · ${n.training.dur} Min.`) : row('Kein Training geplant', 'Einstellungen ansehen'));
       return box(`${w.done} von ${w.target} diese Woche`, `${body}<div class="zk-bar" style="margin:12px 0 2px"><i style="width:${w.target ? Math.min(100, Math.round(w.done / w.target * 100)) : 0}%"></i></div>`);
     }
-    function newsCard() {
-      const list = news.topics();
-      const body = !list.length ? empty(news.state.loading ? 'Lädt…' : 'Noch keine News geladen', news.state.error || (news.wifiOnly() ? 'Öffne „News“, wenn du im WLAN bist.' : ''))
-        : `<div class="list">${list.slice(0, 4).map(x => `<a class="item" href="#/news"><span class="main"><span class="t">${esc(x.title)}</span></span></a>`).join('')}</div>`;
-      return `<div class="card hm-news"><div class="card-h"><h2>Tagesschau</h2><a href="#/news">Alle</a></div>${body}</div>`;
-    }
     function modulesCard() {
       const tiles = MODULES.filter(m => !['heute', 'mehr'].includes(m.id)).map(m =>
         `<a class="hm-mod" href="#/${m.id}"><span class="hm-mod-ic">${ICONS[m.id] || m.icon}</span><b>${esc(NAV_LABELS[m.id] || m.short || m.title)}</b></a>`).join('');
@@ -307,7 +298,7 @@ export default {
         <div class="hm-grid">${blocks || (editing ? '' : empty('Keine Widgets', 'Tippe oben auf ⋯, um welche hinzuzufügen'))}</div>${tray}</div>`;
       paintTop(); ro.disconnect(); pack(); root.querySelectorAll('.hm-grid > .hm-w').forEach(w => ro.observe(w));
     }
-    const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, zukunft: zukunftCard, fitness: fitnessCard, news: newsCard, module: modulesCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
+    const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, zukunft: zukunftCard, fitness: fitnessCard, module: modulesCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
 
     /* ---------- Bearbeiten: lange drücken oder ⋯ ---------- */
     const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -446,11 +437,8 @@ export default {
     ensureHolidays();
     // Eigene Änderungen (Antippen) sofort zeigen, Änderungen vom Server gesammelt
     const off = onChange((t, src) => { if (t === 'docs' || t === 'exams') loadEv(); if (t !== '_status' && !dragging && !root.querySelector('#w-q:focus')) { src === 'remote' ? paintSoon() : paint(); } });
-    // Nur laden, wenn das Widget auch zu sehen ist (spart Daten)
-    const offNews = news.onNews(() => { if (getLayout(mode()).order.includes('news') && !root.querySelector('#w-q:focus')) paintSoon(); });
-    if (getLayout(mode()).order.includes('news')) news.refresh({ auto: true });
     // „Jetzt“-Linie und vergangene Einträge jede Minute nachziehen
     const tick = setInterval(() => { if (!editing && today() !== td) return dispatchEvent(new Event('hashchange')); if (!dragging && !root.querySelector('input:focus')) whenIdle('home', paint); }, 60000);
-    return () => { alive = false; acts.onclick = null; ro.disconnect(); off(); offHol(); offNews(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
+    return () => { alive = false; acts.onclick = null; ro.disconnect(); off(); offHol(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
   }
 };
