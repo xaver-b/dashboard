@@ -40,8 +40,8 @@ input:focus, select:focus, textarea:focus { background: var(--surface); box-shad
 input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--accent); box-shadow: none; }
 input[type=range] { padding: 0; background: none; box-shadow: none; accent-color: var(--accent); }
 textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
-label.f { display: block; margin-top: 14px; }
-label.f > span { display: block; font-size: 13px; font-weight: 500; color: var(--ink-2); margin: 0 2px 6px; }
+label.f, div.f { display: block; margin-top: 14px; }
+label.f > span, div.f > label > span { display: block; font-size: 13px; font-weight: 500; color: var(--ink-2); margin: 0 2px 6px; }
 .row { display: flex; gap: 10px; align-items: center; }
 .row > * { flex: 1; }
 .row.tight > * { flex: none; }
@@ -119,35 +119,18 @@ button.item:last-child { border-bottom: 0; }
 .md img { max-width: 100%; border-radius: var(--r-inner); }
 .md a { color: var(--ink); text-underline-offset: 2px; }
 
-/* ---------- Spracheingabe (Dialog) ---------- */
-.vc-in { position: relative; }
-.vc-in textarea { min-height: 96px; padding-right: 76px; font-size: 18px; }
-.vc-mic { position: absolute; right: 10px; bottom: 12px; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 22px;
-  box-shadow: var(--lift); display: grid; place-items: center; transition: transform .15s var(--ease); }
-.vc-mic:active { transform: scale(.94); }
-.vc-mic.on { background: var(--accent); animation: vcpulse 1.3s var(--ease) infinite; }
-@keyframes vcpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent); } 100% { box-shadow: 0 0 0 18px transparent; } }
-@media (prefers-reduced-motion: reduce) { .vc-mic.on { animation: none; box-shadow: 0 0 0 4px var(--accent-soft); } }
-.vc-hint { margin: 8px 2px 12px; }
-.vc-ans { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: var(--r-inner); background: var(--surface-2); margin-bottom: 12px; }
-.vc-ans { display: block; background: var(--accent-soft); line-height: 1.5; }
-.vc-ans.hidden { display: none; }
-.vc #vc-go { width: 100%; }
-.vc-ex { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.vc-ex .chip { border: 0; cursor: pointer; font-weight: 500; font-size: 12.5px; padding: 6px 12px; border-radius: var(--r-pill); }
-@media (hover: hover) and (pointer: fine) { .vc-ex .chip:hover { background: var(--accent-soft); color: var(--ink); } }
+/* ---------- Diktier-Knopf im Textfeld (lib/dictate.js) ---------- */
+.dict-in { position: relative; display: block; flex: 1; min-width: 0; } .dict-in input { padding-right: 52px; }
+.dict { position: absolute; right: 2px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); }
+.dict svg { width: 21px; height: 21px; } .dict.rec { color: var(--bad); animation: dict 1.2s ease-in-out infinite; }
+@keyframes dict { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .dict.rec { animation: none; background: var(--bad-soft); } }
 
 /* ---------- Kompakt (iPhone) ---------- */
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .card { padding: 16px; }
   .btn, .icon-btn, .tick, .item, .seg button { transition: none; }
 }
-.vc-form { display: block; margin-bottom: 12px; }
-.vc-form.hidden, .vc-ex.hidden { display: none; }
-.vc-types { display: flex; width: 100%; margin-bottom: 10px; }
-.vc-types button { flex: 1; }
-.vc-sub { margin-bottom: 2px; }
-.vc-note { margin: 4px 2px 0; }
 /* Einstellungen → Mitteilungen */
 .st-check { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; }
 .st-check input { margin: 3px 0 0; width: 18px; height: 18px; flex: none; }

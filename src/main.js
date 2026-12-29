@@ -16,9 +16,6 @@ applyTheme();
 ls.del('dash:widget:endpoint'); // Rest vom früheren Widget
 const app = $('#app');
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
-let voice = null; // schon geladen: direkt öffnen, damit das Mikrofon noch zum Antippen zählt (iPhone)
-const loadVoice = () => import('./lib/voice.js').then(m => voice = m);
-const openVoice = opt => voice ? voice.openVoice(opt) : loadVoice().then(m => m.openVoice(opt)).catch(() => toast('Konnte nicht geladen werden. Bitte die App neu öffnen.'));
 
 // ---------- Service Worker (offline + Mitteilungen) ----------
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
@@ -83,7 +80,7 @@ function renderShell() {
     <aside class="side">
       <a class="brand" href="#/heute" aria-label="Dashboard, zur Seite Heute"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="5" width="6" height="6" rx="1.6"/><rect x="5" y="13" width="6" height="6" rx="1.6" opacity=".35"/><rect x="13" y="13" width="6" height="6" rx="1.6" opacity=".35"/></svg></span><b>Dashboard</b></a>
       <nav class="nav" aria-label="Bereiche"></nav>
-      <div class="bar"><a href="#/einstellungen" data-m="einstellungen">${ICONS.einstellungen}<span>Einstellungen</span></a>${act('themes', ICONS.palette, 'Themen')}${act('talk', ICONS.mic, 'Sprechen')}${act('sync', ICONS.sync, 'Abgleich')}</div>
+      <div class="bar"><a class="home" href="#/mehr" data-m="mehr">${ICONS.home}<span>Home</span></a>${act('themes', ICONS.palette, 'Themen')}${act('sync', ICONS.sync, 'Abgleich')}<a href="#/einstellungen" data-m="einstellungen">${ICONS.einstellungen}<span>Einstellungen</span></a></div>
     </aside>
     <header class="topbar"><a class="tb-back" href="#/mehr" aria-label="Zurück zur Übersicht">${ICONS.back}</a><h1 id="title"></h1></header>
     <main class="content" id="view"></main>
@@ -92,8 +89,7 @@ function renderShell() {
   const paintNav = () => { const ids = navOrder(); if (order === (order = ids.join())) return; $('.nav').innerHTML = ids.map(id => `<a href="#/${id}" data-m="${id}">${ICONS[id]}<span>${esc(NAV_LABELS[id])}</span></a>`).join(''); mark(); };
   paintNav();
   $('#themes').onclick = openThemes;
-  $('#talk').onclick = () => openVoice({ auto: true });
-  document.addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) { e.preventDefault(); openVoice(); } });
+  $('.home').onclick = () => { if (currentId === 'mehr') window.scrollTo({ top: 0, behavior: reduceMQ.matches ? 'auto' : 'smooth' }); };
   $('#sync').onclick = () => {
     document.activeElement?.blur?.(); // solange ein Feld aktiv ist, wird nichts heruntergeladen
     sync().then(() => toast(status.state === 'ok' ? 'Synchronisiert' : status.error || (status.state === 'offline' ? 'Offline – wird später hochgeladen' : 'Wird gleich synchronisiert')));
@@ -153,7 +149,6 @@ function route() {
     // am alten Element hängen und reagieren mit (z. B. doppeltes Abhaken, falscher Seiteninhalt).
     const prev = $('#view'), view = prev.cloneNode(false); prev.replaceWith(view); view.className = 'content mod-' + mod.id;
     window.scrollTo(0, 0);
-    if (params.get && params.get('sag')) setTimeout(() => openVoice({ auto: true }), 300);
     try { current = mod.mount(view, { params, setTitle: t => { $('#title').textContent = t; } }); }
     catch (e) { console.error(e); view.innerHTML = `<div class="card"><b>Fehler im Modul</b><p class="muted">${esc(e.message)}</p></div>`; }
     if (mod.id === 'mehr' && listY) window.scrollTo(0, listY);
@@ -210,7 +205,7 @@ function start(user = null) {
   const faces = () => { if (!DEMO && ls.get('dash:face:wait')) import('./lib/face.js').then(f => f.flushFaces()).catch(e => console.warn('Foto', e)); };
   setTimeout(faces, 5000); window.addEventListener('online', faces);
   // Übrige Bereiche im Hintergrund laden, wenn die Startseite steht: Wechsel gehen dann ohne Warten
-  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { preloadModules(); loadVoice().catch(() => {}); if (!DEMO) import('./lib/push.js').then(p => p.keepAlive()).catch(() => {}); }), 1200);
+  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { preloadModules(); if (!DEMO) import('./lib/push.js').then(p => p.keepAlive()).catch(() => {}); }), 1200);
 }
 
 async function boot() {

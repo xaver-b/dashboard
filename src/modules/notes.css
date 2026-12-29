@@ -1,4 +1,4 @@
-.nt { display: grid; gap: 14px; }
+.nt { display: grid; gap: 14px; } .nt > .card { margin: 0; }
 .nt-folders, .nt-list { padding: 12px; }
 .nt-fh, .nt-lh { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; min-height: 40px; }
 .nt-fh b, .nt-lt { font-size: 17px; letter-spacing: -.02em; }
@@ -43,9 +43,9 @@
 .nt-tools2 { border-radius: var(--r-inner); }
 .nt-tools2 button { font-size: 13px; font-weight: 600; }
 .nt-sp { flex: 1; }
-.nt-mic { position: relative; }
+.nt-tools .nt-mic { position: sticky; right: 0; background: var(--surface-2); }
 .nt-mic svg { display: block; margin: 0 auto; }
-.nt-mic.rec { background: var(--bad); color: var(--surface); }
+.nt-tools .nt-mic.rec { background: var(--bad); color: var(--surface); }
 .nt-mic.rec::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-pill); border: 2px solid var(--bad); animation: nt-pulse 1.3s ease-out infinite; pointer-events: none; }
 @keyframes nt-pulse { from { transform: scale(1); opacity: .8; } to { transform: scale(1.6); opacity: 0; } }
 .nt-linkbar { display: flex; gap: 6px; margin: 6px 0; }
@@ -90,12 +90,17 @@
 /* Desktop / iPad: drei Spalten */
 @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine) {
   .nt { grid-template-columns: minmax(170px, 220px) minmax(220px, 290px) minmax(0, 1fr); align-items: start; }
-  .nt-folders, .nt-list { position: sticky; top: 76px; max-height: calc(100vh - 100px); overflow: auto; }
+  .nt-folders, .nt-list { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow: auto; }
   .nt-main { padding: 28px 32px; min-height: 60vh; }
   .nt-back { display: none; }
 }
 
 /* iPhone: Drill-down Ordner -> Liste -> Notiz, keine Bewegung */
+/* iPad hochkant: Ordner und Liste untereinander, damit die Notiz genug Platz hat */
+@media (min-width: 768px) and (max-width: 1099px) and (min-height: 501px) {
+  .nt { grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .nt-folders { position: static; max-height: 36vh; } .nt-main { grid-column: 2; grid-row: 1 / span 2; }
+}
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .nt-folders, .nt-list, .nt-main { display: none; }
   .nt[data-view=folders] .nt-folders, .nt[data-view=list] .nt-list, .nt[data-view=note] .nt-main { display: block; }

@@ -169,21 +169,10 @@ Verschlüsselt werden Finanzen, Journal, Notizen, Zukunft und der Kalender samt 
 Nicht verschlüsselt sind To-dos, Stundenplan, Abinoten, Habits, Fitness und Einstellungen. Sichtbar bleibt auch, wie viele Einträge es gibt, wann sie geändert wurden und an welchen Tagen ein Foto unter „Entwicklung“ oder ein Journaleintrag existiert.
 Auf dem Gerät selbst liegen die Daten lesbar, dort schützt sie deine Gerätesperre.
 
-## Schritt 12: Sprechen – Mikrofon in der App
+## Schritt 12: Diktieren
 
-Am iPhone unten, am PC und iPad links unten ist der Knopf **Sprechen** (am PC auch die Taste **/**). Beispiele:
-
-| Du sagst | Das passiert |
-|---|---|
-| „Mathe Hausaufgabe Seite 42 bis morgen“ | Hausaufgabe in Mathematik, fällig morgen |
-| „Bio Ex am Dienstag“ | Ex in Biologie (erscheint bei Klausuren und auf der Startseite) |
-| „Schulaufgabe Deutsch 20.1. über Faust“ | Schulaufgabe mit Datum und Thema |
-| „Termin Freitag um 15 Uhr Zahnarzt“ | Termin in deinem Kalender |
-| „Notiz: Geschenkidee für Lisa“ | neue Notiz |
-| „Müll rausbringen“ | normales To-do |
-| „Was steht heute an?“ / „Was hab ich morgen?“ / „Welche Klausuren kommen?“ | Antwort, wird vorgelesen |
-
-Am iPhone kann es sein, dass das App-Mikrofon nicht geht. Dann tippst du ins Feld und nutzt das 🎙️ der Tastatur.
+Bei **To-dos** (im Feld oben und beim Bearbeiten) und in jeder **Notiz** gibt es ein Mikrofon. Antippen, sprechen, der Text steht im Feld. Noch einmal antippen beendet das Diktat.
+Beim ersten Mal fragt das Gerät, ob es das Mikrofon benutzen darf. Geht es am iPhone nicht, nimm das Mikrofon der Tastatur.
 
 ---
 
