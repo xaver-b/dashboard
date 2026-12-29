@@ -1,25 +1,17 @@
-// Kurzer Live-Text und Zahl für jeden Bereich (Handy-Liste). Rechnet nur mit Daten, die schon auf dem Gerät liegen.
-import { today, isoDate, addDays, fmtTime, fmtDate, wdIndex, daysBetween } from './util.js';
+// Kurzer Live-Text und Zahl für jeden Bereich (Startseite am iPhone). Rechnet nur mit Daten, die schon auf dem Gerät liegen.
+import { today, isoDate, addDays, fmtTime, fmtDate, daysBetween } from './util.js';
 import { list, get, getDoc } from './store.js';
 import { eventsBetween, examCat, examTitle } from './calendar.js';
-import { isSchoolFree } from './holidays.js';
 import { vEntriesToday } from './vertretung.js';
 import { finBalance } from './finance.js';
 import { balanceHidden } from './balance-eye.js';
 import { fitState } from './fitness-data.js';
 import { nextTraining } from './fitness.js';
-import { upcomingExams, lessonsOn, periodTimes } from '../modules/schedule.js';
+import { upcomingExams } from '../modules/schedule.js';
 import { habitsActive, isDone } from '../modules/habits.js';
 
 const dayName = d => { const n = daysBetween(today(), d); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : fmtDate(d, { weekday: 'long' }); };
-function nextLesson() {
-  const wd = wdIndex(new Date()); if (wd > 4 || isSchoolFree(today())) return null;
-  const now = fmtTime(new Date()), T = periodTimes();
-  for (const l of lessonsOn(wd)) { const t = T[l.period - 1]?.[0]; if (t && t > now) return { t, l }; }
-  return null;
-}
 const INFO = {
-  heute() { const n = nextLesson(); return { text: n ? `${n.l.subject || 'Unterricht'} um ${n.t}` : fmtDate(today(), { weekday: 'long', day: 'numeric', month: 'long' }) }; },
   kalender() {
     const now = Date.now(), e = eventsBetween(today(), isoDate(addDays(new Date(), 7))).filter(x => !x.exam && (x.allDay || Date.parse(x.end) > now)).sort((a, b) => String(a.start) < String(b.start) ? -1 : 1)[0];
     if (!e) return { text: 'Diese Woche keine Termine' };

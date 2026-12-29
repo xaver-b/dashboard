@@ -29,7 +29,7 @@
   --a1: #ffb469; --a2: #a9c3dd; --a3: #8f4c2b; --a4: #5c6b40; --a5: #7d4450; --a6: #382115; --ring: #ffc27d;
 }
 /* Caprasimo gibt es nur in einer Stärke: nicht künstlich fetter machen */
-[data-theme=loft] :is(.topbar h1, .sheet-head h2, .hm-kpi-v, .hm-greet > span:first-child, .hm-temp, .hm-fit-t, .hm-zk-motto, .zk-year b, .ew-top h2, .ft-hero h2, .ft-rest h2, .ft-count, .stat, .auth h1),
+[data-theme=loft] :is(.mh-next b, .topbar h1, .sheet-head h2, .hm-kpi-v, .hm-greet > span:first-child, .hm-temp, .hm-fit-t, .hm-zk-motto, .zk-year b, .ew-top h2, .ft-hero h2, .ft-rest h2, .ft-count, .stat, .auth h1),
 html[data-theme=loft] .fin :is(.total, .month .diff b, .donut-center .v, h2), html[data-theme=loft] .abi :is(.rv b, .kp b, .skv b, h2, .sh h2, .duo .pt, .res) {
   font-family: var(--font-d); font-weight: 400; font-synthesis: none; letter-spacing: 0; }
 [data-theme=loft] .hm-greet > span:first-child b { font-weight: 400; }

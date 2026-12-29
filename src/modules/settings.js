@@ -11,7 +11,8 @@ import { status, sync, pendingCount, importMissing, getDoc, putDoc, onChange } f
 import { mountThemes } from '../lib/theme-ui.js';
 import { detectLegacy, parseAbi, parseFin, saveFin } from '../lib/importer.js';
 import { cryptCard, openPassword } from './crypt-ui.js';
-import { getPlace, setPlace } from '../lib/weather.js';
+import { getPlace } from '../lib/weather.js';
+import { openPlace } from '../lib/place-ui.js';
 import * as push from '../lib/push.js';
 
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -108,8 +109,8 @@ export default {
         <div class="btn-row"><button class="btn ghost" data-imp-fin>Backup-Datei wählen</button></div><input type="file" id="st-fin" accept=".json,application/json" hidden></div>
 
       <div class="card"><div class="card-h"><h2>Wetter-Ort</h2></div>
-        <p class="muted" style="margin:0">${place ? esc(place.name) + (place.region ? ', ' + esc(place.region) : '') : 'Noch nicht festgelegt – auf der Startseite auswählen.'}</p>
-        ${place ? '<div class="btn-row"><button class="btn ghost" data-place>Ort ändern</button></div>' : ''}</div>
+        <p class="muted" style="margin:0">${place ? esc(place.name) + (place.region ? ', ' + esc(place.region) : '') : 'Noch nicht festgelegt'}</p>
+        <div class="btn-row"><button class="btn ghost" data-place>${place ? 'Ort ändern' : 'Ort wählen'}</button></div></div>
 
       <div class="card"><div class="card-h"><h2>App installieren</h2></div>
         ${standalone() ? '<p class="muted" style="margin:0">✅ Läuft als installierte App.</p>' : isIOS ? '<ol class="muted" style="padding-left:20px;margin:0"><li>Diese Seite in <b>Safari</b> öffnen</li><li>Unten auf <b>Teilen</b> (□↑) tippen</li><li><b>Zum Home-Bildschirm</b> → Hinzufügen</li></ol>'
@@ -157,7 +158,7 @@ export default {
         saveFin({ version: 1, setup: d.setup, tx: d.tx }); toast(`Übernommen: ${d.tx.length} Buchungen`);
       }
       else if (b.hasAttribute('data-imp-fin')) root.querySelector('#st-fin').click();
-      else if (b.hasAttribute('data-place')) { setPlace(null); location.hash = '#/heute'; }
+      else if (b.hasAttribute('data-place')) openPlace(paint);
       else if (b.hasAttribute('data-install') && install.event) { install.event.prompt(); install.event = null; }
       else if (b.hasAttribute('data-export')) {
         if (await saveBackup()) { toast('Backup gesichert'); paint(); }

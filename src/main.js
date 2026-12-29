@@ -118,7 +118,9 @@ function parseHash() {
   const h = location.hash.replace(/^#\/?/, '');
   const [path, qs] = h.split('?');
   const compact = compactMQ.matches;
-  return { id: (path === 'mehr' && !compact ? '' : path) || (compact ? 'mehr' : 'heute'), params: new URLSearchParams(qs || '') };
+  // iPhone und PC haben je eine eigene Startseite: „mehr“ und „heute“
+  const home = compact ? 'mehr' : 'heute';
+  return { id: !path || path === 'mehr' || path === 'heute' ? home : path, params: new URLSearchParams(qs || '') };
 }
 // ---------- Router mit Seitenwechsel-Animation ----------
 // route() = prepare (altes Modul weg, Blätter zu, Navigation markieren) + swap (Titel, neues Modul).
@@ -172,10 +174,10 @@ function wireRefresh() {
     if (document.hidden) return;
     const away = Date.now() - seenAt; seenAt = Date.now();
     const newDay = day !== today();
-    if (!newDay && !(away > 15 * 60e3 && currentId === 'heute')) return;
+    if (!newDay && !(away > 15 * 60e3 && ['heute', 'mehr'].includes(currentId))) return;
     if (!['mehr', 'heute', 'kalender', 'todos', 'stundenplan', 'habits', 'fitness'].includes(currentId)) { day = today(); return; }
     const el = document.activeElement;
-    if (document.querySelector('.sheet-bg, .hm-editing, .ft-setup') || /INPUT|TEXTAREA|SELECT/.test(el?.tagName)) return; // nicht mitten in einer Eingabe
+    if (document.querySelector('.sheet-bg, .hm-editing, .mh-g.sorting, .ft-setup') || /INPUT|TEXTAREA|SELECT/.test(el?.tagName)) return; // nicht mitten in einer Eingabe
     day = today(); bookSubs(); route();
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) seenAt = Date.now(); else check(); });
