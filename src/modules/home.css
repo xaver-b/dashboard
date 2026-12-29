@@ -42,7 +42,6 @@
 .hm-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 16px 20px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow); font: inherit; color: inherit; text-align: left; }
 .hm-line b { font-weight: 600; }
 [data-theme=dark] .hm-line, [data-theme=warm] .hm-line { box-shadow: var(--shadow), 0 0 0 1px var(--line); }
-.hm-head-r { display: flex; align-items: center; gap: 8px; flex: none; }
 .hm-more svg { fill: currentColor; }
 
 /* ---------- Bearbeiten-Modus ---------- */
@@ -123,8 +122,6 @@
   .hm-intro [style*="--i:"] { animation: none !important; }
   .hm-kpi, .hm-pill { transition: none; }
   .hm-head { margin: 2px 2px 20px; flex-wrap: wrap; }
-  .hm-greet { font-size: 15px; }
-  .hm-date { display: none; }
   .hm-wpill { background: none; box-shadow: none; padding: 0; font-size: 15px; }
   .hm-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .hm-w[data-span] { grid-column: auto; }

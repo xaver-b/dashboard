@@ -19,7 +19,6 @@ import { ICONS, NAV_LABELS } from '../lib/nav.js';
 import './zukunft.css'; // Fortschrittsbalken in den Widgets
 import './home.css';
 
-const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Hallo' : h < 22 ? 'Guten Abend' : 'Gute Nacht'; };
 /** Jede Ziffer einzeln, damit Loft sie als Klappzahlen zeigen kann (.z = führende Null, nur dort sichtbar) */
 const digits = n => `${n < 10 ? '<span class="fd z" aria-hidden="true">0</span>' : ''}${[...String(n)].map(c => `<span class="fd">${c}</span>`).join('')}`;
 const eur = v => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 }).format(v);
@@ -81,7 +80,7 @@ function resetLayout(m) {
 
 export default {
   id: 'heute', title: 'Heute', icon: '🏠',
-  mount(root) {
+  mount(root, { setTitle, acts }) {
     let events = [], calColors = {}, calNames = {}, weather = peekWeather(getPlace()), wErr = null, alive = true;
     let introStart = 0, introTimer = 0, editing = false, dragging = null;
     const td = today(), tomorrow = isoDate(addDays(new Date(), 1));
@@ -96,11 +95,17 @@ export default {
       return `<span class="hm-wpill" title="${esc(p.name)}"><span class="hm-wpill-ic">${ic}</span><b class="num">${Math.round(c.temperature_2m)}°</b><span class="hm-wpill-tx">${esc(tx)}</span></span>`;
     }
     const DOTS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+    // Oben steht nur das Datum, daneben Wetter und ⋯
+    function paintTop() {
+      if (!alive) return;
+      setTitle(fmtDate(td, { weekday: 'long', day: 'numeric', month: 'long' }));
+      acts.innerHTML = editing ? '' : `${mode() === 'rich' ? weatherPill() : ''}<button class="icon-btn hm-more" data-wedit aria-label="Startseite anpassen" title="Startseite anpassen">${DOTS}</button>`;
+    }
+    acts.onclick = e => { if (e.target.closest('[data-wedit]')) setEditing(true); };
     function head() {
       if (editing) return `<div class="hm-head hm-edit-bar"><div><p class="hm-greet"><span>Startseite anpassen</span></p><p class="small">${mode() === 'rich' ? 'Ziehen zum Verschieben, unten rechts die Größe ändern, − zum Entfernen' : 'Ziehen zum Verschieben, − zum Entfernen'}</p></div>
         <div class="hm-edit-acts"><button class="btn ghost small" data-wreset>Zurücksetzen</button><button class="btn small" data-wdone>Fertig</button></div></div>`;
-      return `<div class="hm-head"><p class="hm-greet"><span>${greet()}</span><span class="hm-date"> · ${esc(fmtDate(td, { weekday: 'long', day: 'numeric', month: 'long' }))}</span></p>
-        <div class="hm-head-r">${mode() === 'rich' ? weatherPill() : ''}<button class="icon-btn hm-more" data-wedit aria-label="Startseite anpassen" title="Startseite anpassen">${DOTS}</button></div></div>`;
+      return '';
     }
 
     /* ---------- Kennzahlen (nur groß) ---------- */
@@ -298,9 +303,9 @@ export default {
       }).join('');
       const tray = editing ? `<div class="hm-tray"><p class="section-title">Weitere Widgets</p><div class="hm-tray-list">${L.hidden.map(id => `<button class="chip" data-wadd="${id}">+ ${esc(WIDGETS[id].name)}</button>`).join('') || '<span class="small">Alle Widgets sind schon auf der Startseite.</span>'}</div></div>` : '';
       root.innerHTML = `<div class="hm${intro && !editing ? ' hm-intro' : ''}${editing ? ' hm-editing' : ''}" style="--el:${el}ms">
-        <div style="--i:0">${head()}</div>
+        ${head()}
         <div class="hm-grid">${blocks || (editing ? '' : empty('Keine Widgets', 'Tippe oben auf ⋯, um welche hinzuzufügen'))}</div>${tray}</div>`;
-      ro.disconnect(); pack(); root.querySelectorAll('.hm-grid > .hm-w').forEach(w => ro.observe(w));
+      paintTop(); ro.disconnect(); pack(); root.querySelectorAll('.hm-grid > .hm-w').forEach(w => ro.observe(w));
     }
     const RENDER = { kpis, timeline: timelineCard, events: eventsCompact, todos: todosCard, exam: examLineCompact, vertretung: vertretungCard, zukunft: zukunftCard, fitness: fitnessCard, news: newsCard, module: modulesCard, habits: habitsCard, tomorrow: tomorrowCard, weather: weatherCard };
 
@@ -412,7 +417,6 @@ export default {
     root.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-eye')) { toggleBalance(); paint(); }
-      else if (b.hasAttribute('data-wedit')) setEditing(true);
       else if (b.hasAttribute('data-wdone')) setEditing(false);
       else if (b.hasAttribute('data-wreset')) { resetLayout(mode()); toast('Startseite zurückgesetzt'); }
       else if (b.dataset.wrm) { const id = b.dataset.wrm, w = b.closest('.hm-w'); const done = () => saveLayout(mode(), getLayout(mode()).order.filter(x => x !== id)); if (w && !reduce()) { w.classList.add('out'); setTimeout(done, 180); } else done(); }
@@ -446,7 +450,7 @@ export default {
     const offNews = news.onNews(() => { if (getLayout(mode()).order.includes('news') && !root.querySelector('#w-q:focus')) paintSoon(); });
     if (getLayout(mode()).order.includes('news')) news.refresh({ auto: true });
     // „Jetzt“-Linie und vergangene Einträge jede Minute nachziehen
-    const tick = setInterval(() => { if (!dragging && !root.querySelector('input:focus')) whenIdle('home', paint); }, 60000);
-    return () => { alive = false; ro.disconnect(); off(); offHol(); offNews(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
+    const tick = setInterval(() => { if (!editing && today() !== td) return dispatchEvent(new Event('hashchange')); if (!dragging && !root.querySelector('input:focus')) whenIdle('home', paint); }, 60000);
+    return () => { alive = false; acts.onclick = null; ro.disconnect(); off(); offHol(); offNews(); clearInterval(tick); clearTimeout(introTimer); endPress(); compactMQ.removeEventListener?.('change', onMode); if (introStart) introDone = true; };
   }
 };
