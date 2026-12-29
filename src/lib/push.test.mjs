@@ -33,8 +33,8 @@ test('Sendet nur an echte Push-Dienste und erkennt abgemeldete Geräte', async (
   assert.equal(await st(201), 'ok'); assert.equal(await st(410), 'weg'); assert.equal(await st(500), 'fehler');
 });
 test('7 und 18 Uhr: pünktlich, bis 30 Minuten später nachgeholt, abschaltbar; kein Tagesüberblick mehr', () => {
-  assert.deepEqual(types({ now: at(7), prefs: { morning: false, news100: true } }), ['planMorning']); assert.deepEqual(types({ now: at(6, 59) }), []); assert.deepEqual(types({ now: at(7, 30) }), []); assert.deepEqual(types({ now: at(7), prefs: { planMorning: false } }), []); assert.deepEqual(types({ now: at(17, 59) }), []);
-  assert.deepEqual(types({ now: at(18), prefs: { news100: true } }), ['evening']); assert.deepEqual(types({ now: at(18, 29) }), ['evening']); assert.deepEqual(types({ now: at(18, 30) }), []); assert.deepEqual(types({ now: at(18), prefs: { evening: false } }), []);
+  assert.deepEqual(types({ now: at(7), prefs: { morning: false } }), ['planMorning']); assert.deepEqual(types({ now: at(6, 59) }), []); assert.deepEqual(types({ now: at(7, 30) }), []); assert.deepEqual(types({ now: at(7), prefs: { planMorning: false } }), []); assert.deepEqual(types({ now: at(17, 59) }), []);
+  assert.deepEqual(types({ now: at(18) }), ['evening']); assert.deepEqual(types({ now: at(18, 29) }), ['evening']); assert.deepEqual(types({ now: at(18, 30) }), []); assert.deepEqual(types({ now: at(18), prefs: { evening: false } }), []);
 });
 test('To-do: nur zur eigenen Uhrzeit, nicht ohne Uhrzeit oder erledigt', () => {
   const t = { id: 'a', title: 'Referat', due: TUE, time: '16:20' };

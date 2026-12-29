@@ -8,7 +8,6 @@ import { finBalance } from './finance.js';
 import { balanceHidden } from './balance-eye.js';
 import { fitState } from './fitness-data.js';
 import { nextTraining } from './fitness.js';
-import * as news from './news.js';
 import { upcomingExams, lessonsOn, periodTimes } from '../modules/schedule.js';
 import { habitsActive, isDone } from '../modules/habits.js';
 
@@ -45,6 +44,5 @@ const INFO = {
   zukunft() { const b = list('docs').filter(d => d.id.startsWith('zk_b_')); return { text: b.length ? `${b.filter(d => d.done).length} von ${b.length} erlebt` : 'Vision Board und Bucketlist' }; },
   fitness() { const s = fitState(); if (!s.versions.length) return { text: 'Trainingsplan einrichten' }; const n = nextTraining(s); return { text: n ? `${dayName(n.day)} ${n.training.time}: ${n.training.title}` : 'Kein Training geplant' }; },
   notizen() { const n = list('notes').sort((a, b) => ((b.updated || b.created || '') < (a.updated || a.created || '') ? -1 : 1))[0]; return { text: n ? (n.title || '').trim() || 'Notiz ohne Titel' : 'Noch keine Notizen' }; },
-  news() { return { text: news.topics()[0]?.title || 'Themen der Tagesschau' }; },
 };
 export function overview(id) { try { return INFO[id]?.() || { text: '' }; } catch (e) { console.error(e); return { text: '' }; } }

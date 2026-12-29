@@ -12,7 +12,6 @@ import { mountThemes } from '../lib/theme-ui.js';
 import { detectLegacy, parseAbi, parseFin, saveFin } from '../lib/importer.js';
 import { cryptCard, openPassword } from './crypt-ui.js';
 import { getPlace, setPlace } from '../lib/weather.js';
-import { wifiOnly, setWifiOnly, network } from '../lib/news.js';
 import * as push from '../lib/push.js';
 
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -42,12 +41,11 @@ export default {
         : on ? `<p class="small" style="margin:0 0 4px">Auf diesem Gerät eingeschaltet. Die Auswahl gilt für alle deine Geräte.</p>
           ${row('planMorning', 'Vertretungsplan um 7 Uhr', 'Was heute ausfällt. Kommt nur, wenn heute Schule ist.')}
           ${row('evening', 'Vertretungsplan um 18 Uhr', 'Was morgen ausfällt. Kommt nur, wenn am nächsten Tag Schule ist.')}
-          ${row('newsDay', 'Tagesschau um 20:30 Uhr', 'Die Themen der 20-Uhr-Tagesschau, zu einigen mit kurzem Text.')}
           ${row('todos', 'To-dos mit Uhrzeit', 'Am Fälligkeitstag zu der Uhrzeit, die du beim To-do einstellst.')}
           ${row('training', 'Training und Sport', 'Kurz bevor es losgeht.')}
           ${p.training ? `<label class="f"><span>Wie lange vor dem Training?</span><select id="st-lead">${[5, 10, 15, 30, 45, 60].map(n => `<option value="${n}" ${+p.lead === n ? 'selected' : ''}>${n} Minuten</option>`).join('')}</select></label>` : ''}
           <div class="btn-row"><button class="btn ghost" data-push-test ${pushBusy ? 'disabled' : ''}>Test schicken</button><button class="btn ghost" data-push-off ${pushBusy ? 'disabled' : ''}>Hier ausschalten</button></div>`
-        : `<p class="muted" style="margin:0">Vertretungsplan, To-dos, Training und News als Mitteilung, auch wenn die App zu ist.</p><div class="btn-row"><button class="btn" data-push-on ${pushBusy ? 'disabled' : ''}>${pushBusy ? 'Moment…' : 'Einschalten'}</button></div>`;
+        : `<p class="muted" style="margin:0">Vertretungsplan, To-dos und Training als Mitteilung, auch wenn die App zu ist.</p><div class="btn-row"><button class="btn" data-push-on ${pushBusy ? 'disabled' : ''}>${pushBusy ? 'Moment…' : 'Einschalten'}</button></div>`;
       root.querySelector('#st-push').innerHTML = `<div class="card-h"><h2>Mitteilungen</h2></div>${body}${pushErr ? `<p class="err">${esc(pushErr)}</p>` : ''}`;
     }
     function paintCal() {
@@ -94,9 +92,6 @@ export default {
       <div class="card"><div class="card-h"><h2>Themen</h2></div><div id="st-th"></div></div>
       <div class="card" id="st-push"></div>
       <div class="card" id="st-cal"></div>
-      <div class="card"><div class="card-h"><h2>News und mobile Daten</h2></div>
-        <label class="check st-check"><input type="checkbox" id="st-wifi" ${wifiOnly() ? 'checked' : ''}><span>News nur im WLAN laden<small>Gilt nur auf diesem Gerät.</small></span></label>
-        <p class="small" style="margin:4px 0 0">${network() === 'unbekannt' ? 'Dieses Gerät verrät der App nicht, ob du im WLAN bist. Deshalb lädt dann nichts von selbst, und die App fragt dich vorher.' : 'Unterwegs lädt dann nichts, im WLAN geht es von selbst.'} Die News brauchen nur wenige Kilobyte.</p></div>
       <div class="card" id="st-sync"></div>
       <div class="card" id="st-crypt"></div>
 
@@ -183,7 +178,6 @@ export default {
     root.addEventListener('change', async e => {
       if (e.target.dataset.cal) { setCalPrefs({ [e.target.dataset.cal]: e.target.checked }); return; }
       if (e.target.id === 'st-f1') { setCalPrefs({ f1: e.target.value }); paintCal(); refreshF1().then(() => root.isConnected && paintCal()); return; }
-      if (e.target.id === 'st-wifi') { setWifiOnly(e.target.checked); return; }
       if (e.target.dataset.push) { push.setPrefs({ [e.target.dataset.push]: e.target.checked }); if (e.target.dataset.push === 'training') paintPush(); return; }
       if (e.target.id === 'st-lead') { push.setPrefs({ lead: +e.target.value }); return; }
       if (e.target.id === 'st-bk') {

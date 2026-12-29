@@ -9,7 +9,7 @@ Plane dafür etwa 45 Minuten ein. Arbeite die Schritte der Reihe nach ab und hak
 ## Stand: Was schon erledigt ist
 
 - ✅ Alles ist eingerichtet und läuft. Du brauchst die Schritte nur, wenn du das Dashboard noch einmal neu aufsetzt. Bestehend: Supabase-Projekt `dashboard` (Ref `byfpgweisrjnhxixupkk`),
-  Datenbank mit Row Level Security, Server-Funktionen `ical`, `news`, `push` und `vertretung`, App online unter
+  Datenbank mit Row Level Security, Server-Funktionen `ical`, `push` und `vertretung`, App online unter
   **https://xaver-b.github.io/dashboard/**
 - Die Registrierung ist gesperrt, es kann sich also niemand sonst ein Konto anlegen. Überall, wo `DEINE_REF` steht, setzt du `byfpgweisrjnhxixupkk` ein.
 
@@ -93,7 +93,7 @@ Du brauchst Node.js (ist auf deinem PC schon installiert).
    ```powershell
    npx supabase functions deploy ical --project-ref DEINE_REF --use-api
    ```
-   `news` genauso. Bei `push` und `vertretung` gehört am Ende noch `--no-verify-jwt` dazu, denn sie prüfen selbst, wer sie aufruft.
+   Bei `push` und `vertretung` gehört am Ende noch `--no-verify-jwt` dazu, denn sie prüfen selbst, wer sie aufruft.
    `--use-api` heißt: Du brauchst kein Docker.
 
 ## Schritt 8: Auf GitHub Pages veröffentlichen (10 Min.)
@@ -182,7 +182,7 @@ Beim ersten Mal fragt das Gerät, ob es das Mikrofon benutzen darf. Geht es am i
 2. **Einstellungen → Mitteilungen → Einschalten** und dann **Erlauben**.
 3. **Test schicken** antippen.
 
-Es kommen: Vertretungsplan um 7 Uhr (für heute) und um 18 Uhr (für morgen), jeweils nur wenn Schule ist, To-dos zur eingestellten Uhrzeit, Training kurz vor Beginn und um 20:30 Uhr die Themen der 20-Uhr-Tagesschau.
+Es kommen: Vertretungsplan um 7 Uhr (für heute) und um 18 Uhr (für morgen), jeweils nur wenn Schule ist, To-dos zur eingestellten Uhrzeit und Training kurz vor Beginn.
 Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `supabase/migrations/004_benachrichtigungen.sql`.
 
 ## Aussehen und Ordnung
@@ -194,11 +194,6 @@ Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `su
 ## Entwicklung (Zukunft)
 
 Ein Foto pro Tag, verschlüsselt gespeichert. Dafür muss die Verschlüsselung eingeschaltet sein. Auf dem Server gehört dazu `supabase/migrations/006_entwicklung.sql`.
-
-## News
-
-Du siehst die Themen der letzten 20-Uhr-Tagesschau. Zu vielen gibt es einen kurzen Text aus dem passenden Artikel, Antippen öffnet ihn. Die Texte sind von der Tagesschau (nur privat nutzen, nicht veröffentlichen). Auf dem Server gehört dazu die Funktion `news`.
-Mobile Daten sparen: **Einstellungen → News und mobile Daten → News nur im WLAN laden**.
 
 ## Kalender
 
@@ -238,7 +233,7 @@ Unter **Wiederholt sich** auf der Übersicht siehst du alles auf einen Blick und
 | Kalender per Link: „Keine Verbindung zum Server“ | Funktion `ical` nicht hochgeladen (Schritt 7) oder kein Internet. |
 | „Dieser Bereich ist verschlüsselt“ | Auf diesem Gerät läuft noch eine alte Version: App ganz schließen und zweimal neu öffnen. |
 | App zeigt alte Version | App ganz schließen und neu öffnen; nach einem Update erscheint unten der Hinweis „Update geladen“. |
-| Offline | Alles außer News, Wetter und Kalendern per Link funktioniert offline. Änderungen werden später hochgeladen. |
+| Offline | Alles außer Wetter und Kalendern per Link funktioniert offline. Änderungen werden später hochgeladen. |
 
 ## Lokal ausprobieren (optional)
 

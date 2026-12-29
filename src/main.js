@@ -200,6 +200,7 @@ function start(user = null) {
   onChange(t => { if (t === '_status' && status.state !== 'syncing' && isLocked()) { persistNow(); location.reload(); } });
   renderShell();
   wireRefresh();
+  ls.del('dash:news'); ls.del('dash:news:wifi'); // Reste der früheren News
   syncOnOpen().then(() => { bookSubs(); setTimeout(() => { refreshF1().then(refreshSubs).catch(e => console.warn('Kalender', e)); }, 3000); });
   // Fotos aus „Entwicklung“, die noch nicht hochgeladen sind
   const faces = () => { if (!DEMO && ls.get('dash:face:wait')) import('./lib/face.js').then(f => f.flushFaces()).catch(e => console.warn('Foto', e)); };
@@ -219,7 +220,7 @@ async function boot() {
     if (ev !== 'SIGNED_OUT') return;
     // Nur beim bewussten Abmelden die lokalen Daten löschen. Läuft bloß der Login ab, bleiben sie (samt noch nicht
     // hochgeladener Änderungen) und sind nach dem Anmelden wieder da.
-    if (ls.get('dash:logout')) { ls.del('dash:logout'); clearStore(); await import('./lib/news.js').then(n => n.clearNews()).catch(() => {}); indexedDB.deleteDatabase('dash-wardrobe'); /* Fotos vom früheren Kleiderschrank */ indexedDB.deleteDatabase('dash-face'); }
+    if (ls.get('dash:logout')) { ls.del('dash:logout'); clearStore(); indexedDB.deleteDatabase('dash-wardrobe'); /* Fotos vom früheren Kleiderschrank */ indexedDB.deleteDatabase('dash-face'); }
     location.hash = ''; location.reload();
   });
 }

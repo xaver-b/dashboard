@@ -3,7 +3,6 @@ import { esc, today, fmtDate } from '../lib/util.js';
 import { onChange, putDoc, whenIdle } from '../lib/store.js';
 import { ICONS, NAV_LABELS, navOrder } from '../lib/nav.js';
 import { overview } from '../lib/overview.js';
-import * as news from '../lib/news.js';
 
 export default {
   id: 'mehr', title: 'Dashboard', short: 'Mehr', icon: '☰', hidden: true,
@@ -50,8 +49,8 @@ export default {
     });
     let queued = false;
     const soon = () => { if (queued) return; queued = true; setTimeout(() => whenIdle('list', () => { queued = false; if (root.isConnected) paint(); }), 0); };
-    const off = onChange(t => { if (t !== '_status') soon(); }), offN = news.onNews(soon), tick = setInterval(soon, 60000);
+    const off = onChange(t => { if (t !== '_status') soon(); }), tick = setInterval(soon, 60000);
     paint();
-    return () => { off(); offN(); clearInterval(tick); end(); };
+    return () => { off(); clearInterval(tick); end(); };
   }
 };

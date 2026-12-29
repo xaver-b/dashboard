@@ -8,7 +8,6 @@ import { TZ } from '../../../src/lib/cal-core.js';
 import { aktualisiereVertretungen } from '../_shared/vertretung.ts';
 import { sendPush, newVapid, allowedEndpoint, unb64u } from '../_shared/webpush.js';
 import { dueNow, eveningMsg, morningMsg } from '../_shared/push-plan.js';
-import { loadNews, dayMsg } from '../_shared/news.js';
 import { shiftDay } from '../../../src/lib/fitness.js';
 
 type Msg = { title: string; body: string; url: string; tag: string };
@@ -84,13 +83,6 @@ async function planMsgs(db: SupabaseClient, owner: string, day: string, morning:
   const msg = (morning ? morningMsg : eveningMsg)(day, base); return msg ? [msg] : [];
 }
 
-/** Themen der Tagesschau. Sind sie noch nicht da, Fehler werfen: dann versucht es der nächste Lauf noch einmal. */
-async function newsMsgs(day: string): Promise<Msg[]> {
-  const n = await loadNews(fetch, day);
-  if (!n) throw new Error('Themen der Tagesschau sind noch nicht da');
-  return [dayMsg(n)];
-}
-
 async function tick() {
   const owner = Deno.env.get('OWNER_USER_ID')!, db = admin(), now = berlin(Date.now());
   const subs = must(await db.from('push_subs').select('endpoint,p256dh,auth').eq('user_id', owner)) as Sub[];
@@ -107,7 +99,7 @@ async function tick() {
     if (!got.length) continue;
     let ok = false;
     try {
-      const msgs = (job.type === 'msg' ? [job.msg] : job.type === 'newsDay' ? await newsMsgs(now.day) : await planMsgs(db, owner, now.day, job.type === 'planMorning')) as Msg[];
+      const msgs = (job.type === 'msg' ? [job.msg] : await planMsgs(db, owner, now.day, job.type === 'planMorning')) as Msg[];
       ok = true;
       for (const m of msgs) ok = (await sendAll(db, subs, m, job.ttl || 4 * 3600)) && ok;
     } catch (e) { console.error(job.key, e); ok = false; }

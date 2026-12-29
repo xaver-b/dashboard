@@ -33,7 +33,7 @@ main.content { padding: 4px 16px calc(100px + env(safe-area-inset-bottom)); }
 .cl-row:active { background: var(--surface); }
 .cl-row + .cl-row::before { content: ""; position: absolute; top: 0; right: 0; left: 86px; height: 1px; background: var(--line); }
 .cl-av { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--a6); color: var(--ai, #fff); } .cl-av svg { width: 26px; height: 26px; }
-.av-heute { background: var(--a1); color: var(--a1i); } .av-kalender, .av-notizen { background: var(--a2); color: var(--a2i, #fff); } .av-todos { background: var(--a4); } .av-abi, .av-habits { background: var(--a3); } .av-finanzen { background: var(--a4); } .av-zukunft, .av-news { background: var(--a5); } 
+.av-heute { background: var(--a1); color: var(--a1i); } .av-kalender, .av-notizen { background: var(--a2); color: var(--a2i, #fff); } .av-todos { background: var(--a4); } .av-abi, .av-habits { background: var(--a3); } .av-finanzen { background: var(--a4); } .av-zukunft { background: var(--a5); } 
 .cl-main { flex: 1; display: flex; flex-direction: column; gap: 1px; } .cl-main b { font-size: 17px; font-weight: 600; letter-spacing: -.01em; } .cl-main span { font-size: 14px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-n { flex: none; min-width: 24px; padding: 2px 8px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 600; text-align: center; }
 .cl-grip { flex: none; display: grid; place-items: center; width: 44px; height: 52px; margin-right: -8px; color: var(--ink-3); touch-action: none; cursor: grab; }

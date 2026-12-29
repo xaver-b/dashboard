@@ -12,5 +12,3 @@ verify_jwt = false
 [functions.ical]
 verify_jwt = true
 
-[functions.news]
-verify_jwt = true
