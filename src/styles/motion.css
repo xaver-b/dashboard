@@ -10,6 +10,14 @@
 @keyframes pg-in-back { from { opacity: 0; transform: translate3d(-18px, 0, 0); } }
 @keyframes pg-title { from { opacity: 0; transform: translate3d(0, 6px, 0); } }
 
+/* PC und iPad: Die Leiste steht senkrecht, also kommt die neue Seite von unten, wenn man in der Leiste nach unten geht, sonst von oben */
+@media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine) {
+  #view.pg-in { animation: pg-up 380ms cubic-bezier(.16, .84, .3, 1) both; }
+  #view.pg-in.back { animation-name: pg-down; }
+}
+@keyframes pg-up { from { opacity: 0; transform: translate3d(0, 34px, 0); } }
+@keyframes pg-down { from { opacity: 0; transform: translate3d(0, -26px, 0); } }
+
 /* iPhone: ein Bereich schiebt sich von rechts herein, zurück geht es nach links */
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   #view.pg-in { animation: pg-push 280ms cubic-bezier(.22, .8, .24, 1) both; }

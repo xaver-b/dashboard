@@ -86,10 +86,12 @@ function renderShell() {
     <main class="content" id="view"></main>
   </div>`;
   let order = '';
-  const paintNav = () => { const ids = navOrder(); if (order === (order = ids.join())) return; $('.nav').innerHTML = ids.map(id => `<a href="#/${id}" data-m="${id}">${id === 'heute' ? ICONS.home : ICONS[id]}<span>${id === 'heute' ? 'Home' : esc(NAV_LABELS[id])}</span></a>`).join(''); mark(); };
+  const paintNav = () => { const ids = navOrder(); if (order === (order = ids.join())) return; $('.nav').innerHTML = '<span class="nav-pill" aria-hidden="true"></span>' + ids.map(id => `<a href="#/${id}" data-m="${id}">${id === 'heute' ? ICONS.home : ICONS[id]}<span>${id === 'heute' ? 'Home' : esc(NAV_LABELS[id])}</span></a>`).join(''); mark(); };
   paintNav();
+  new ResizeObserver(movePill).observe($('.nav'));
   $('#themes').onclick = openThemes;
-  $('.home').onclick = () => { if (currentId === 'mehr') window.scrollTo({ top: 0, behavior: reduceMQ.matches ? 'auto' : 'smooth' }); };
+  $('.tb-back').onclick = goHome;
+  $('.home').onclick = e => { goHome(e); if (currentId === 'mehr') window.scrollTo({ top: 0, behavior: reduceMQ.matches ? 'auto' : 'smooth' }); };
   $('#sync').onclick = () => {
     document.activeElement?.blur?.(); // solange ein Feld aktiv ist, wird nichts heruntergeladen
     sync().then(() => toast(status.state === 'ok' ? 'Synchronisiert' : status.error || (status.state === 'offline' ? 'Offline – wird später hochgeladen' : 'Wird gleich synchronisiert')));
@@ -126,14 +128,42 @@ function parseHash() {
 // route() = prepare (altes Modul weg, Blätter zu, Navigation markieren) + swap (Titel, neues Modul).
 // Danach wird die neue Seite sanft eingeblendet (siehe styles/motion.css).
 let currentId = null, navToken = 0;
-const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
-const mark = () => $$('[data-m]').forEach(a => { const on = a.dataset.m === currentId; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-let listY = 0; // wo man in der Handy-Liste war
+const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)'), coarseMQ = matchMedia('(pointer: coarse)');
+const mark = () => { $$('[data-m]').forEach(a => { const on = a.dataset.m === currentId; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }); movePill(); };
+/** Die Markierung in der Leiste (PC, iPad) gleitet zum neuen Bereich. Erst wenn sie sitzt, ersetzt sie den Hintergrund des Eintrags. */
+function movePill() {
+  const nav = $('.nav'), a = nav?.querySelector('a.on'), p = nav?.querySelector('.nav-pill'); if (!p) return;
+  if (!a || !a.offsetHeight) { p.style.opacity = 0; return; }
+  const first = p.style.opacity !== '1'; if (first) p.style.transition = 'none'; // nicht von irgendwoher hereinfliegen
+  p.style.height = a.offsetHeight + 'px'; p.style.transform = `translateY(${a.offsetTop}px)`; p.style.opacity = 1;
+  if (first) { void p.offsetWidth; p.style.transition = ''; }
+}
+/* ---------- Verlauf ----------
+   Jeder Eintrag im Browser-Verlauf bekommt eine Nummer (i) und die Seite davor (from). So ist klar, ob es zurück ging,
+   und jede Seite steht danach wieder dort, wo man sie verlassen hat. */
+history.scrollRestoration = 'manual';
+const scrolls = {}; let pos = 0, tapped = false, native = false;
+window.addEventListener('popstate', e => { native = !!e.hasUAVisualTransition; });
+function track(from) {
+  const st = history.state;
+  if (st) { if (st.i != null) pos = st.i; return from !== null; } // Eintrag gab es schon: vor oder zurück
+  if (from !== null) pos++;
+  history.replaceState({ i: pos, from }, ''); delete scrolls[pos];
+  return false;
+}
+/** Pfeil und Home: Kam man von der Startseite, dann wirklich zurück, statt den Verlauf immer länger zu machen */
+function goHome(e) {
+  if (currentId === 'mehr') return;
+  if (history.state?.from === 'mehr') { e.preventDefault(); tapped = true; history.back(); }
+}
+let listY = 0; // wo man auf der Handy-Startseite war
 function route() {
   // ---- prepare ----
   const { id, params } = parseHash();
   const mod = MODULES.find(m => m.id === id) || MODULES[0];
   const prevId = currentId;
+  if (prevId) scrolls[pos] = window.scrollY;
+  const back = track(prevId), byFinger = back && !tapped && (native || coarseMQ.matches); tapped = native = false;
   const sheetOpen = !!document.querySelector('.sheet-bg'); // vor dem Schließen prüfen
   if (typeof current === 'function') { try { current(); } catch (e) { console.error(e); } }
   current = null;
@@ -153,17 +183,21 @@ function route() {
     window.scrollTo(0, 0);
     try { current = mod.mount(view, { params, acts: $('#acts'), setTitle: t => { $('#title').textContent = t; } }); }
     catch (e) { console.error(e); view.innerHTML = `<div class="card"><b>Fehler im Modul</b><p class="muted">${esc(e.message)}</p></div>`; }
-    if (mod.id === 'mehr' && listY) window.scrollTo(0, listY);
+    const y = back ? scrolls[pos] : mod.id === 'mehr' ? listY : 0;
+    if (y) { window.scrollTo(0, y); if (Math.abs(window.scrollY - y) > 2) requestAnimationFrame(() => { if (token === navToken) window.scrollTo(0, y); }); }
   };
   // ---- animieren oder direkt ----
   // Bewusst ohne View-Transition-API: die friert die Seite ein und fotografiert sie (ruckelt auf schwächeren PCs).
   // Stattdessen: neue Seite sofort einsetzen und nur mit opacity/transform einblenden (läuft auf der Grafikkarte).
   swap();
-  if (prevId === null || prevId === mod.id || sheetOpen || reduceMQ.matches || document.hidden) return;
+  // Beim Wischen schiebt das Gerät die Seite selbst. Eine zweite Animation danach sähe wie ein Wackeln aus.
+  if (prevId === null || prevId === mod.id || byFinger || sheetOpen || reduceMQ.matches || document.hidden) return;
   const view = $('#view'), title = $('#title');
   const O = ['mehr', ...navOrder(), 'einstellungen'], dir = O.indexOf(mod.id) >= O.indexOf(prevId) ? 'fwd' : 'back';
   for (const n of [view, title]) { n.classList.remove('pg-in', 'fwd', 'back'); void n.offsetWidth; n.classList.add('pg-in', dir); }
-  view.addEventListener('animationend', () => view.classList.remove('pg-in', 'fwd', 'back'), { once: true });
+  // Nur auf die eigene Animation hören, nicht auf die von Diagrammen oder Knöpfen in der Seite
+  const done = e => { if (e.target !== view) return; view.removeEventListener('animationend', done); view.classList.remove('pg-in', 'fwd', 'back'); };
+  view.addEventListener('animationend', done);
 }
 
 // ---------- Nach längerer Pause auffrischen ----------

@@ -71,8 +71,10 @@ main.content { padding: 4px 16px calc(100px + env(safe-area-inset-bottom)); }
   .brand .mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--accent); color: var(--accent-ink); flex: none; } .brand .mark svg { width: 25px; height: 25px; fill: currentColor; }
   .nav { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; } .nav::-webkit-scrollbar { display: none; }
   .nav a, .bar > * { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 52px; justify-content: center; padding: 5px 2px; border-radius: 13px; color: var(--ink-2); font-size: 11px; font-weight: 500; text-decoration: none; transition: background-color .18s var(--ease), color .18s var(--ease); }
+  .nav { position: relative; } .nav a { position: relative; }
+  .nav-pill { position: absolute; top: 0; left: 0; right: 0; height: 52px; border-radius: 13px; background: var(--accent); opacity: 0; transition: transform .36s cubic-bezier(.3, 1.15, .4, 1), height .2s; }
   .nav svg, .bar svg { width: 21px; height: 21px; flex: none; }
-  .nav a.on, .bar a.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .nav a.on, .bar a.on { color: var(--accent-ink); font-weight: 600; } .bar a.on { background: var(--accent); }
   @media (hover: hover) { .nav a:not(.on):hover, .bar > *:not(.on):hover { background: var(--surface-2); color: var(--ink); } }
   .bar .home { display: none; }
   .bar { position: static; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin-top: 8px; padding: 8px 0 0; background: none; } .bar > * { min-height: 40px; padding: 0; } .bar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
