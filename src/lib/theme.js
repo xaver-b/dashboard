@@ -11,7 +11,7 @@ export const getThemePref = () => { const p = read(KEY); return p === 'glass' ? 
 export const getAccent = () => validColor(read(COLOR));
 export const getLoft = () => (['day', 'eve'].includes(read(LOFT)) ? read(LOFT) : 'auto');
 export const currentTheme = () => root.dataset.theme || 'light';
-const META = { warm: '#1c1510', dark: '#000000', day: '#4b2f20', eve: '#1c110c' };
+const META = { warm: '#332318', dark: '#000000', day: '#4b2f20', eve: '#1c110c' };
 export function applyTheme() {
   const p = getThemePref(), t = p === 'auto' ? (sysDark.matches ? 'dark' : 'light') : p;
   const css = Object.entries(blackPalette(getAccent()).vars).map(([k, v]) => `${k}:${v}`).join(';'); write(CSS, css);

@@ -67,7 +67,7 @@
 .fin .tx-sub .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .fin .acc{flex:none;font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px;color:#fff;background:var(--bank)}
 .fin .acc.cash{background:var(--cash)}
-[data-theme=warm] .fin{--head:#30281f;--head-ink:#f1e6d4;--head-ink-2:#b09c85}
+[data-theme=warm] .fin{--head:#513a29;--head-ink:#fbeedb;--head-ink-2:#d6bfa3}
 [data-theme=dark] .fin .acc,[data-theme=loft] .fin .acc,[data-theme=warm] .fin .acc{color:#0C1220}
 .fin .tx-amt{font-weight:750;white-space:nowrap;font-size:16px}
 .fin .tx-amt.move{color:var(--ink-2)}

@@ -40,6 +40,7 @@ html .fin :focus-visible { outline-color: var(--ring); }
 html .fin .head { border-radius: var(--r-card); }
 html .fin .band .z { background: color-mix(in srgb, var(--accent-ink) 14%, transparent); }
 html .fin .v.neg, html .fin .total.neg { color: color-mix(in srgb, var(--bad) 55%, var(--accent-ink)); }
+html[data-theme=warm] .fin .v.neg, html[data-theme=warm] .fin .total.neg { color: #8a2c1a; }
 
 /* Große Zahlen */
 html .fin .total, html .fin .month .diff b, html .fin .amount input,

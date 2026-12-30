@@ -59,7 +59,7 @@ html[data-theme=loft] .fin :is(.total, .month .diff b, .donut-center .v, h2), ht
 .th-pic { --p: #d9dcd5; --q: #111311; --r: #e9ebe5; position: relative; width: 100%; height: 56px; border-radius: 9px; overflow: hidden; background: var(--p); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .25); }
 .th-pic i { position: absolute; border-radius: 4px; background: var(--r); } .th-pic i:nth-child(1) { left: 7px; top: 7px; bottom: 7px; width: 18%; } .th-pic i:nth-child(2) { left: calc(18% + 13px); right: 7px; top: 7px; height: 18px; background: var(--q); } .th-pic i:nth-child(3) { left: calc(18% + 13px); right: 7px; bottom: 7px; height: 18px; }
 .th-auto .th-pic { background: linear-gradient(100deg, #d9dcd5 50%, #000 50%); --r: #8b8d89; --q: #6d6f6b; }
-.th-warm .th-pic { --p: #1c1510; --r: #3a3026; --q: #e0b46a; } .th-dark .th-pic { --p: #000; --r: #2a2a2e; --q: #e6d0a9; } .th-loft .th-pic { --p: #4b2f20; --r: #7a5440; --q: #ffb566; }
+.th-warm .th-pic { --p: #332318; --r: #5c4431; --q: #f2b85f; } .th-dark .th-pic { --p: #000; --r: #2a2a2e; --q: #e6d0a9; } .th-loft .th-pic { --p: #4b2f20; --r: #7a5440; --q: #ffb566; }
 [data-theme=dark] .th-dark .th-pic { --q: var(--accent); }
 .th-more { margin-top: 18px; } .th-more p { margin: 8px 0 0; }
 .th-colors { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
