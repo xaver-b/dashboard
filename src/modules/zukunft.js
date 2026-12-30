@@ -1,4 +1,4 @@
-// Zukunft: Vision Board (Foto pro Jahr, z. B. aus Canva), Bucketlist (Erlebnisse + Länder) und Entwicklung (entwicklung.js).
+// Zukunft: Vision Board (Foto pro Jahr, z. B. aus Canva), Traumlebenslauf (ein Textfeld, zk_cv), Bucketlist (Erlebnisse + Länder) und Entwicklung (entwicklung.js).
 // Alles liegt als einzelne Einträge in der Tabelle "docs" (Schlüssel zk_board_<Jahr>, zk_b_<id>) und wird wie der Rest synchronisiert.
 // Alte Wunsch-Einträge (zk_w_*) werden nicht mehr angezeigt, bleiben aber in der Datenbank erhalten.
 import { esc, uid, ls, safeImg } from '../lib/util.js';
@@ -8,7 +8,7 @@ import { mountEntwicklung } from './entwicklung.js';
 import './zukunft.css';
 
 const BOARD = y => 'zk_board_' + y;
-const TABS = [['board', 'Vision Board'], ['bucket', 'Bucketlist'], ['face', 'Entwicklung']];
+const TABS = [['board', 'Vision Board'], ['cv', 'Lebenslauf'], ['bucket', 'Bucketlist'], ['face', 'Entwicklung']];
 // Unterkategorien der Bucketlist: Einträge ohne cat gehören zu „Erlebnisse“
 const SUBS = {
   erlebnisse: { name: 'Erlebnisse', one: 'Punkt', ph: 'Neuer Bucketlist-Punkt… (Enter)', ask: 'Was möchtest du erleben?', done: 'erlebt', doneT: 'Erlebt', emptyT: 'Noch nichts auf der Liste', emptyS: 'Was willst du unbedingt mal machen?', allT: 'Alles erlebt 🎉' },
@@ -77,7 +77,7 @@ export default {
   mount(root) {
     let tab = ls.get('zk:tab', 'board'); if (!TABS.some(([k]) => k === tab)) tab = 'board';
     let sub = ls.get('zk:sub', 'erlebnisse'); if (!SUBS[sub]) sub = 'erlebnisse';
-    let year = startYear(), offFace = null;
+    let year = startYear(), offFace = null, cvTimer = 0;
 
     const tickRow = (d, subline) => `<div class="item ${d.done ? 'done' : ''}">
       <button class="tick ${d.done ? 'on' : ''}" data-tick="${esc(d.id)}" aria-label="${d.done ? 'Als offen markieren' : 'Erledigt'}">✓</button>
@@ -109,12 +109,36 @@ export default {
         ${done.length ? `<div class="section-title">${S.doneT} · ${done.length}</div><div class="card"><div class="list">${done.map(d => tickRow(d, line(d))).join('')}</div></div>` : ''}`;
     }
 
+    /* ---------- Traumlebenslauf: speichert beim Tippen von selbst ---------- */
+    const cvText = () => get('docs', 'zk_cv')?.text || '';
+    const cvState = t => { const s = root.querySelector('#cv-s'); if (s) s.textContent = t; };
+    function saveCv() {
+      if (!cvTimer) return;
+      clearTimeout(cvTimer); cvTimer = 0;
+      const a = root.querySelector('#cv-t'); if (!a) return;
+      if (a.value !== cvText()) put('docs', 'zk_cv', { ...(get('docs', 'zk_cv') || {}), text: a.value });
+      cvState('gespeichert');
+    }
+    const paintCv = () => `<div class="card"><div class="card-h"><h2>Mein Traumlebenslauf</h2><span class="small" id="cv-s" role="status"></span></div>
+      <textarea id="cv-t" class="zk-cv" aria-label="Mein Traumlebenslauf" placeholder="Wie sähe dein Leben aus, wenn alles klappt?">${esc(cvText())}</textarea></div>`;
+    function wireCv() {
+      const a = root.querySelector('#cv-t'), grow = () => { if (a.scrollHeight > a.clientHeight) a.style.height = a.scrollHeight + 'px'; };
+      grow();
+      a.oninput = () => { grow(); cvState(''); clearTimeout(cvTimer); cvTimer = setTimeout(saveCv, 700); };
+      a.onblur = saveCv;
+    }
+    const onHide = () => { if (document.hidden) saveCv(); };
+    document.addEventListener('visibilitychange', onHide);
+
     function paint() {
+      const a = root.querySelector('#cv-t');
+      if (tab === 'cv' && a && (cvTimer || document.activeElement === a || a.value === cvText())) return; // nicht mitten beim Schreiben neu aufbauen
       if (tab === 'face' && offFace) return; // zeichnet sich selbst neu
       offFace?.(); offFace = null;
-      const body = tab === 'board' ? paintBoard() : tab === 'face' ? '<div class="ew"></div>' : paintBucket();
+      const body = tab === 'board' ? paintBoard() : tab === 'cv' ? paintCv() : tab === 'face' ? '<div class="ew"></div>' : paintBucket();
       root.innerHTML = `<div class="zk"><div class="seg zk-seg">${TABS.map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}</div>
         ${tab === 'bucket' ? `<button class="fab" data-new aria-label="Neues ${esc(SUBS[sub].one)}">+</button>` : ''}`;
+      if (tab === 'cv') return wireCv();
       if (tab === 'face') { offFace = mountEntwicklung(root.querySelector('.ew')); return; }
       const q = root.querySelector('#quick');
       if (q) q.onsubmit = e => {
@@ -137,7 +161,7 @@ export default {
     root.addEventListener('click', async e => {
       const b = e.target.closest('button, label.btn'); if (!b || !root.contains(b)) return;
       const d = b.dataset;
-      if (d.tab) { tab = d.tab; ls.set('zk:tab', tab); paint(); }
+      if (d.tab) { saveCv(); tab = d.tab; ls.set('zk:tab', tab); paint(); }
       else if (d.sub) { sub = d.sub; ls.set('zk:sub', sub); paint(); }
       else if (d.y) { year += +d.y; paint(); }
       else if (d.tick) {
@@ -157,6 +181,6 @@ export default {
 
     const off = onChange((t, src) => { if (t === 'docs' && src !== 'status') paint(); });
     paint();
-    return () => { off(); offFace?.(); };
+    return () => { saveCv(); document.removeEventListener('visibilitychange', onHide); off(); offFace?.(); };
   }
 };

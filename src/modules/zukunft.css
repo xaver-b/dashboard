@@ -39,3 +39,5 @@
 .ew-cam svg { fill: none; stroke: #fff; stroke-width: 2; opacity: .8; }
 .ew-cam .ew-wait { height: auto; inset: auto 20px 24px; width: auto; margin: 0; color: #fff; text-align: center; font-size: 14px; }
 .ew-tip { text-align: center; margin: 12px 0 0; } .ew-gh { margin-top: 8px; font-size: 14px; }
+.zk-cv { display: block; min-height: max(320px, 58vh); padding: 14px 16px; line-height: 1.65; resize: none; }
+@media (max-width: 767px) { .zk-seg { display: flex; gap: 0; } .zk-seg button { flex: 1 0 auto; padding: 7px 4px; font-size: clamp(12px, 3.4vw, 14px); } }

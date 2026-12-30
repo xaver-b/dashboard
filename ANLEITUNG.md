@@ -192,6 +192,10 @@ Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `su
 - **Startseite am iPhone:** oben, was als Nächstes kommt, dann To-dos und Termine von heute, darunter alle Bereiche als Symbole.
 - **Widgets (PC und iPad):** auf „Home“ auf **⋯** tippen, dann verschieben, entfernen oder unten rechts zwischen Klein, Mittel und Groß wechseln.
 
+## Traumlebenslauf (Zukunft)
+
+Unter **Zukunft → Lebenslauf** ist ein freies Textfeld. Es speichert beim Schreiben von selbst und wird wie der Rest von Zukunft verschlüsselt abgeglichen.
+
 ## Entwicklung (Zukunft)
 
 Ein Foto pro Tag, verschlüsselt gespeichert. Dafür muss die Verschlüsselung eingeschaltet sein. Auf dem Server gehört dazu `supabase/migrations/006_entwicklung.sql`.
