@@ -3,6 +3,7 @@ import todos from './todos.js';
 import schedule from './schedule.js';
 import habits from './habits.js';
 import more from './more.js';
+import { area } from '../lib/areas.js';
 
 // Startseite, To-dos, Stundenplan und Habits stecken im Startpaket (die Startseite braucht sie). Der Rest wird nachgeladen:
 // beim Öffnen oder kurz nach dem Start im Hintergrund (preloadModules), damit der Wechsel trotzdem sofort geht.
@@ -30,6 +31,10 @@ function lazy(meta, load) {
     }
   };
 }
+const own = lazy({ id: 'eigene', title: 'Eigener Bereich' }, () => import('./eigene.js'));
+/** Seite zu einem selbst angelegten Bereich, oder null */
+export function customModule(id) { const a = area(id); return a && { ...own, id, title: a.name, mount: (root, ctx) => own.mount(root, { ...ctx, area: id }) }; }
+
 export async function preloadModules() { for (const get of loaders) await get().catch(() => {}); }
 
 const calendar = lazy({ id: 'kalender', title: 'Kalender', icon: '📅' }, () => import('./calendar.js'));

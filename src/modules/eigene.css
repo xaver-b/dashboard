@@ -1,0 +1,14 @@
+.xbs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; } .xbs > .card { margin: 0; }
+@media (min-width: 1100px) { .xbs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .xb-table, .xb:only-child { grid-column: 1 / -1; } }
+.xb textarea { display: block; resize: none; overflow: hidden; }
+.xb-t { min-height: 180px; line-height: 1.6; } .xb:only-child .xb-t { min-height: 50vh; }
+.xb-i { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); }
+.xb-i textarea { flex: 1; min-width: 0; min-height: 0; padding: 10px 6px; background: none; } .xb-i.done textarea { color: var(--ink-3); text-decoration: line-through; }
+.xb-i a { flex: 1; min-width: 0; padding: 10px 2px; color: inherit; text-decoration: none; overflow-wrap: anywhere; } .xb-i a b { font-weight: 500; } .xb-i a small { display: block; color: var(--ink-2); font-size: 13px; }
+.xb-x { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--ink-3); font-size: 13px; } @media (hover: hover) { .xb-x:hover { background: var(--surface-2); color: var(--ink); } }
+.xb-n { display: flex; gap: 8px; margin: 10px 0 6px; } .xb-n input { flex: 1; min-width: 0; } .xb-n .btn { flex: none; }
+@media (max-width: 767px) { .xb-ln { flex-wrap: wrap; } .xb-ln input:first-child { flex: 1 0 100%; } }
+.xb-l { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; } .xb-l .link { min-height: 40px; }
+.xb-w { overflow-x: auto; } .xb-w table { width: 100%; border-collapse: collapse; } .xb-w th, .xb-w td { min-width: 130px; padding: 2px; vertical-align: top; text-align: left; border-bottom: 1px solid var(--line); } .xb-w :is(th, td):last-child { width: 40px; min-width: 40px; }
+.xb-w th div { display: flex; align-items: center; } .xb-w th input { flex: 1; min-width: 0; padding: 10px 8px; background: none; font-size: 14px; font-weight: 600; } .xb-w td textarea { min-height: 0; padding: 10px 8px; background: none; }
+.xb :is(input, textarea)[data-f]:focus { background: var(--surface-2); } .xb-t[data-f]:focus { background: var(--surface); }

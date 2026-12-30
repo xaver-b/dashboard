@@ -13,7 +13,8 @@ import { finBalance } from '../lib/finance.js';
 import { fitState } from '../lib/fitness-data.js';
 import { nextTraining, daySlot, weekInfo } from '../lib/fitness.js';
 import { MODULES } from './index.js';
-import { ICONS, NAV_LABELS } from '../lib/nav.js';
+import { ICONS, NAV_LABELS, navIcon } from '../lib/nav.js';
+import { areas } from '../lib/areas.js';
 import './zukunft.css'; // Fortschrittsbalken in den Widgets
 import './home.css';
 
@@ -211,7 +212,7 @@ export default {
     }
     function modulesCard() {
       const tiles = MODULES.filter(m => !['heute', 'mehr'].includes(m.id)).map(m =>
-        `<a class="hm-mod" href="#/${m.id}"><span class="hm-mod-ic">${ICONS[m.id] || m.icon}</span><b>${esc(NAV_LABELS[m.id] || m.short || m.title)}</b></a>`).join('');
+        `<a class="hm-mod" href="#/${m.id}"><span class="hm-mod-ic">${ICONS[m.id] || m.icon}</span><b>${esc(NAV_LABELS[m.id] || m.short || m.title)}</b></a>`).join('') + areas().map(a => `<a class="hm-mod" href="#/${a.id}"><span class="hm-mod-ic">${navIcon(a.id)}</span><b>${esc(a.name)}</b></a>`).join('');
       return `<div class="hm-mods">${tiles}</div>`;
     }
     function examLineCompact() {

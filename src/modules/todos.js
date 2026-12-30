@@ -3,6 +3,7 @@ import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { list, put, remove, get, onChange } from '../lib/store.js';
 import { dictate, micButton } from '../lib/dictate.js';
 import { subjectList, subjectColor } from '../lib/subjects.js';
+import { REPEAT, repeatShort, nextTodo } from '../lib/repeat.js';
 
 export const KINDS = { todo: 'Aufgabe', ha: 'Hausaufgabe' };
 
@@ -12,14 +13,21 @@ export function todoRow(t) {
     <button class="tick ${t.done ? 'on' : ''}" data-tick="${esc(t.id)}" aria-label="${t.done ? 'Als offen markieren' : 'Erledigt'}">✓</button>
     <button class="main" data-edit="${esc(t.id)}" style="border:0;background:none;text-align:left;padding:0">
       <span class="t">${esc(t.title)}</span>
-      <span class="s">${t.kind === 'ha' ? '<span class="chip accent">HA</span>' : ''}${t.subject ? `<span class="chip"><i class="dot" style="background:${subjectColor(t.subject)}"></i>${esc(t.subject)}</span>` : ''}${t.due ? `<span class="${od ? 'chip bad' : 'chip'}">${od ? 'überfällig · ' : ''}${esc(relDay(t.due))}${t.time ? ' ' + esc(t.time) : ''}</span>` : ''}${t.notes ? '<span>🗒️</span>' : ''}</span>
+      <span class="s">${t.kind === 'ha' ? '<span class="chip accent">HA</span>' : ''}${t.subject ? `<span class="chip"><i class="dot" style="background:${subjectColor(t.subject)}"></i>${esc(t.subject)}</span>` : ''}${t.due ? `<span class="${od ? 'chip bad' : 'chip'}">${od ? 'überfällig · ' : ''}${esc(relDay(t.due))}${t.time ? ' ' + esc(t.time) : ''}</span>` : ''}${REPEAT[t.rep] ? `<span class="chip">↻ ${repeatShort[t.rep]}</span>` : ''}${t.notes ? '<span>🗒️</span>' : ''}</span>
     </button></div>`;
 }
 export function toggleTodo(id) {
   const t = get('todos', id); if (!t) return;
   t.done = !t.done; t.doneAt = t.done ? new Date().toISOString() : null;
+  let msg = 'Erledigt ✓';
+  if (t.done && REPEAT[t.rep]) {
+    const n = nextTodo(t, today(), x => get('todos', x), new Date().toISOString());
+    if (n) { t.next = n.id; if (n.data) { put('todos', n.id, n.data); msg += ` Nächstes Mal: ${relDay(n.data.due)}`; } }
+  } else if (!t.done && t.next) { // versehentlich abgehakt: das nächste wieder wegnehmen
+    const n = get('todos', t.next); if (n && !n.done) { remove('todos', t.next); t.next = null; }
+  }
   put('todos', id, t);
-  if (t.done) toast('Erledigt ✓');
+  if (t.done) toast(msg);
 }
 
 export function editTodo(id, preset = {}) {
@@ -33,6 +41,8 @@ export function editTodo(id, preset = {}) {
     <div class="row"><label class="f"><span>Fällig am</span><input type="date" name="due" value="${esc(t.due || '')}"></label>
     <label class="f"><span>Uhrzeit</span><input type="time" name="time" value="${esc(t.time || '')}"></label></div>
     <div class="row tight" style="margin-top:8px;flex-wrap:wrap">${[['Heute', 0], ['Morgen', 1], ['In 1 Woche', 7]].map(([n, d]) => `<button type="button" class="btn ghost small" data-due="${d}">${n}</button>`).join('')}<button type="button" class="btn ghost small" data-due="">Kein Datum</button></div>
+    <label class="f"><span>Wiederholen</span><select name="rep"><option value="">Nie</option>${Object.entries(REPEAT).map(([k, n]) => `<option value="${k}" ${t.rep === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <p class="small" data-rep style="margin:6px 2px 0">Sobald du es abhakst, kommt das nächste von selbst.</p>
     <p class="small" style="margin:8px 2px 0">Mit Uhrzeit bekommst du dann eine Mitteilung (einschalten unter Einstellungen → Mitteilungen).</p>
     <label class="f"><span>Notizen</span><textarea name="notes" style="min-height:70px">${esc(t.notes || '')}</textarea></label>
     ${subjectList('subj-dl')}
@@ -40,17 +50,20 @@ export function editTodo(id, preset = {}) {
   const f = s.el.querySelector('#tf');
   mic = dictate(s.el.querySelector('.dict'), f.title);
   let kind = t.kind || 'todo';
+  const repHint = s.el.querySelector('[data-rep]'), showRep = () => { repHint.hidden = !f.rep.value; if (f.rep.value && !f.due.value) f.due.value = today(); };
+  f.rep.onchange = showRep; f.due.onchange = () => { if (!f.due.value) f.rep.value = ''; showRep(); }; repHint.hidden = !f.rep.value;
   s.el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; s.el.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); });
-  s.el.querySelectorAll('[data-due]').forEach(b => b.onclick = () => { f.due.value = b.dataset.due === '' ? '' : isoDate(addDays(new Date(), +b.dataset.due)); if (!f.due.value) f.time.value = ''; });
+  s.el.querySelectorAll('[data-due]').forEach(b => b.onclick = () => { f.due.value = b.dataset.due === '' ? '' : isoDate(addDays(new Date(), +b.dataset.due)); if (!f.due.value) f.time.value = f.rep.value = ''; showRep(); });
   f.onsubmit = e => {
     e.preventDefault();
     if (!f.title.value.trim()) return toast('Trag einen Titel ein');
     const nid = id || uid();
-    put('todos', nid, { ...t, title: f.title.value.trim(), kind, subject: f.subject.value.trim(), due: f.due.value || (f.time.value ? today() : null), time: f.time.value || null, notes: f.notes.value.trim(), created: t.created || new Date().toISOString() });
+    const due = f.due.value || (f.time.value || f.rep.value ? today() : null), rep = f.rep.value || null;
+    put('todos', nid, { ...t, rep, repDay: rep ? (t.rep && t.due === due && t.repDay) || +due.slice(8) : null, title: f.title.value.trim(), kind, subject: f.subject.value.trim(), due, time: f.time.value || null, notes: f.notes.value.trim(), created: t.created || new Date().toISOString() });
     s.close(); toast('Gespeichert');
   };
   const del = s.el.querySelector('[data-del]');
-  if (del) del.onclick = async () => { if (await confirmBox('To-do löschen?', `„${t.title}“ wird gelöscht.`)) { remove('todos', id); s.close(); toast('Gelöscht'); } };
+  if (del) del.onclick = async () => { if (await confirmBox('To-do löschen?', `„${t.title}“ wird gelöscht.${REPEAT[t.rep] && !t.done ? ' Damit endet auch die Wiederholung.' : ''}`)) { remove('todos', id); s.close(); toast('Gelöscht'); } };
 }
 
 export function groupOpen(items) {

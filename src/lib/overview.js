@@ -1,6 +1,7 @@
 // Kurzer Live-Text und Zahl für jeden Bereich (Startseite am iPhone). Rechnet nur mit Daten, die schon auf dem Gerät liegen.
 import { today, isoDate, addDays, fmtTime, fmtDate, daysBetween } from './util.js';
 import { list, get, getDoc } from './store.js';
+import { area, areaInfo } from './areas.js';
 import { eventsBetween, examCat, examTitle } from './calendar.js';
 import { vEntriesToday } from './vertretung.js';
 import { finBalance } from './finance.js';
@@ -37,4 +38,4 @@ const INFO = {
   fitness() { const s = fitState(); if (!s.versions.length) return { text: 'Trainingsplan einrichten' }; const n = nextTraining(s); return { text: n ? `${dayName(n.day)} ${n.training.time}: ${n.training.title}` : 'Kein Training geplant' }; },
   notizen() { const n = list('notes').sort((a, b) => ((b.updated || b.created || '') < (a.updated || a.created || '') ? -1 : 1))[0]; return { text: n ? (n.title || '').trim() || 'Notiz ohne Titel' : 'Noch keine Notizen' }; },
 };
-export function overview(id) { try { return INFO[id]?.() || { text: '' }; } catch (e) { console.error(e); return { text: '' }; } }
+export function overview(id) { try { const a = area(id); return a ? { text: areaInfo(a) } : INFO[id]?.() || { text: '' }; } catch (e) { console.error(e); return { text: '' }; } }

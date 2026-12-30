@@ -2,7 +2,8 @@
 // Die Leiste am PC und iPad hat eigene Gruppen (lib/nav-ui.js).
 import { esc, today, fmtDate, fmtTime } from '../lib/util.js';
 import { list, onChange, putDoc, whenIdle } from '../lib/store.js';
-import { ICONS, NAV_LABELS, navOrder } from '../lib/nav.js';
+import { navLabel, navIcon, navOrder } from '../lib/nav.js';
+import { openArea } from '../lib/areas-ui.js';
 import { overview } from '../lib/overview.js';
 import { upNext, changes, subjectOf } from '../lib/upnext.js';
 import { kindOf, KIND, hours } from '../lib/vertretung.js';
@@ -41,12 +42,12 @@ export default {
       const e = rest.slice(0, MAX).map(x => row(x.href, x.all ? 'heute' : fmtTime(x.s), x.title)), more = rest.length - MAX;
       return v.length + e.length ? `<div class="card mh-c mh-d">${v.join('')}${e.join('')}${more > 0 ? `<a class="mh-more" href="#/kalender">${more} weitere</a>` : ''}</div>` : '';
     }
-    const app = id => { const i = overview(id), name = esc(NAV_LABELS[id]); return `<a class="mh-a" href="#/${id}" data-id="${id}" draggable="false" aria-label="${name}${sorting ? ' verschieben (Pfeiltasten)' : ', ' + esc(i.text)}"><span class="mh-i av-${id}">${ICONS[id]}${i.n && !sorting ? `<i class="num">${i.n}</i>` : ''}</span><span>${name}</span></a>`; };
+    const app = id => { const i = overview(id), name = esc(navLabel(id)); return `<a class="mh-a" href="#/${id}" data-id="${id}" draggable="false" aria-label="${name}${sorting ? ' verschieben (Pfeiltasten)' : ', ' + esc(i.text)}"><span class="mh-i av-${id}">${navIcon(id)}${i.n && !sorting ? `<i class="num">${i.n}</i>` : ''}</span><span>${name}</span></a>`; };
     function paint() {
       if (drag || !alive) return;
       const u = sorting ? null : upNext(), f = root.contains(document.activeElement) ? document.activeElement.dataset : null;
       root.innerHTML = `${sorting ? '<p class="mh-hint">Symbole mit dem Finger verschieben</p>' : nextCard(u.next) + todoCard() + dayCard(u.rest)}
-        <nav class="mh-g${sorting ? ' sorting' : ''}" aria-label="Bereiche">${apps().map(app).join('')}</nav><button class="link mh-s" data-sort>${sorting ? 'Fertig' : 'Ordnen'}</button>`;
+        <nav class="mh-g${sorting ? ' sorting' : ''}" aria-label="Bereiche">${apps().map(app).join('')}</nav><div class="mh-sr"><button class="link mh-s" data-sort>${sorting ? 'Fertig' : 'Ordnen'}</button>${sorting ? '' : '<button class="link mh-s" data-area>+ Bereich</button>'}</div>`;
       if (f?.id) root.querySelector(`[data-id="${f.id}"]`)?.focus();
       top();
     }
@@ -61,6 +62,7 @@ export default {
       if (sorting && e.target.closest('.mh-a')) return e.preventDefault();
       if (!b) return;
       if (b.hasAttribute('data-sort')) setSort(!sorting);
+      else if (b.hasAttribute('data-area')) openArea();
       else if (b.dataset.tick) toggleTodo(b.dataset.tick);
       else if (b.dataset.edit) editTodo(b.dataset.edit);
       else if (b.hasAttribute('data-new')) editTodo(null, { due: today() });

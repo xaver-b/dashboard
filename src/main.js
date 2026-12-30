@@ -11,7 +11,8 @@ import { applyTheme } from './lib/theme.js';
 import { openThemes } from './lib/theme-ui.js';
 import { ICONS, navOrder, navGroups } from './lib/nav.js';
 import { navHTML, toggleGroup, openNavEdit } from './lib/nav-ui.js';
-import { MODULES, preloadModules } from './modules/index.js';
+import { openArea } from './lib/areas-ui.js';
+import { MODULES, customModule, preloadModules } from './modules/index.js';
 
 applyTheme();
 ls.del('dash:widget:endpoint'); // Rest vom früheren Widget
@@ -91,6 +92,7 @@ function renderShell() {
   const paintNav = () => { const h = navHTML(); if (navNow === h) return; navNow = h; const n = $('.nav'), y = n.scrollTop; n.innerHTML = h; n.scrollTop = y; slide.disconnect(); $$('.ng-b').forEach(b => slide.observe(b)); mark(); };
   $('.nav').onclick = e => {
     const h = e.target.closest('.ng-h'); if (h) { toggleGroup(h.parentElement); navNow = navHTML(); movePill(); }
+    else if (e.target.closest('.ng-n')) openArea();
     else if (e.target.closest('.ng-o')) openNavEdit();
   };
   paintNav();
@@ -167,7 +169,7 @@ let listY = 0; // wo man auf der Handy-Startseite war
 function route() {
   // ---- prepare ----
   const { id, params } = parseHash();
-  const mod = MODULES.find(m => m.id === id) || MODULES[0];
+  const mod = MODULES.find(m => m.id === id) || customModule(id) || MODULES[0];
   const prevId = currentId;
   if (prevId) scrolls[pos] = window.scrollY;
   const back = track(prevId), byFinger = back && !tapped && (native || coarseMQ.matches); tapped = native = false;

@@ -1,5 +1,6 @@
 // Navigation: Linien-Icons (einfarbig, folgen currentColor), Beschriftungen und die Reihenfolge der Bereiche
 import { getDoc } from './store.js';
+import { area, areas, areaIcon } from './areas.js';
 
 const s = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const ICONS = {
@@ -24,7 +25,10 @@ export const ICONS = {
 export const NAV_LABELS = { heute: 'Heute', kalender: 'Kalender', todos: 'To-dos', stundenplan: 'Stundenplan', abi: 'Abi', finanzen: 'Finanzen', habits: 'Journal', zukunft: 'Zukunft', fitness: 'Fitness', notizen: 'Notizen', einstellungen: 'Einstellungen' };
 const DEFAULT = ['heute', 'kalender', 'todos', 'stundenplan', 'abi', 'finanzen', 'habits', 'zukunft', 'fitness', 'notizen'];
 /** Eigene Reihenfolge (wird abgeglichen); was darin fehlt, kommt hinten dran */
-export function navOrder() { const o = getDoc('nav_order'); return [...new Set([...(Array.isArray(o) ? o : []).filter(id => DEFAULT.includes(id)), ...DEFAULT])]; }
+export function navOrder() { const o = getDoc('nav_order'), all = [...DEFAULT, ...areas().map(a => a.id)]; return [...new Set([...(Array.isArray(o) ? o : []).filter(id => all.includes(id)), ...all])]; }
+/** Name und Symbol, auch für eigene Bereiche */
+export const navLabel = id => NAV_LABELS[id] || area(id)?.name || '';
+export const navIcon = id => ICONS[id] || areaIcon(area(id));
 
 /* ---------- Leiste am PC und iPad: Home fest oben, darunter Gruppen zum Aufklappen ----------
    Dokument nav_groups = [{ id, name, ids }], wird abgeglichen. Welche Gruppe zu ist, merkt sich jedes Gerät selbst. */

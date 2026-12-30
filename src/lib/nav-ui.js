@@ -2,7 +2,7 @@
 import { esc, uid, ls } from './util.js';
 import { putDoc } from './store.js';
 import { sheet } from './ui.js';
-import { ICONS, NAV_LABELS, navGroups, cleanName } from './nav.js';
+import { ICONS, navLabel, navIcon, navGroups, cleanName } from './nav.js';
 
 const SHUT = 'dash:nav:shut';
 const shut = () => { const s = ls.get(SHUT, []); return Array.isArray(s) ? s : []; };
@@ -13,8 +13,8 @@ const link = (id, icon, label) => `<a href="#/${id}" data-m="${id}">${icon}<span
 export function navHTML() {
   const S = shut();
   return `<span class="nav-pill" aria-hidden="true"></span>${link('heute', ICONS.home, 'Home')}${navGroups().map(g => { const zu = S.includes(g.id); return `<section class="ng${zu ? ' shut' : ''}" data-g="${esc(g.id)}">
-    <button class="ng-h" aria-expanded="${!zu}" title="${esc(g.name)}"><span>${esc(g.name)}</span>${CHEV}</button><div class="ng-b"><div>${g.ids.map(id => link(id, ICONS[id], NAV_LABELS[id])).join('')}</div></div></section>`; }).join('')}
-    <button class="ng-o" title="Leiste ordnen und Gruppen benennen">Ordnen</button>`;
+    <button class="ng-h" aria-expanded="${!zu}" title="${esc(g.name)}"><span>${esc(g.name)}</span>${CHEV}</button><div class="ng-b"><div>${g.ids.map(id => link(id, navIcon(id), navLabel(id))).join('')}</div></div></section>`; }).join('')}
+    <button class="ng-o" title="Leiste ordnen und Gruppen benennen">Ordnen</button><button class="ng-o ng-n" title="Eigenen Bereich anlegen">+ Bereich</button>`;
 }
 export function toggleGroup(el) {
   const id = el.dataset.g, zu = el.classList.toggle('shut'), S = shut().filter(x => x !== id);
@@ -24,7 +24,7 @@ export function toggleGroup(el) {
 /** Blatt zum Ordnen: Namen antippen und ändern, Bereiche am Griff verschieben, auch in eine andere Gruppe */
 export function openNavEdit() {
   const head = g => `<div class="no-g" data-g="${esc(g.id)}"><input value="${esc(g.name)}" maxlength="24" aria-label="Name der Gruppe"><button class="icon-btn" data-up title="Gruppe nach oben" aria-label="Gruppe nach oben">↑</button><button class="icon-btn" data-del title="Gruppe auflösen" aria-label="Gruppe auflösen, die Bereiche bleiben">✕</button></div>`;
-  const row = id => `<div class="no-i" data-id="${id}"><span class="no-ic">${ICONS[id]}</span><span>${esc(NAV_LABELS[id])}</span><button class="no-grip" aria-label="${esc(NAV_LABELS[id])} verschieben (Pfeiltasten)">${GRIP}</button></div>`;
+  const row = id => `<div class="no-i" data-id="${id}"><span class="no-ic">${navIcon(id)}</span><span>${esc(navLabel(id))}</span><button class="no-grip" aria-label="${esc(navLabel(id))} verschieben (Pfeiltasten)">${GRIP}</button></div>`;
   let timer = 0;
   const s = sheet('Leiste ordnen', `<p class="small" style="margin:0 0 10px">Tippe auf einen Namen, um ihn zu ändern. Am Griff verschiebst du Bereiche, auch in eine andere Gruppe.</p>
     <div class="no">${navGroups().map(g => head(g) + g.ids.map(row).join('')).join('')}</div><div class="btn-row"><button class="btn ghost" data-add>+ Gruppe</button><button class="btn" data-x>Fertig</button></div>`, { onClose: () => { if (timer) save(); } });

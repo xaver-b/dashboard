@@ -44,7 +44,7 @@ main.content { padding: 4px 16px calc(100px + env(safe-area-inset-bottom)); }
 .mh-i { position: relative; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 18px; background: var(--a6); color: var(--ai, #fff); } .mh-i svg { width: 27px; height: 27px; } .mh-a:active .mh-i { transform: scale(.94); }
 .mh-i i { position: absolute; top: -6px; right: -6px; min-width: 23px; padding: 2px 6px; border: 2px solid var(--bg); border-radius: 13px; background: var(--ink); color: var(--bg); font-size: 12px; font-style: normal; font-weight: 700; line-height: 15px; text-align: center; }
 .av-kalender, .av-notizen { background: var(--a2); color: var(--a2i, #fff); } .av-todos { background: var(--a4); } .av-abi, .av-habits { background: var(--a3); } .av-finanzen { background: var(--a4); } .av-zukunft { background: var(--a5); } 
-.mh-s { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 20px; color: var(--ink-2); font-size: 14px; } .mh-hint { margin: 6px 4px 0; color: var(--ink-2); font-size: 15px; }
+.mh-sr { display: flex; justify-content: center; gap: 8px; margin-top: 14px; } .mh-sr .mh-s { padding: 0 14px; } .mh-s {  min-height: 44px; padding: 0 20px; color: var(--ink-2); font-size: 14px; } .mh-hint { margin: 6px 4px 0; color: var(--ink-2); font-size: 15px; }
 .mh-g.sorting .mh-a { touch-action: none; cursor: grab; } .mh-g.sorting .mh-i { outline: 2px dashed var(--ink-3); outline-offset: 3px; } .mh-a.drag { z-index: 2; position: relative; }
 
 /* ---------- Schwebender Plus-Knopf ---------- */
@@ -77,7 +77,7 @@ main.content { padding: 4px 16px calc(100px + env(safe-area-inset-bottom)); }
   .nav .ng-c { width: 14px; height: 14px; transition: transform .28s var(--ease); } .ng.shut .ng-c { transform: rotate(-90deg); } .ng.shut.has .ng-h { color: var(--accent-tx, var(--accent)); }
   .ng-b { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .28s var(--ease), visibility 0s; } .ng-b > div { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; }
   .ng.shut .ng-b { grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .28s var(--ease), visibility 0s .28s; }
-  .ng-o { flex: none; margin-top: 8px; min-height: 36px; padding: 0 2px; border: 0; border-radius: 9px; background: none; color: var(--ink-3); font-size: 11px; font-weight: 500; }
+  .ng-n { margin-top: 0 !important; } .ng-o { flex: none; margin-top: 8px; min-height: 36px; padding: 0 2px; border: 0; border-radius: 9px; background: none; color: var(--ink-3); font-size: 11px; font-weight: 500; }
   @media (hover: hover) { .ng-h:hover, .ng-o:hover { background: var(--surface-2); color: var(--ink); } }
   .nav-pill { position: absolute; top: 0; left: 0; right: 0; height: 52px; border-radius: 13px; background: var(--accent); opacity: 0; transition: transform .36s cubic-bezier(.3, 1.15, .4, 1), height .2s; }
   .nav svg, .bar svg { width: 21px; height: 21px; flex: none; }
@@ -98,6 +98,10 @@ main.content { padding: 4px 16px calc(100px + env(safe-area-inset-bottom)); }
 .no-g { display: flex; align-items: center; gap: 4px; padding: 10px 0 4px; } .no-g:first-child { padding-top: 0; } .no-g input { flex: 1; min-width: 0; font-weight: 600; } .no-g .icon-btn { flex: none; } .no-g .icon-btn:disabled { opacity: .3; }
 .no-i { display: flex; align-items: center; gap: 12px; min-height: 46px; padding-left: 12px; border-radius: 12px; background: var(--surface); } .no-i > span:nth-child(2) { flex: 1; } .no-ic { display: grid; color: var(--ink-2); } .no-ic svg { width: 21px; height: 21px; }
 .no-grip { display: grid; place-items: center; width: 48px; height: 46px; border: 0; background: none; color: var(--ink-3); touch-action: none; cursor: grab; } .no-i.drag { position: relative; z-index: 2; background: var(--surface-2); box-shadow: var(--lift); }
+
+/* Fenster „Eigener Bereich“ */
+.xa-ic { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; } .xa-ic button { display: grid; place-items: center; height: 44px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); } .xa-ic [aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+.xa-add { display: flex; flex-wrap: wrap; gap: 8px; } .xa-b { display: grid; gap: 8px; margin-top: 12px; } .xa-r { display: flex; align-items: center; gap: 6px; } .xa-r input { flex: 1; min-width: 0; } .xa-r .icon-btn:disabled { opacity: .3; }
 
 /* Genug Platz: Leiste mit Text neben dem Symbol */
 @media (min-width: 1100px) and (min-height: 501px), (min-width: 1100px) and (pointer: fine) {
