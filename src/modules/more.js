@@ -1,5 +1,5 @@
 // Startseite am iPhone: was als Nächstes ansteht, To-dos und Termine von heute, darunter alle Bereiche als Symbole.
-// Die Reihenfolge der Symbole gilt auch für die Leiste am PC und iPad.
+// Die Leiste am PC und iPad hat eigene Gruppen (lib/nav-ui.js).
 import { esc, today, fmtDate, fmtTime } from '../lib/util.js';
 import { list, onChange, putDoc, whenIdle } from '../lib/store.js';
 import { ICONS, NAV_LABELS, navOrder } from '../lib/nav.js';

@@ -188,7 +188,8 @@ Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `su
 ## Aussehen und Ordnung
 
 - **Themen** (Knopf unten bzw. links unten): Wie System, Hell, Warm, Schwarz mit eigener Farbe, Loft. Loft wechselt mit Sonnenauf- und -untergang zwischen Tag und Abend, oder du legst es fest.
-- **Reihenfolge der Bereiche:** am iPhone unter den Symbolen **Ordnen** antippen (oder ein Symbol lange drücken) und die Symbole verschieben. Die Reihenfolge gilt auch für die Leiste am PC und iPad.
+- **Reihenfolge der Bereiche:** am iPhone unter den Symbolen **Ordnen** antippen (oder ein Symbol lange drücken) und die Symbole verschieben.
+- **Leiste am PC und iPad:** Home steht immer oben, darunter sind Gruppen. Ein Klick auf den Namen klappt eine Gruppe auf oder zu. Unter **Ordnen** benennst du Gruppen um, legst neue an und verschiebst Bereiche.
 - **Startseite am iPhone:** oben, was als Nächstes kommt, dann To-dos und Termine von heute, darunter alle Bereiche als Symbole.
 - **Widgets (PC und iPad):** auf „Home“ auf **⋯** tippen, dann verschieben, entfernen oder unten rechts zwischen Klein, Mittel und Groß wechseln.
 

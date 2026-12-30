@@ -9,7 +9,8 @@ import { sb, isConfigured, getConfig, savedUser } from './lib/supabase.js';
 import { initStore, sync, syncOnOpen, onChange, status, clearStore, isLocked, pendingCount, persistNow } from './lib/store.js';
 import { applyTheme } from './lib/theme.js';
 import { openThemes } from './lib/theme-ui.js';
-import { ICONS, NAV_LABELS, navOrder } from './lib/nav.js';
+import { ICONS, navOrder, navGroups } from './lib/nav.js';
+import { navHTML, toggleGroup, openNavEdit } from './lib/nav-ui.js';
 import { MODULES, preloadModules } from './modules/index.js';
 
 applyTheme();
@@ -85,10 +86,15 @@ function renderShell() {
     <header class="topbar"><a class="tb-back" href="#/mehr" aria-label="Zurück zur Übersicht">${ICONS.back}</a><h1 id="title"></h1><div id="acts"></div></header>
     <main class="content" id="view"></main>
   </div>`;
-  let order = '';
-  const paintNav = () => { const ids = navOrder(); if (order === (order = ids.join())) return; $('.nav').innerHTML = '<span class="nav-pill" aria-hidden="true"></span>' + ids.map(id => `<a href="#/${id}" data-m="${id}">${id === 'heute' ? ICONS.home : ICONS[id]}<span>${id === 'heute' ? 'Home' : esc(NAV_LABELS[id])}</span></a>`).join(''); mark(); };
+  let navNow = '';
+  const slide = new ResizeObserver(() => movePill(true)); // beim Auf- und Zuklappen geht die Markierung genau mit
+  const paintNav = () => { const h = navHTML(); if (navNow === h) return; navNow = h; const n = $('.nav'), y = n.scrollTop; n.innerHTML = h; n.scrollTop = y; slide.disconnect(); $$('.ng-b').forEach(b => slide.observe(b)); mark(); };
+  $('.nav').onclick = e => {
+    const h = e.target.closest('.ng-h'); if (h) { toggleGroup(h.parentElement); navNow = navHTML(); movePill(); }
+    else if (e.target.closest('.ng-o')) openNavEdit();
+  };
   paintNav();
-  new ResizeObserver(movePill).observe($('.nav'));
+  new ResizeObserver(() => movePill()).observe($('.nav'));
   $('#themes').onclick = openThemes;
   $('.tb-back').onclick = goHome;
   $('.home').onclick = e => { goHome(e); if (currentId === 'mehr') window.scrollTo({ top: 0, behavior: reduceMQ.matches ? 'auto' : 'smooth' }); };
@@ -131,10 +137,11 @@ let currentId = null, navToken = 0;
 const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)'), coarseMQ = matchMedia('(pointer: coarse)');
 const mark = () => { $$('[data-m]').forEach(a => { const on = a.dataset.m === currentId; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }); movePill(); };
 /** Die Markierung in der Leiste (PC, iPad) gleitet zum neuen Bereich. Erst wenn sie sitzt, ersetzt sie den Hintergrund des Eintrags. */
-function movePill() {
+function movePill(now = false) {
   const nav = $('.nav'), a = nav?.querySelector('a.on'), p = nav?.querySelector('.nav-pill'); if (!p) return;
-  if (!a || !a.offsetHeight) { p.style.opacity = 0; return; }
-  const first = p.style.opacity !== '1'; if (first) p.style.transition = 'none'; // nicht von irgendwoher hereinfliegen
+  nav.querySelectorAll('.ng').forEach(g => g.classList.toggle('has', g.contains(a))); // zugeklappt zeigt dann der Name, wo man ist
+  if (!a || !a.offsetHeight || a.closest('.shut')) { p.style.opacity = 0; return; }
+  const first = now || p.style.opacity !== '1'; if (first) p.style.transition = 'none'; // nicht von irgendwoher hereinfliegen
   p.style.height = a.offsetHeight + 'px'; p.style.transform = `translateY(${a.offsetTop}px)`; p.style.opacity = 1;
   if (first) { void p.offsetWidth; p.style.transition = ''; }
 }
@@ -193,7 +200,7 @@ function route() {
   // Beim Wischen schiebt das Gerät die Seite selbst. Eine zweite Animation danach sähe wie ein Wackeln aus.
   if (prevId === null || prevId === mod.id || byFinger || sheetOpen || reduceMQ.matches || document.hidden) return;
   const view = $('#view'), title = $('#title');
-  const O = ['mehr', ...navOrder(), 'einstellungen'], dir = O.indexOf(mod.id) >= O.indexOf(prevId) ? 'fwd' : 'back';
+  const O = compactMQ.matches ? ['mehr', ...navOrder(), 'einstellungen'] : ['heute', ...navGroups().flatMap(g => g.ids), 'einstellungen'], dir = O.indexOf(mod.id) >= O.indexOf(prevId) ? 'fwd' : 'back';
   for (const n of [view, title]) { n.classList.remove('pg-in', 'fwd', 'back'); void n.offsetWidth; n.classList.add('pg-in', dir); }
   // Nur auf die eigene Animation hören, nicht auf die von Diagrammen oder Knöpfen in der Seite
   const done = e => { if (e.target !== view) return; view.removeEventListener('animationend', done); view.classList.remove('pg-in', 'fwd', 'back'); };

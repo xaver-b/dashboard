@@ -25,3 +25,17 @@ export const NAV_LABELS = { heute: 'Heute', kalender: 'Kalender', todos: 'To-dos
 const DEFAULT = ['heute', 'kalender', 'todos', 'stundenplan', 'abi', 'finanzen', 'habits', 'zukunft', 'fitness', 'notizen'];
 /** Eigene Reihenfolge (wird abgeglichen); was darin fehlt, kommt hinten dran */
 export function navOrder() { const o = getDoc('nav_order'); return [...new Set([...(Array.isArray(o) ? o : []).filter(id => DEFAULT.includes(id)), ...DEFAULT])]; }
+
+/* ---------- Leiste am PC und iPad: Home fest oben, darunter Gruppen zum Aufklappen ----------
+   Dokument nav_groups = [{ id, name, ids }], wird abgeglichen. Welche Gruppe zu ist, merkt sich jedes Gerät selbst. */
+const SCHOOL = ['stundenplan', 'abi'];
+export const cleanName = s => String(s ?? '').trim().slice(0, 24) || 'Gruppe';
+export function navGroups() {
+  const all = navOrder().filter(id => id !== 'heute'), saved = getDoc('nav_groups'), seen = new Set();
+  if (!Array.isArray(saved) || !saved.length) return [{ id: 'privat', name: 'Privat', ids: all.filter(id => !SCHOOL.includes(id)) }, { id: 'schule', name: 'Schule', ids: all.filter(id => SCHOOL.includes(id)) }];
+  const take = id => all.includes(id) && !seen.has(id) && seen.add(id);
+  const G = saved.filter(g => g?.id).map(g => ({ id: String(g.id), name: cleanName(g.name), ids: (Array.isArray(g.ids) ? g.ids : []).filter(take) }));
+  if (!G.length) return [{ id: 'privat', name: 'Privat', ids: all }];
+  G[0].ids.push(...all.filter(take)); // kein Bereich geht verloren, auch keiner, den es beim Speichern noch nicht gab
+  return G;
+}
