@@ -1,14 +1,14 @@
 // Fitness: reine Planlogik (kein DOM, kein Speicher, keine KI), damit sie sich mit `node --test` prüfen lässt.
 // Alles ist deterministisch: gleicher Zustand -> gleicher Plan. Zustand (gebaut in fitness-data.js):
 //   versions: [{ from, profile, sports }]  Einstellungen, gültig ab diesem Tag (Änderung = neue Version ab heute)
-//   changes:  [{ id, sportId?, date?, sick?, hist: [{ at, … }] }]  Ausfälle einzelner Termine (off), einmalige Termine (data / gone),
+//   changes:  [{ id, sportId?, date?, sick?, skip?, hist: [{ at, … }] }]  Ausfälle einzelner Termine (off), einmalige Termine (data / gone), „keine Zeit“ (skip; on),
 //             Krankheits-Pausen (sick; from, to oder to = null für „bis ich wieder fit bin“)
 //   logs:     { 'JJJJ-MM-TT': Training }  Momentaufnahme eines begonnenen/fertigen Trainings
 //   weights:  [{ date, kg }]    tests: [{ date, push?, pull? }] Bestwerte am Stück    today: 'JJJJ-MM-TT'
 // profile.gk = immer Ganzkörper, gesteuert durch die Bestwerte (fitness-skills.js). Ältere Einstellungen ohne gk rechnen wie früher.
 // Jeder vergangene Tag wird nur mit dem Wissen von damals berechnet (from/at <= Tag), darum ändert sich nichts rückwirkend.
 import { EX, WARM, COOL } from './fitness-exercises.js';
-import { SKILL_EX, NO_GLUTES, FULL, DAY_TYPE, prescribe, strength, needFor, bestOn, levelOf } from './fitness-skills.js';
+import { SKILL_EX, NO_GLUTES, LADDER, FULL, DAY_TYPE, prescribe, strength, needFor, bestOn, levelOf } from './fitness-skills.js';
 
 export const GOALS = { muskeln: 'Muskeln aufbauen', abnehmen: 'Abnehmen', zunehmen: 'Zunehmen', ausdauer: 'Ausdauer', fit: 'Fit bleiben' };
 export const EQUIP = {
@@ -156,6 +156,8 @@ const asOf = (ch, known) => { let r = null; for (const h of ch.hist || []) if (h
 export const sickPeriods = (state, known = state.today) => (state.changes || []).filter(c => c.sick).map(c => ({ id: c.id, h: asOf(c, known) }))
   .filter(x => x.h && !x.h.gone && (!x.h.to || x.h.to >= x.h.from)).map(x => ({ id: x.id, from: x.h.from, to: x.h.to || null })).sort((a, b) => (a.from < b.from ? -1 : 1));
 export const sickOn = (state, day, known = state.today) => sickPeriods(state, known).find(x => x.from <= day && (!x.to || day <= x.to)) || null;
+/** „Ich hatte keine Zeit“ an einem Tag: { sports: ausgefallene Termine } oder null. Das Training rückt auf einen anderen Tag der Woche, wenn es noch passt. */
+export const skipOn = (state, day, known = state.today) => { const c = (state.changes || []).find(x => x.skip && x.date === day), h = c && asOf(c, known); return h && h.on ? h : null; };
 /** Alle Sporttermine eines Tages, soweit am Tag `known` bekannt. Ausgefallene haben off: true. */
 export function sportsOn(state, day, known = state.today) {
   const v = versionFor(state.versions, day < known ? day : known), out = [], wd = weekday(day), sick = !!sickOn(state, day, known);
@@ -163,7 +165,7 @@ export function sportsOn(state, day, known = state.today) {
     const ch = (state.changes || []).find(x => x.sportId === s.id && x.date === day), h = ch && asOf(ch, known);
     out.push({ ...s, off: sick || !!(h && h.off), sick });
   }
-  for (const ch of state.changes || []) if (!ch.sportId && !ch.sick) {
+  for (const ch of state.changes || []) if (!ch.sportId && !ch.sick && !ch.skip) {
     const h = asOf(ch, known);
     if (h && !h.gone && h.data && h.data.date === day) {
       const off = sick && h.at < day; // vorher geplant und dann krank: fällt aus; nachher eingetragen: hat stattgefunden
@@ -211,14 +213,14 @@ function planWeek(state, mon, start, known) {
   if (!v) { memo.set(key, null); return null; }
   const p = v.profile, goals = context(state, v, known).goals, N = clamp(+p.perWeek || 3, 1, 6), logs = state.logs || {};
   const W = Array.from({ length: 7 }, (_, i) => {
-    const day = shiftDay(mon, i), sports = sportsOn(state, day, known).filter(s => !s.off), sick = !!sickOn(state, day, known), log = day <= known ? logs[day] : null;
-    const fixed = log && (log.status === 'fertig' || day === start && !sick) ? log : null; // heute begonnenes Training bleibt stehen
-    return { i, day, sports, sick, fixed, sport: Math.max(0, ...sports.map(s => +s.load || 2)), hard: sports.some(isHard) };
+    const day = shiftDay(mon, i), sports = sportsOn(state, day, known).filter(s => !s.off), sick = !!sickOn(state, day, known), skip = !!skipOn(state, day, known), log = day <= known ? logs[day] : null;
+    const fixed = log && (log.status === 'fertig' || day === start && !sick && !skip) ? log : null; // heute begonnenes Training bleibt stehen
+    return { i, day, sports, sick, skip, fixed, sport: Math.max(0, ...sports.map(s => +s.load || 2)), hard: sports.some(isHard) };
   });
   const fixed = W.filter(d => d.fixed), sportN = W.reduce((a, d) => a + d.sports.filter(counts).length, 0);
   const goal = weekTarget(state, mon, known, N), rest = Math.max(0, goal - fixed.length - sportN);
   const usable = W.filter(d => (p.days || []).includes(d.i) && !d.sports.length);
-  const free = usable.filter(d => d.day >= start && !d.fixed && !d.sick).map(d => d.i);
+  const free = usable.filter(d => d.day >= start && !d.fixed && !d.sick && !d.skip).map(d => d.i);
 
   // Regeln gegen Stapeln
   const maxRun = N <= 4 ? 2 : N === 5 ? 3 : 6, maxLoad = p.gk || +p.level ? 6 : 5;
@@ -301,9 +303,13 @@ function startLoad(ex, loads, c) {
   const kg = [...loads].reverse().find(x => x <= target) ?? loads[0];
   return { kg, heavy: ex.load !== 'band' && kg > target * 1.7, tiny: ex.load !== 'band' && loads[loads.length - 1] < target * 0.4 };
 }
-function pickExercise(pattern, variant, c, used, known, indoor) {
-  const pool = c.p.gk ? [...SKILL_EX, ...EX.filter(x => !NO_GLUTES.has(x.id))] : EX;
-  const base = pool.filter(x => x.p === pattern && (x.mp || 0) <= (c.pull || 0) && !used.has(x.id) && (x.lv || 0) <= c.level && okArea(x, c.areas) && !(x.jump && c.noJump) && !(x.out && indoor)
+const poolOf = p => p.gk ? [...SKILL_EX, ...EX.filter(x => !NO_GLUTES.has(x.id))] : EX;
+export const exerciseName = id => { const x = [...SKILL_EX, ...EX, ...Object.values(LADDER).flat()].find(e => e.id === id); return x ? x.n || x.steps?.[0].n || id : id; };
+/** Übungen, die man nicht mehr vorgeschlagen haben will (profile.no) */
+const banned = (p, id) => (p.no || []).includes(id);
+function pickExercise(pattern, variant, c, used, known, indoor, only) {
+  const pool = poolOf(c.p);
+  const base = pool.filter(x => x.p === pattern && (only ? x.id === only : !banned(c.p, x.id)) && (x.mp || 0) <= (c.pull || 0) && !used.has(x.id) && (x.lv || 0) <= c.level && okArea(x, c.areas) && !(x.jump && c.noJump) && !(x.out && indoor)
     && (x.eq || []).every(k => c.eq.has(k)) && !(x.load === 'lh' && c.age != null && c.age < 14));
   const fits = strict => base.filter(x => {
     if (!x.load) return true;
@@ -331,6 +337,8 @@ function rangeOf(ex, step, c, hiMin) {
   if (u === 'min' && hiMin) r = [Math.min(r[0], hiMin), Math.min(r[1], hiMin)];
   return { lo: r[0], hi: r[1], u };
 }
+/** Ganz geschaffte Sätze: abgehakt und nicht weniger Wiederholungen als vorgegeben. got[i] = eingetragene Zahl, sonst null */
+export const fullSets = e => (e.done || []).filter((d, i) => d && (e.got?.[i] == null || e.got[i] >= e.reps)).length;
 /** Nächste Vorgabe aus dem letzten fertigen Training (entry) und der Rückmeldung. */
 export function progress(ex, entry, { feedback, pain, gentle, gap = 0 }, c, hiMin) {
   const loads = ex.load ? loadsFor(ex.load, c.p) : null, near = kg => [...loads].reverse().find(x => x <= kg) ?? loads[0];
@@ -342,7 +350,8 @@ export function progress(ex, entry, { feedback, pain, gentle, gap = 0 }, c, hiMi
   // Großer Sprung zur nächsten Gewichtsstufe oder gar keine mehr: erst mehr Wiederholungen
   const wide = u === 'wdh' && loads && (!next || ex.load === 'band' || next / kg > 1.25), lim = wide ? Math.min(Math.max(hi, 20), hi + 4) : hi;
   let reps = clamp((entry.reps || lo) - (entry.adj || 0), lo, lim);
-  const done = entry.done || [], total = done.length || entry.sets || 1, ok = done.filter(Boolean).length, ratio = ok / total;
+  const done = entry.done || [], total = done.length || entry.sets || 1, ok = fullSets(entry), ratio = ok / total;
+  if (ok === total && feedback !== 'schwer' && done.every((_, i) => entry.got?.[i] >= entry.reps + 2 * inc)) feedback = 'leicht'; // deutlich mehr geschafft als verlangt
   const out = (dir, why) => ({ step, kg, reps, bonus, tier, dir, why });
   const mid = r => Math.max(r.lo, Math.round((r.lo + r.hi) / 2 / INC[r.u]) * INC[r.u]);
   const down = why => {
@@ -355,7 +364,7 @@ export function progress(ex, entry, { feedback, pain, gentle, gap = 0 }, c, hiMi
     bonus = -1; return out('down', `${why}: ein Satz weniger.`);
   };
   if (gap >= PAUSE_DAYS) return down('Länger nicht gemacht');
-  if (!ok && feedback !== 'schwer') return out('hold', 'Bleibt gleich, weil du die Übung letztes Mal ausgelassen hast.');
+  if (!done.some(Boolean) && feedback !== 'schwer') return out('hold', 'Bleibt gleich, weil du die Übung letztes Mal ausgelassen hast.');
   if (ratio < 1 && (feedback === 'schwer' || ratio < 0.5)) return down(`Letztes Mal ${ok} von ${total} Sätzen geschafft`);
   if (pain) return out('hold', 'Bleibt gleich, weil dir letztes Mal etwas wehgetan hat.');
   if (gentle) return out('hold', 'Bleibt gleich, weil du gerade erst wieder fit bist.');
@@ -387,14 +396,15 @@ function setSec(it) {
   return work * (it.uni ? 2 : 1) + it.rest;
 }
 const itemSec = it => it.sets * setSec(it);
-export const estimateMin = items => Math.round((WARM_SEC + COOL_SEC + items.reduce((a, i) => a + itemSec(i), 0)) / 60);
+export const estimateMin = (items, extra = WARM_SEC + COOL_SEC) => Math.round((extra + items.reduce((a, i) => a + itemSec(i), 0)) / 60);
 
 /** Fertige Trainings vor dem Tag, neueste zuerst */
 const doneBefore = (state, day) => Object.keys(state.logs || {}).filter(d => d < day && state.logs[d].status === 'fertig').sort().reverse().map(d => ({ ...state.logs[d], date: d }));
 
-function buildTraining(state, c, slot) {
+/** o.short = Kurzversion mit 15 Minuten, o.swap = { items, i }: liefert statt des Trainings die Übungen, gegen die man items[i] tauschen kann */
+function buildTraining(state, c, slot, o = {}) {
   const { day, p } = c, logs = doneBefore(state, day), known = day < state.today ? day : state.today, notes = [...c.notes];
-  const dur = clamp(+p.dur || 30, 15, 120), budget = dur * 60 * 1.05;
+  const dur = o.short ? 15 : clamp(+p.dur || 30, 15, 120), extra = o.short ? 180 : WARM_SEC + COOL_SEC, budget = dur * 60 * 1.05;
   const last = key => { for (const l of logs) { const e = (l.items || []).find(x => x.key === key); if (e) return { e, l }; } return null; };
   // Sport gestern/morgen: Beine schonen, keine Sprünge
   const near = [[-1, 'Gestern war'], [1, 'Morgen ist']].map(([o, w]) => { const s = sportsOn(state, shiftDay(day, o), known).find(x => !x.off && isHard(x)); return s && `${w} ${s.name}`; }).filter(Boolean);
@@ -413,9 +423,9 @@ function buildTraining(state, c, slot) {
   const S = p.gk ? strength(state.tests, [...logs].reverse(), day, needFor(p.perWeek), diffDays, bests(state, p, day)) : null;
   if (S && S.push.date && diffDays(S.push.date < S.pull.date ? S.push.date : S.pull.date, day) >= 28) notes.push('Dein letzter Test ist über 4 Wochen her. Trag unter „Veränderungen“ neue Bestwerte ein, dann passt der Plan wieder genau.');
   const cc = { ...c, pull: S ? S.pull.now : 0, noJump: c.noJump || near.length > 0 || gentle, cardio: gentle ? Math.min(c.cardio, -5) : c.cardio }, used = new Set(), items = [];
-  const make = (pattern, variant, { fin = false, hiMin } = {}) => {
+  const make = (pattern, variant, { fin = false, hiMin, only } = {}) => {
     const keyOf = id => fin ? id + ':fin' : id;
-    const ex = pickExercise(pattern, variant, cc, used, id => last(keyOf(id)), fin); if (!ex) return null;
+    const ex = pickExercise(pattern, variant, cc, used, id => last(keyOf(id)), fin, only); if (!ex) return null;
     used.add(ex.id);
     const L = last(keyOf(ex.id)); let st;
     if (L) {
@@ -436,29 +446,39 @@ function buildTraining(state, c, slot) {
       ...(S ? { stage: S.stage } : {}), step: st.step, tier: st.tier, bonus: st.bonus, adj: reps - st.reps, rest: Math.round((REST[pattern] ?? 60) * (st.tier >= 4 ? 0.65 : 1)), dir: st.dir, why: st.why, cut };
   };
   /** Liegestütze, Klimmzüge, Überkopf, Dips: Vorgabe direkt aus dem Bestwert */
-  const makeMax = (kind, type) => {
+  const makeMax = (kind, type, only) => {
     const base = kind === 'pull' ? S.pull : S.push, q = kind === 'pull' && !c.eq.has('klimm') ? null
-      : prescribe(kind, c.age != null && c.age < 16 && type === 'S' ? 'M' : type, base.now * (gentle ? 0.8 : 1), x => !used.has(x.id) && okArea(x, c.areas) && (!x.hs || (last('g_hs')?.e.step || 0) >= 3) && (x.eq || []).every(k => c.eq.has(k)));
+      : prescribe(kind, c.age != null && c.age < 16 && type === 'S' ? 'M' : type, base.now * (gentle ? 0.8 : 1), x => !used.has(x.id) && (only ? x.id === only : !banned(p, x.id)) && okArea(x, c.areas) && (!x.hs || (last('g_hs')?.e.step || 0) >= 3) && (x.eq || []).every(k => c.eq.has(k)));
+    if (!q && only) return null;
     if (!q) return kind === 'dips' ? null : make({ push: 'druckH', pull: 'zugV', kopf: 'druckV' }[kind], 0);
     used.add(q.id);
     const L = last(q.id), name = kind === 'pull' ? 'Klimmzüge' : 'Liegestütze'; let { reps, sets } = q, dir = '', why = base.date ? `Berechnet aus deinem Bestwert: ${base.best} ${name} am Stück.` : '';
     if (L && L.l.date >= base.date) {
-      const n = (L.e.done || []).length || 1, ok = (L.e.done || []).filter(Boolean).length, hard = L.l.feedback === 'schwer'; why = '';
-      if (ok && ok < n && (hard || ok / n < 0.5)) { const r = Math.min(reps, Math.max(1, Math.floor(L.e.reps * 0.85))); if (r >= L.e.reps) sets = Math.max(2, L.e.sets - 1); reps = r; dir = 'down'; why = `Letztes Mal ${ok} von ${n} Sätzen geschafft: etwas weniger.`; }
+      const n = (L.e.done || []).length || 1, ok = fullSets(L.e), hard = L.l.feedback === 'schwer'; why = '';
+      if ((L.e.done || []).some(Boolean) && ok < n && (hard || ok / n < 0.5)) { const r = Math.min(reps, Math.max(1, Math.floor(L.e.reps * 0.85))); if (r >= L.e.reps) sets = Math.max(2, L.e.sets - 1); reps = r; dir = 'down'; why = `Letztes Mal ${ok} von ${n} Sätzen geschafft: etwas weniger.`; }
       else if (ok < n || hard || L.l.pain) { if (reps >= L.e.reps) { reps = L.e.reps; sets = Math.min(sets, Math.max(2, L.e.sets)); } dir = 'hold'; why = L.l.pain ? 'Bleibt gleich, weil dir letztes Mal etwas wehgetan hat.' : hard ? 'Bleibt gleich, weil es letztes Mal schwer war.' : 'Bleibt gleich, bis du alle Sätze schaffst.'; }
       else { reps = Math.min(reps, L.e.reps + (kind === 'push' ? 2 : 1)); if (S.stage > (L.e.stage ?? -99) && reps * sets > L.e.reps * L.e.sets) { dir = 'up'; why = 'Etwas mehr als letztes Mal, weil du deine Krafttrainings gemacht hast.'; } }
     }
-    if (less) sets = Math.min(sets, 2);
+    if (less || o.short) sets = Math.min(sets, 2);
     return { key: q.id, id: q.id, p: kind, name: q.n, hint: q.h, tempo: '', sets, reps, unit: 'wdh', uni: !!q.uni, kg: null, load: '', per: '', stage: S.stage, step: 0, tier: 0, bonus: 0, adj: 0, rest: q.rest, dir, why, cut: !!less, fix: true };
   };
-  const total = () => WARM_SEC + COOL_SEC + items.reduce((a, i) => a + itemSec(i), 0);
+  if (o.swap) {
+    const cur = o.swap.items, old = cur[o.swap.i], out = [], add = it => { if (it) out.push({ ...it, p: old.p, sets: old.sets, done: Array(old.sets).fill(false) }); };
+    for (const it of cur) used.add(it.id);
+    const type = (FULL[slot.variant % FULL.length].split(' ').map(x => x.split(':')).find(x => x[0] === old.p) || [])[1];
+    if (S && LADDER[old.p]) for (const x of LADDER[old.p]) { let it = null; for (const t of [type, 'M', 'V', 'S']) if (!it && DAY_TYPE[t]) it = makeMax(old.p, t, x.id); add(it); }
+    const pat = { push: 'druckH', dips: 'druckH', pull: 'zugV', kopf: 'druckV' }[old.p] || old.p, fin = /:fin$/.test(old.key);
+    for (const x of poolOf(p)) if (x.p === pat) add(make(pat, 0, { only: x.id, fin, ...(old.unit === 'min' ? { hiMin: old.reps } : {}) }));
+    return out;
+  }
+  const total = () => extra + items.reduce((a, i) => a + itemSec(i), 0);
 
   // Ausdauer-Abschluss bei passendem Ziel
   let finisher = null;
   if (['GK', 'OK', 'UK'].includes(slot.kind) && isCardioGoal(c.goals) && cc.cardio >= 0 && dur >= (S ? 60 : 30)) finisher = make('cardio', 0, { fin: true, hiMin: dur >= 45 ? 8 : 5 });
-  const hand = S ? make('skill', 0) : null; if (hand) hand.sets = hand.cut || dur < 30 ? 2 : 3;
+  const hand = S && !o.short ? make('skill', 0) : null; if (hand) hand.sets = hand.cut || dur < 30 ? 2 : 3;
   const room = budget - (finisher ? itemSec(finisher) : 0) - (hand ? itemSec(hand) : 0), list = (S ? FULL[slot.variant % FULL.length].split(' ') : SLOTS[slot.kind][slot.variant % SLOTS[slot.kind].length].split(' ')).map(s => s.split(':'));
-  const most = !S ? 99 : dur < 40 ? 5 : dur < 55 ? 7 : 10; // lieber weniger Übungen mit genug Sätzen
+  const most = o.short ? 4 : !S ? 99 : dur < 40 ? 5 : dur < 55 ? 7 : 10; // lieber weniger Übungen mit genug Sätzen
   for (const [pat, variant] of list) {
     if (items.length >= most) break;
     const it = DAY_TYPE[variant] ? makeMax(pat, variant) : make(pat, +variant, pat === 'cardio' ? { hiMin: clamp(Math.round((dur - 8) * 0.6), 5, 30) } : {}); if (!it) continue;
@@ -472,20 +492,20 @@ function buildTraining(state, c, slot) {
   }
   // Rest der Zeit: zusätzliche Sätze (3, Fortgeschrittene 4; eine Stufe „Satz mehr“ kommt oben drauf)
   const force = items.filter(i => i.p !== 'cardio' && i.p !== 'mob' && !i.fix);
-  for (let round = 0; round < 2; round++) for (const it of force) {
+  for (let round = o.short ? 2 : 0; round < 2; round++) for (const it of force) {
     if (it.cut || it.sets >= (c.level === 2 ? 4 : 3) + (it.tier ? 1 : 0)) continue;
     if (total() + setSec(it) <= room) it.sets++;
   }
-  if (c.vol) for (const it of force.filter(i => i.p !== 'core' && !i.cut).slice(0, 2)) it.sets = Math.min(5, it.sets + 1);
+  if (c.vol && !o.short) for (const it of force.filter(i => i.p !== 'core' && !i.cut).slice(0, 2)) it.sets = Math.min(5, it.sets + 1);
   if (finisher) items.push(finisher);
   if (hand) items.push(hand);
   if (S && items[1] && items[0].fix && items[1].fix) { items[0].pair = items[1].name; items[1].pair = items[0].name; } // abwechselnd: spart Pausen
   for (const it of items) it.done = Array(it.sets).fill(false);
   const names = (src, n) => src.filter(x => okArea(x, c.areas)).slice(0, n).map(x => x.n);
-  const warm = names(WARM, S ? 3 : 4), first = items.find(i => i.load && i.load !== 'band' && i.unit === 'wdh');
+  const warm = names(WARM, o.short ? 1 : S ? 3 : 4), first = items.find(i => i.load && i.load !== 'band' && i.unit === 'wdh');
   if (S) { if (!c.areas.has('handgelenk')) warm.push('1 Minute Handgelenke kreisen und vorsichtig dehnen'); if (items[0] && items[0].fix) warm.push(`2 bis 3 lockere Wiederholungen „${items[0].name}“ oder eine leichtere Form davon`); }
   else if (first) warm.push(loadsFor(first.load, p)[0] < first.kg ? `Ein leichter Satz „${first.name}“ zum Eingewöhnen` : `„${first.name}“ ein paar Mal ohne Gewicht zum Eingewöhnen`);
-  return { kind: slot.kind, variant: slot.variant, title: slot.title, ...(S ? { gk: true } : {}), time: p.time || '17:00', dur, est: estimateMin(items), warm, cool: names(COOL, 4), items, notes };
+  return { kind: slot.kind, variant: slot.variant, title: slot.title, ...(S ? { gk: true } : {}), time: p.time || '17:00', dur, est: estimateMin(items, extra), ...(o.short ? { short: true } : {}), warm, cool: names(COOL, o.short ? 1 : 4), items, notes };
 }
 
 /** Trainingsstand für die Anzeige: { stage, need, open, push, pull }, null ohne Ganzkörper-Plan */
@@ -499,25 +519,60 @@ export function standing(state, day = state.today) {
 /** Nur Termin-Daten eines Tages (für Kalender/Woche, ohne Übungen). */
 export function daySlot(state, day) {
   const sports = sportsOn(state, day), sick = !!sickOn(state, day), log = (state.logs || {})[day];
-  if (log && (log.status === 'fertig' || !sick)) return { day, sports, sick, training: { kind: log.kind, variant: log.variant, title: log.title, time: log.time, dur: log.dur, log: true } };
+  if (log && (log.status === 'fertig' || !sick && !skipOn(state, day))) return { day, sports, sick, training: { kind: log.kind, variant: log.variant, title: log.title, time: log.time, dur: log.dur, log: true } };
   const plan = planFor(state, day), slot = plan && plan.days[weekday(day)];
-  if (!slot || sick || sports.some(s => !s.off)) return { day, sports, sick, training: null }; // nachträglich eingetragener Sport ersetzt ein verpasstes Training
+  if (!slot || sick || skipOn(state, day) || sports.some(s => !s.off)) return { day, sports, sick, training: null }; // nachträglich eingetragener Sport ersetzt ein verpasstes Training
   const p = versionFor(state.versions, day < state.today ? day : state.today).profile;
   return { day, sports, sick, training: { ...slot, time: p.time || '17:00', dur: clamp(+p.dur || 30, 15, 120) } };
 }
 /** Vollständiger Plan eines Tages. Begonnene/fertige Trainings kommen immer aus der Momentaufnahme. */
-export function dayPlan(state, day) {
+export function dayPlan(state, day, o) {
   const s = daySlot(state, day), log = (state.logs || {})[day];
   if (!s.training) return s;
   if (log) return { ...s, training: { ...log, log: true } };
   const v = versionFor(state.versions, day < state.today ? day : state.today);
-  return { ...s, training: buildTraining(state, context(state, v, day), s.training) };
+  return { ...s, training: buildTraining(state, context(state, v, day), s.training, o) };
 }
-/** krank | fertig | angefangen | verpasst | heute | geplant | sport | frei */
+/** Womit lässt sich Übung i des Trainings t an diesem Tag tauschen? */
+export function swapsFor(state, day, t, i) {
+  const v = versionFor(state.versions, day < state.today ? day : state.today);
+  return v && t.items[i] ? buildTraining(state, context(state, v, day), t, { short: t.short, swap: { items: t.items, i } }) : [];
+}
+export function swapItem(log, i, it) {
+  const old = log.items[i]; if (old.pair) { it.pair = old.pair; const o = log.items.find(x => x.name === old.pair && x.pair === old.name); if (o) o.pair = it.name; }
+  log.items[i] = it;
+}
+/** Frühere Leistung bei einer Übung: last = Sätze vom letzten Mal, top = Bestes bisher (erst Gewicht, dann Wiederholungen) */
+const repsDone = e => (e.done || []).map((d, i) => d ? e.got?.[i] ?? e.reps : null).filter(x => x != null);
+const better = (a, b) => (a.kg || 0) !== (b.kg || 0) ? (a.kg || 0) > (b.kg || 0) : a.reps > b.reps;
+export function pastOf(state, day, id) {
+  let last = null, top = null;
+  for (const l of doneBefore(state, day)) for (const e of l.items || []) if (e.id === id) {
+    const sets = repsDone(e); if (!sets.length) continue;
+    const x = { date: l.date, kg: e.kg, sets, reps: Math.max(...sets) }; last ||= x; if (!top || better(x, top)) top = x;
+  }
+  return { last, top };
+}
+/** Übungen, bei denen das Training besser war als alles davor: [{ name, kg, reps, unit, was }] */
+export const recordsOf = (state, day, log) => (log.items || []).flatMap(e => {
+  const sets = repsDone(e), top = sets.length && pastOf(state, day, e.id).top; if (!top) return [];
+  const now = { kg: e.kg, reps: Math.max(...sets) }; return better(now, top) ? [{ name: e.name, load: e.load, unit: e.unit, ...now, was: top }] : [];
+});
+/** Mehr normale Liegestütze oder Klimmzüge am Stück geschafft als der eingetragene Bestwert: { push?, pull? } */
+export function newBests(state, day, log) {
+  const out = {};
+  for (const k of ['push', 'pull']) {
+    const plain = LADDER[k].filter(x => !x.a && x.f === 1).map(x => x.id), b = bestOn(state.tests, k, day);
+    for (const e of log.items || []) if (plain.includes(e.id)) for (const [i, d] of (e.done || []).entries()) if (d && e.got?.[i] > Math.max(b ? b.n : 0, out[k] || 0)) out[k] = e.got[i];
+  }
+  return out;
+}
+/** krank | zeit (keine Zeit) | fertig | angefangen | verpasst | heute | geplant | sport | frei */
 export function dayStatus(state, day) {
   const s = daySlot(state, day), log = (state.logs || {})[day];
   if (log && log.status === 'fertig') return 'fertig';
   if (s.sick) return 'krank';
+  if (skipOn(state, day)) return 'zeit';
   if (log) return 'angefangen';
   if (s.training) return day < state.today ? 'verpasst' : day === state.today ? 'heute' : 'geplant';
   return s.sports.some(x => !x.off) ? 'sport' : 'frei';

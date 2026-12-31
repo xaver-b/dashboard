@@ -131,6 +131,7 @@ export function strength(tests, logs, day, need, diff, fallback) {
   for (const l of logs) {
     if (!l.gk) continue;
     pause(l.date); prev = l.date;
+    if (l.short) continue; // Kurzversion: hält den Stand, macht den Plan aber nicht schwerer
     const sets = (l.items || []).flatMap(i => i.done || []), ratio = sets.length ? sets.filter(Boolean).length / sets.length : 0;
     run = run.filter(r => diff(r.date, l.date) < WINDOW);
     if (ratio >= 0.75 && !l.pain) { run.push(l); fails = 0; }

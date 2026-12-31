@@ -195,6 +195,13 @@ Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `su
 - **Startseite am iPhone:** oben, was als Nächstes kommt, dann To-dos und Termine von heute, darunter alle Bereiche als Symbole.
 - **Widgets (PC und iPad):** auf „Home“ auf **⋯** tippen, dann verschieben, entfernen oder unten rechts zwischen Klein, Mittel und Groß wechseln.
 
+## Training
+
+- **Training starten:** zeigt immer nur eine Übung. Mit − und + trägst du ein, wie viele du wirklich geschafft hast, dann **Satz geschafft**. Die Pause läuft von selbst.
+- **Nur 15 Minuten Zeit:** macht daraus eine kurze Fassung. Sie zählt für die Woche, macht den Plan aber nicht schwerer.
+- **Tauschen:** solange noch kein Satz abgehakt ist. Auf Wunsch kommt die Übung nie wieder; zurückholen unter Fitness → Einstellungen.
+- **Ich war heute krank / keine Zeit / was anderes gemacht:** Der Plan passt sich an. Bei „keine Zeit“ rückt das Training auf einen anderen Tag, wenn es in die Woche passt.
+
 ## Traumlebenslauf (Zukunft)
 
 Unter **Zukunft → Lebenslauf** ist ein freies Textfeld. Es speichert beim Schreiben von selbst und wird wie der Rest von Zukunft verschlüsselt abgeglichen.

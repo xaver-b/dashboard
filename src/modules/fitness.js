@@ -3,15 +3,19 @@
 import { esc, ls, today, fmtDate, WD } from '../lib/util.js';
 import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { onChange } from '../lib/store.js';
-import { FEEDBACK, dayPlan, daySlot, dayStatus, nextTraining, weekInfo, targetText, loadText, loadsFor, versionFor, sickPeriods, mondayOf, shiftDay, diffDays, standing } from '../lib/fitness.js';
-import { fitState, saveLog, removeLog, saveWeight, removeWeight, saveBest, removeBest, saveVersion, currentVersion, endSick, removeSick } from '../lib/fitness-data.js';
+import { FEEDBACK, dayPlan, daySlot, dayStatus, nextTraining, weekInfo, targetText, loadText, loadsFor, versionFor, sickPeriods, mondayOf, shiftDay, diffDays, standing, skipOn, swapsFor, swapItem, pastOf, recordsOf, newBests } from '../lib/fitness.js';
+import { ICONS } from '../lib/nav.js';
+import { fitState, saveLog, removeLog, saveWeight, removeWeight, saveBest, removeBest, saveVersion, currentVersion, endSick, removeSick, setSkip } from '../lib/fitness-data.js';
 import { setupView, onceSheet, occurrenceSheet, sickSheet, num, bestFields, readBest } from './fitness-setup.js';
-import { timerOn, setTimer, startRest, startHold, stopTimer, leaveTimer } from './fitness-timer.js';
+import { timerOn, setTimer, startRest, stopTimer, leaveTimer } from './fitness-timer.js';
+import { openPlayer, closePlayer, recordText } from './fitness-player.js';
 import './zukunft.css'; // Fortschrittsbalken
 import './fitness.css';
 
-const TABS = [['heute', 'Heute'], ['woche', 'Woche'], ['werte', 'Veränderungen'], ['plan', '⚙']];
-const STATUS = { fertig: ['Geschafft', 'good'], angefangen: ['Angefangen', 'warn'], verpasst: ['Verpasst', ''], heute: ['Heute', 'accent'], geplant: ['Geplant', ''], krank: ['Pause', 'warn'] };
+const TABS = [['heute', 'Heute'], ['woche', 'Woche'], ['werte', 'Veränderungen'], ['plan', ICONS.einstellungen]];
+const STATUS = { fertig: ['Geschafft', 'good'], angefangen: ['Angefangen', 'warn'], verpasst: ['Verpasst', ''], heute: ['Heute', 'accent'], geplant: ['Geplant', ''], krank: ['Pause', 'warn'], zeit: ['Keine Zeit', ''] };
+const svg = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const Q = { sick: svg('<path d="M10 4.5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 9v8"/>'), fit: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), time: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>'), other: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6 6c3.5 3.5 3.5 8.5 0 12M18 6c-3.5 3.5-3.5 8.5 0 12"/>') };
 const longDay = day => fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** Was unter „Veränderungen“ eingetragen wird: Feld, Titel, Einheit, erlaubter Bereich */
@@ -37,43 +41,46 @@ export default {
     const thisWeekOn = d => d >= mondayOf(today());
 
     /* ---------- Heute ---------- */
-    const quick = sick => `<div class="ft-quick">
-      <button data-once="done"><span aria-hidden="true">✓</span>Ich habe schon Sport gemacht</button>
-      <button data-once="plan"><span aria-hidden="true">+</span>Ich mache anderen Sport</button>
-      ${sick ? '<button data-fit class="on"><span aria-hidden="true">☀</span>Ich bin wieder fit</button>' : '<button data-sick><span aria-hidden="true">☂</span>Mir geht es nicht gut</button>'}</div>`;
+    /** Was heute anders war: krank, keine Zeit, etwas anderes gemacht */
+    const quick = (p, st, skip) => {
+      const plan = p.training || p.sports.some(x => !x.off), b = (attr, icon, text, on) => `<button ${attr}${on ? ' class="on"' : ''}>${icon}${text}</button>`;
+      return `<div class="ft-quick">${p.sick ? b('data-fit', Q.fit, 'Ich bin wieder fit', true) : st === 'fertig' ? '' : b('data-sick', Q.sick, 'Ich war heute krank')}${p.sick || st === 'fertig' || !(plan || skip) ? '' : b('data-skip', Q.time, skip ? 'Ich habe doch Zeit' : 'Ich hatte heute keine Zeit', skip)}${b('data-once="done"', Q.other, 'Ich habe was anderes gemacht')}</div>`;
+    };
     const sportCard = (s, d) => `<div class="card ft-sport ${s.off ? 'off' : ''}"><div><b>${esc(s.name)}</b><span class="small">${s.off ? (s.sick ? 'Fällt aus, du machst Pause' : 'Fällt aus') : `${esc(s.time)} Uhr · ${esc(s.dur)} Min.`}</span></div>
       ${s.sick || !thisWeekOn(d) ? '' : `<button class="btn ghost small" data-sport="${esc(s.id)}" data-day="${d}">${s.once ? 'Bearbeiten' : s.off ? 'Findet doch statt' : 'Fällt aus'}</button>`}</div>`;
     const done = t => t.items.reduce((a, i) => a + i.done.filter(Boolean).length, 0);
     const all = t => t.items.reduce((a, i) => a + i.done.length, 0);
 
-    function exercise(it, i, edit, prof, live) {
-      const L = it.load ? loadsFor(it.load, prof) : [], k = L.indexOf(it.kg), move = edit && L.length > 1;
+    const open = new Set(); // aufgeklappte Übungen
+    function exercise(it, i, d, edit, prof, live) {
+      const L = it.load ? loadsFor(it.load, prof) : [], k = L.indexOf(it.kg), move = edit && L.length > 1, n = it.done.filter(Boolean).length, full = n === it.done.length, on = open.has(i);
       const btn = (n, sign, label) => `<button class="icon-btn" data-kg="${i}" data-to="${L[n] ?? ''}" ${L[n] == null ? 'disabled' : ''} aria-label="${label}">${sign}</button>`;
-      return `<div class="ft-ex ${it.done.every(Boolean) ? 'done' : ''}"><div class="ft-ex-h"><b>${esc(it.name)}</b><span class="ft-target num">${esc(targetText(it))}</span></div>
-        ${it.load ? `<div class="ft-load">${move ? btn(k - 1, '−', 'Weniger Gewicht') : ''}<span class="num">${esc(loadText(it.load, it.kg))}${it.per ? ' ' + esc(it.per) : ''}</span>${move ? btn(k + 1, '+', 'Mehr Gewicht') : ''}</div>` : ''}
-        <p class="small">${esc(it.hint)}${it.tempo ? ` <b>Tempo: ${esc(it.tempo)}</b>` : ''}${it.sets > 1 ? ` Pause: ${it.rest} Sek.` : ''}${it.pair ? ` Im Wechsel mit „${esc(it.pair)}“.` : ''}</p>
+      const past = on ? pastOf(fitState(), d, it.id) : null;
+      return `<div class="ft-ex ${full ? 'done' : ''}"><button class="ft-ex-h" data-open="${i}" aria-expanded="${on}"><span class="ft-ex-c num">${full ? '✓' : n ? `${n}/${it.done.length}` : i + 1}</span><b>${esc(it.name)}</b><span class="ft-target num">${esc(targetText(it))}</span></button>
+        ${on ? `<div class="ft-ex-b">${it.load ? `<div class="ft-load">${move ? btn(k - 1, '−', 'Weniger Gewicht') : ''}<span class="num">${esc(loadText(it.load, it.kg))}${it.per ? ' ' + esc(it.per) : ''}</span>${move ? btn(k + 1, '+', 'Mehr Gewicht') : ''}</div>` : ''}
+        <p class="small">${esc(it.hint)}${it.tempo ? ` <b>Tempo: ${esc(it.tempo)}</b>` : ''}</p>
+        ${past.last ? `<p class="small num">Letztes Mal ${past.last.sets.join(', ')}${past.top.reps > past.last.reps ? `, Rekord ${past.top.reps}` : ''}</p>` : ''}
         ${it.why ? `<p class="ft-why ${esc(it.dir)}">${it.dir === 'up' ? '↑ ' : it.dir === 'down' ? '↓ ' : it.dir === 'hold' ? '= ' : ''}${esc(it.why)}</p>` : ''}
-        <div class="ft-sets">${it.done.map((x, n) => `<button class="ft-set num ${x ? 'on' : ''}" data-set="${i}:${n}" ${edit ? '' : 'disabled'} aria-pressed="${x}" aria-label="${esc(it.name)}, Satz ${n + 1}">${x ? '✓' : n + 1}</button>`).join('')}${live && it.unit !== 'wdh' && !it.done.every(Boolean) ? `<button class="btn ghost small ft-hold" data-hold="${i}">▶ ${it.reps} ${it.unit === 'sec' ? 'Sek.' : 'Min.'} starten</button>` : ''}</div></div>`;
+        <div class="ft-sets">${it.done.map((x, n) => `<button class="ft-set num ${x ? 'on' : ''}" data-set="${i}:${n}" ${edit ? '' : 'disabled'} aria-pressed="${x}" aria-label="${esc(it.name)}, Satz ${n + 1}">${x ? it.got?.[n] ?? '✓' : n + 1}</button>`).join('')}${edit && live && !n ? `<button class="btn ghost small ft-hold" data-swap="${i}">Tauschen</button>` : ''}</div></div>` : ''}</div>`;
     }
     function trainingCard(t, d) {
-      const n = done(t), m = all(t), fertig = t.status === 'fertig', edit = canEdit(d) && !fertig, prof = versionFor(fitState().versions, d < today() ? d : today())?.profile || {};
+      const n = done(t), m = all(t), fertig = t.status === 'fertig', edit = canEdit(d) && !fertig, now = edit && d === today(), s = fitState(), prof = versionFor(s.versions, d < today() ? d : today())?.profile || {}, rec = fertig ? recordsOf(s, d, t) : [];
       const li = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-      return `<div class="card ft-train"><div class="ft-hero"><div><span class="small">${esc(t.time)} Uhr · etwa ${t.est} Min.</span><h2>${esc(t.title)}</h2></div><b class="num ft-count">${n}<small> / ${m}</small></b></div>
-        <div class="zk-bar"><i style="width:${m ? n / m * 100 : 0}%"></i></div>
+      return `<div class="card ft-train"><div class="ft-hero"><div><span class="small">${esc(t.time)} Uhr · etwa ${t.est} Min.</span><h2>${esc(t.title)}${t.short ? ', kurz' : ''}</h2></div>${n || fertig ? `<b class="num ft-count">${n}<small> / ${m}</small></b>` : ''}</div>
+        ${n ? `<div class="zk-bar"><i style="width:${m ? n / m * 100 : 0}%"></i></div>` : ''}
         ${fertig ? `<p class="ft-done"><b>Training geschafft</b>${t.feedback ? ` · ${esc(FEEDBACK[t.feedback] || '')}` : ''}${canEdit(d) ? ' <button class="link" data-reopen>Ändern</button>' : ''}</p>` : ''}
+        ${rec.length ? `<div class="ft-notes"><p><b>Neuer Rekord</b></p>${rec.map(r => `<p class="num">${esc(recordText(r))}</p>`).join('')}</div>` : ''}
+        ${now && t.items.length ? `<button class="btn block ft-start" data-start>${n ? 'Weiter trainieren' : 'Training starten'}</button>${n ? '' : `<button class="btn ghost block ft-short" data-short>${t.short ? 'Doch das ganze Training' : 'Nur 15 Minuten Zeit'}</button>`}` : ''}
         ${(t.notes || []).length && !fertig ? `<div class="ft-notes">${t.notes.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
-        ${(t.warm || []).length ? `<details ${fertig || n ? '' : 'open'}><summary>Aufwärmen, 5 Minuten</summary>${li(t.warm)}</details>` : ''}
-        <div class="ft-exs">${t.items.map((it, i) => exercise(it, i, edit, prof, edit && d === today())).join('') || empty('Keine passende Übung gefunden', 'Prüf dein Equipment und deine Beschwerden in den Einstellungen.')}</div>
-        ${(t.cool || []).length ? `<details><summary>Zum Schluss, 3 Minuten</summary>${li(t.cool)}</details>` : ''}
-        ${edit ? '<button class="btn block" data-finish>Training abschließen</button>' : d > today() ? '<p class="small">Vorschau. Abhaken geht erst an diesem Tag.</p>' : ''}
-        ${edit && d === today() ? `<button class="link ft-timer-sw" data-timer>Pausen-Uhr ist ${timerOn() ? 'an' : 'aus'}</button>` : ''}
-        <p class="small ft-safe">Hör 1 bis 2 Wiederholungen auf, bevor nichts mehr geht. Bei Schmerzen, Schwindel oder Atemnot sofort aufhören.</p></div>`;
+        <div class="ft-exs">${t.items.map((it, i) => exercise(it, i, d, edit, prof, d === today())).join('') || empty('Keine passende Übung gefunden', 'Prüf dein Equipment und deine Beschwerden in den Einstellungen.')}</div>
+        ${edit && n ? '<button class="btn ghost block" data-finish>Training abschließen</button>' : d > today() ? '<p class="small">Vorschau. Abhaken geht erst an diesem Tag.</p>' : ''}
+        ${(t.warm || []).length && !fertig ? `<details><summary>Aufwärmen und Ausklang</summary>${li([...t.warm, ...(t.cool || [])])}<p class="small ft-safe">Hör 1 bis 2 Wiederholungen auf, bevor nichts mehr geht. Bei Schmerzen, Schwindel oder Atemnot sofort aufhören.</p>${now ? `<button class="link ft-timer-sw" data-timer>Pausen-Uhr ist ${timerOn() ? 'an' : 'aus'}</button>` : ''}</details>` : ''}</div>`;
     }
     function paintDay() {
-      const s = fitState(), d = cur(), p = dayPlan(s, d), n = nextTraining(s), st = dayStatus(s, d), sickNow = daySlot(s, today()).sick;
+      const s = fitState(), d = cur(), p = dayPlan(s, d), n = nextTraining(s), st = dayStatus(s, d), skip = !p.sick && !!skipOn(s, d);
       const nextLine = n ? `<button class="btn ghost" data-go="${n.day}">Nächstes: ${esc(n.training.title)}, ${esc(n.day === today() ? 'heute' : fmtDate(n.day, { weekday: 'long' }))}</button>` : '';
-      const none = p.sick ? ['Pause', 'Ruh dich aus. Danach geht es sanft wieder los, und du musst nichts nachholen.'] : p.sports.some(x => !x.off) ? ['Heute reicht dein Sport', 'Kein zusätzliches Training an diesem Tag.'] : ['Pausentag', 'Pausen gehören dazu. Deine Muskeln erholen sich.'];
-      return `${day ? `<div class="ft-dayhead"><button class="btn ghost small" data-go="">‹ Heute</button><b>${esc(longDay(d))}</b>${STATUS[st] ? `<span class="chip ${STATUS[st][1]}">${STATUS[st][0]}</span>` : ''}</div>` : quick(sickNow)}
+      const none = skip && !p.training ? ['Heute keine Zeit', 'Kein Problem. Das Training rückt auf einen anderen Tag, wenn es diese Woche noch passt.'] : p.sick ? ['Pause', 'Ruh dich aus. Danach geht es sanft wieder los, und du musst nichts nachholen.'] : p.sports.some(x => !x.off) ? ['Heute reicht dein Sport', 'Kein zusätzliches Training an diesem Tag.'] : ['Pausentag', 'Pausen gehören dazu. Deine Muskeln erholen sich.'];
+      return `${day ? `<div class="ft-dayhead"><button class="btn ghost small" data-go="">‹ Heute</button><b>${esc(longDay(d))}</b>${STATUS[st] ? `<span class="chip ${STATUS[st][1]}">${STATUS[st][0]}</span>` : ''}</div>` : quick(p, st, skip)}
         ${day || currentVersion().profile.gk ? '' : `<form class="card ft-new" data-best novalidate><h2>Neuer Plan nach deinem Können</h2><p class="muted">Trag ein, was du gerade am Stück schaffst. Daraus entsteht dein Ganzkörper-Plan mit Calisthenics und Handstand.</p>${bestFields()}<button class="btn block">Plan erstellen</button></form>`}
         ${p.sports.map(x => sportCard(x, d)).join('')}
         ${p.training ? trainingCard(p.training, d) : `<div class="card ft-rest"><h2>${none[0]}</h2><p class="muted">${none[1]}</p>${p.sick ? '' : nextLine}</div>`}`;
@@ -154,7 +161,7 @@ export default {
     /** Satz abhaken; danach läuft die Pause, solange noch etwas offen ist */
     function tick(d, i, n) {
       let on = false;
-      editLog(d, log => { on = log.items[i].done[n] = !log.items[i].done[n]; });
+      editLog(d, log => { on = log.items[i].done[n] = !log.items[i].done[n]; if (log.items[i].got) log.items[i].got[n] = null; });
       if (d !== today() || !timerOn()) return;
       const t = dayPlan(fitState(), d).training, it = t?.items[i];
       if (!on || !it || done(t) === all(t)) return stopTimer();
@@ -170,9 +177,27 @@ export default {
         <div class="btn-row">${Object.entries(FEEDBACK).map(([k, l]) => `<button class="btn ghost" data-fb="${k}">${l}</button>`).join('')}</div>`);
       s.el.onclick = e => {
         const b = e.target.closest('[data-fb]'); if (!b) return;
-        const pain = s.el.querySelector('[data-pain]').checked; s.close();
-        editLog(d, log => { log.status = 'fertig'; log.feedback = b.dataset.fb; log.pain = pain; }); stopTimer();
-        toast(pain ? 'Gespeichert. Schone die Stelle, und geh zum Arzt, wenn es nicht besser wird' : 'Stark! Training gespeichert');
+        const pain = s.el.querySelector('[data-pain]').checked; s.close(); complete(d, b.dataset.fb, pain);
+      };
+    }
+    function complete(d, feedback, pain) {
+      const s = fitState(), t = dayPlan(s, d).training; if (!t) return;
+      const best = newBests(s, d, t);
+      editLog(d, log => { log.status = 'fertig'; log.feedback = feedback; log.pain = pain; }); stopTimer();
+      if (Object.keys(best).length) saveBest(best, d); // mehr am Stück als der eingetragene Bestwert
+      toast(pain ? 'Gespeichert. Schone die Stelle, und geh zum Arzt, wenn es nicht besser wird' : Object.keys(best).length ? 'Stark! Dein Bestwert ist jetzt höher' : 'Stark! Training gespeichert');
+    }
+    /** Übung tauschen: für heute, auf Wunsch auch für immer */
+    function swapSheet(d, i, after) {
+      const t = dayPlan(fitState(), d).training, old = t?.items[i]; if (!old) return;
+      const L = swapsFor(fitState(), d, t, i);
+      const sh = sheet('Übung tauschen', L.length ? `<p class="muted">Statt „${esc(old.name)}“:</p><div class="list">${L.map((x, k) => `<button class="item" data-k="${k}"><span class="main"><span class="t">${esc(x.name)}</span><span class="s">${esc(targetText(x))}${x.load ? ', ' + esc(loadText(x.load, x.kg)) : ''}</span></span></button>`).join('')}</div>
+        <label class="check ft-check"><input type="checkbox" data-never> „${esc(old.name)}“ nicht mehr vorschlagen</label>` : `<p class="muted">Für „${esc(old.name)}“ gibt es mit deinem Equipment gerade keine andere passende Übung. Du kannst sie überspringen.</p>`);
+      sh.el.onclick = e => {
+        const b = e.target.closest('[data-k]'); if (!b) return; const never = sh.el.querySelector('[data-never]').checked; sh.close();
+        editLog(d, log => { swapItem(log, i, structuredClone(L[+b.dataset.k])); log.touched = true; });
+        if (never) { const v = currentVersion(); saveVersion({ ...v.profile, no: [...new Set([...(v.profile.no || []), old.id])] }, v.sports); }
+        toast('Getauscht'); after?.();
       };
     }
 
@@ -181,15 +206,16 @@ export default {
       const x = b.dataset, d = cur(), s = fitState();
       if (x.tab) {
         if (tab === 'plan' && setup && setup.touched() && x.tab !== 'plan' && !(await confirmBox('Ohne Speichern verlassen?', 'Deine Änderungen an den Einstellungen gehen verloren.', 'Verlassen'))) return;
-        tab = x.tab; day = null; week = null; if (tab !== 'plan') ls.set('dash:fit:tab', tab); paint();
+        tab = x.tab; day = null; open.clear(); week = null; if (tab !== 'plan') ls.set('dash:fit:tab', tab); paint();
       }
-      else if (x.go != null) { day = x.go && x.go !== today() ? x.go : null; tab = 'heute'; paint(); window.scrollTo(0, 0); }
+      else if (x.go != null) { open.clear(); day = x.go && x.go !== today() ? x.go : null; tab = 'heute'; paint(); window.scrollTo(0, 0); }
       else if (x.week) { week = shiftDay(week || mondayOf(today()), +x.week); paint(); }
       else if (x.set) { const [i, n] = x.set.split(':').map(Number); tick(d, i, n); root.querySelector(`[data-set="${x.set}"]`)?.focus({ preventScroll: true }); }
-      else if (x.hold) {
-        const i = +x.hold, it = dayPlan(s, d).training?.items[i]; if (!it) return;
-        startHold(it.unit === 'min' ? it.reps * 60 : it.reps, it.uni, () => { const n = dayPlan(fitState(), d).training?.items[i]?.done.indexOf(false); if (n >= 0) tick(d, i, n); });
-      }
+      else if (x.open) { const i = +x.open; open.has(i) ? open.delete(i) : open.add(i); paint(); root.querySelector(`[data-open="${i}"]`)?.focus({ preventScroll: true }); }
+      else if (b.hasAttribute('data-start')) openPlayer({ day: d, edit: fn => editLog(d, fn), complete: (f, pain) => complete(d, f, pain), swap: (i, after) => swapSheet(d, i, after) });
+      else if (b.hasAttribute('data-short')) { const t = dayPlan(s, d).training; if (!t) return; open.clear(); if (t.short) removeLog(d); else { removeLog(d); saveLog(d, { status: 'offen', ...dayPlan(fitState(), d, { short: true }).training, touched: true }); } }
+      else if (x.swap) swapSheet(d, +x.swap);
+      else if (b.hasAttribute('data-skip')) { const on = !skipOn(s, d); setSkip(d, on); const n = nextTraining(fitState()); toast(!on ? 'Der Plan ist angepasst' : n ? `Nächstes Training: ${n.day === shiftDay(d, 1) ? 'morgen' : fmtDate(n.day, { weekday: 'long' })}` : 'Der Plan ist angepasst'); }
       else if (b.hasAttribute('data-timer')) { setTimer(!timerOn()); paint(); }
       else if (x.kg) editLog(d, log => { log.items[+x.kg].kg = +x.to; log.touched = true; });
       else if (b.hasAttribute('data-finish')) finish(d);
@@ -205,6 +231,6 @@ export default {
     // Während der Einrichtung nicht neu zeichnen, sonst gehen Eingaben verloren
     const off = onChange((t, src) => { if (t === 'docs' && src !== 'status' && !(setup && (src === 'local' || setup.touched()))) paint(); });
     paint();
-    return () => { off(); leaveTimer(); };
+    return () => { closePlayer(); off(); leaveTimer(); };
   }
 };

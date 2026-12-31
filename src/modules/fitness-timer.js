@@ -4,7 +4,7 @@ import { ls } from '../lib/util.js';
 export const timerOn = () => ls.get('dash:fit:timer', true) !== false;
 export const setTimer = on => { ls.set('dash:fit:timer', on); if (!on) stopTimer(); };
 const clock = s => s < 60 ? String(s) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-let run = null, el = null, tick = 0, audio = null, lock = null;
+let run = null, el = null, view = null, stay = false, tick = 0, audio = null, lock = null;
 
 function sound(freq, at = 0, len = .12) {
   try {
@@ -21,21 +21,26 @@ function wake() {
   } catch {}
   keepOn();
 }
+/** Die Trainingsansicht zeigt die Uhr selbst groß an: fn({ label, left, share, kind }) */
+export const setView = fn => { view = fn; };
+/** Bildschirm auch zwischen den Pausen anlassen, solange trainiert wird */
+export function stayAwake(on) { stay = on; if (on) keepOn(); else if (!run) { lock?.release?.().catch?.(() => {}); lock = null; } }
 /** Bildschirm anlassen, solange die Uhr läuft */
 async function keepOn() {
   if (lock || !navigator.wakeLock) return;
-  try { const l = lock = await navigator.wakeLock.request('screen'); l.addEventListener('release', () => { if (lock === l) lock = null; }); if (!run) l.release(); } catch { lock = null; }
+  try { const l = lock = await navigator.wakeLock.request('screen'); l.addEventListener('release', () => { if (lock === l) lock = null; }); if (!run && !stay) l.release(); } catch { lock = null; }
 }
 const onVis = () => { if (!document.hidden && run) { keepOn(); step(); } };
 
 function begin(phases, kind, onDone) {
   stopTimer(); wake();
   run = { phases, i: 0, end: Date.now() + phases[0].sec * 1000, kind, onDone, beep: null };
+  document.addEventListener('visibilitychange', onVis); tick = setInterval(step, 200);
+  if (view) return step();
   el = document.createElement('div'); el.className = 'ft-timer'; el.setAttribute('role', 'timer');
   el.innerHTML = `<div class="ft-timer-t"><span></span><b class="num"></b></div>${kind === 'rest' ? '<button class="btn ghost small" data-more>+15 Sek.</button>' : ''}<button class="btn small" data-stop>${kind === 'rest' ? 'Weiter' : 'Abbrechen'}</button><i></i>`;
   el.onclick = e => { if (e.target.closest('[data-stop]')) stopTimer(); else if (e.target.closest('[data-more]') && run) { run.end += 15000; run.phases[run.i].sec += 15; run.beep = null; step(); } };
-  document.body.appendChild(el); document.addEventListener('visibilitychange', onVis);
-  tick = setInterval(step, 200); step();
+  document.body.appendChild(el); step();
 }
 function step() {
   if (!run) return;
@@ -48,14 +53,16 @@ function step() {
   }
   const p = run.phases[run.i], left = Math.ceil((run.end - Date.now()) / 1000);
   if (left <= 3 && run.beep !== left) { run.beep = left; sound(600, 0, .08); }
+  if (view) return view({ label: p.label, left: clock(left), share: Math.max(0, Math.min(1, (run.end - Date.now()) / p.sec / 1000)), kind: run.kind });
   el.querySelector('span').textContent = p.label; el.querySelector('b').textContent = clock(left);
   el.querySelector('i').style.width = Math.max(0, Math.min(100, (run.end - Date.now()) / p.sec / 10)) + '%';
 }
 export function stopTimer() {
   clearInterval(tick); el?.remove(); el = null; run = null;
-  document.removeEventListener('visibilitychange', onVis); lock?.release?.().catch?.(() => {}); lock = null;
+  document.removeEventListener('visibilitychange', onVis); if (!stay) { lock?.release?.().catch?.(() => {}); lock = null; }
 }
+export const moreRest = () => { if (run) { run.end += 15000; run.phases[run.i].sec += 15; run.beep = null; step(); } };
 /** Beim Verlassen von Fitness: Pause läuft sichtbar weiter, eine Halteübung wird abgebrochen */
 export const leaveTimer = () => { if (run?.kind === 'hold') stopTimer(); };
-export const startRest = (sec, next) => { if (sec > 0) begin([{ label: next ? `Pause, dann ${next}` : 'Pause', sec }], 'rest'); };
+export const startRest = (sec, next, onDone) => { if (sec > 0) begin([{ label: next ? `Pause, dann ${next}` : 'Pause', sec }], 'rest', onDone); };
 export const startHold = (sec, both, onDone) => begin([{ label: 'Geh in Position', sec: 5 }, { label: both ? 'Erste Seite' : 'Halten', sec }, ...(both ? [{ label: 'Seite wechseln', sec: 5 }, { label: 'Zweite Seite', sec }] : [])], 'hold', onDone);

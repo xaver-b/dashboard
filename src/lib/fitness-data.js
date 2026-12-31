@@ -1,12 +1,12 @@
 // Fitness: Lesen und Schreiben der Daten (Tabelle "docs") und Aufbereitung für Kalender/Startseite. Planlogik: fitness.js
 //   fit_v_<Tag>    Einstellungen + feste Sporttermine, gültig ab diesem Tag
-//   fit_c_<id>     Ausfall eines Termins, einmaliger Sport oder Krankheits-Pause (mit Verlauf "hist", nie rückwirkend)
+//   fit_c_<id>     Ausfall eines Termins, einmaliger Sport oder Krankheits-Pause („keine Zeit“ an einem Tag, mit Verlauf "hist", nie rückwirkend)
 //   fit_log_<Tag>  begonnenes oder fertiges Training (Momentaufnahme)      fit_w_<Tag>  Gewicht
 //   fit_m_<Tag>    Bestwerte am Stück { push, pull }
 import { pickColor, FIT_COLORS } from './cal-colors.js';
 import { list, get, put, remove, onChange } from './store.js';
 import { today, uid } from './util.js';
-import { stateFrom, daySlot, versionFor, sickOn, shiftDay } from './fitness.js';
+import { stateFrom, daySlot, versionFor, sickOn, skipOn, sportsOn, shiftDay } from './fitness.js';
 
 let cache = null;
 onChange(t => { if (t === 'docs') cache = null; });
@@ -42,6 +42,11 @@ export const removeOnce = id => change(id, {}, { gone: true });
 export const startSick = days => change('fit_c_' + uid(), { sick: true }, { from: today(), to: days ? shiftDay(today(), days - 1) : null });
 export function endSick() {
   for (let p; (p = sickOn(fitState(), today()));) change(p.id, {}, p.from < today() ? { from: p.from, to: shiftDay(today(), -1) } : { gone: true });
+}
+/** „Ich hatte heute keine Zeit“: Training und feste Termine fallen aus. off = zurücknehmen */
+export function setSkip(day, on) {
+  const s = fitState(), was = skipOn(s, day), sports = on ? sportsOn(s, day).filter(x => !x.once && !x.off).map(x => x.id) : was?.sports || [];
+  change('fit_c_skip_' + day, { skip: true, date: day }, { on, sports }); sports.forEach(id => setSportOff(id, day, on));
 }
 export const removeSick = id => change(id, {}, { gone: true });
 

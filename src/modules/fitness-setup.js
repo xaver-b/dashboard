@@ -1,7 +1,7 @@
 // Fitness: Einrichtung/Einstellungen zum Anklicken und die Eingabe-Blätter (Sport eintragen, krank melden).
 import { esc, uid, ls, today, fmtDate, WD, WD_LONG } from '../lib/util.js';
 import { sheet, toast } from '../lib/ui.js';
-import { GOALS, EQUIP, BANDS, INJURIES, INTENSITY, DEFAULT_PROFILE, ageOn, weightOn, injuriesOf, sportsOn, mondayOf, shiftDay } from '../lib/fitness.js';
+import { GOALS, EQUIP, BANDS, INJURIES, INTENSITY, DEFAULT_PROFILE, ageOn, weightOn, exerciseName, injuriesOf, sportsOn, mondayOf, shiftDay } from '../lib/fitness.js';
 import { fitState, currentVersion, saveVersion, saveWeight, saveBest, setSportOff, saveOnce, removeOnce, startSick } from '../lib/fitness-data.js';
 
 export const num = v => String(v ?? '').replace('.', ',');
@@ -47,6 +47,7 @@ export function setupView(root, { done }) {
       ${!first ? '' : field('Gewicht (kg)', input('weight', d.weight, 'inputmode="decimal" maxlength="5" placeholder="kg" aria-label="Gewicht in Kilogramm"'))}</div>
     ${field('Geschlecht (freiwillig)', chips('sex', [['m', 'Männlich'], ['w', 'Weiblich'], ['d', 'Divers']], v => d.p.sex === v), 'Wird nur für vorsichtige Startgewichte benutzt.')}`;
   const goal = () => `${field('Was willst du erreichen? (mehrere möglich)', chips('goal', Object.entries(GOALS), v => d.p.goals.includes(v)))}
+    ${(d.p.no || []).length ? field('Nicht mehr vorschlagen', chips('no', d.p.no.map(id => [id, exerciseName(id) + ' ✕']), () => false), 'Antippen, damit die Übung wieder vorkommen darf.') : ''}
     ${field('Was schaffst du gerade?', bestFields(d.push, d.pull))}
     <p class="small">Dein Plan ist immer Ganzkörper: Oberkörper, Beine und Bauch, dazu Calisthenics und Handstand. Schwerer wird es nur, wenn du die Krafttrainings wirklich machst.</p>`;
   const when = () => `${field('Wie oft pro Woche willst du dich insgesamt bewegen?', chips('per', [[2, '2-mal'], [3, '3-mal'], [4, '4-mal'], [5, '5-mal'], [6, '6-mal']], v => d.p.perWeek === v), 'Sporttermine wie Volleyball zählen dabei mit. Fällt einer aus, bekommst du dafür ein Training.')}
@@ -132,6 +133,7 @@ export function setupView(root, { done }) {
     else if (act === 'day') p.days = toggleIn(p.days, n).sort((a, b) => a - b);
     else if (act === 'dur') p.dur = n;
     else if (act === 'eq') p.eq = toggleIn(p.eq, v);
+    else if (act === 'no') p.no = (p.no || []).filter(x => x !== v);
     else if (act === 'inj') p.inj = toggleIn(p.inj, v);
     else if (act === 'w-kh' || act === 'w-kb') q[act.slice(2)] = toggleIn(q[act.slice(2)], n).sort((a, b) => a - b);
     else if (act === 'other') { const w = toNum(root.querySelector(`[data-other="${v}"]`).value); if (!between(w, 0.5, 200)) return toast('Bitte ein Gewicht in kg eingeben'); q[v] = [...new Set([...q[v], w])].sort((a, b) => a - b); }
@@ -203,11 +205,11 @@ const blank = () => ({ name: '', time: '17:00', dur: 60, load: 2, counts: true }
 function fixedSheet(cur, onSave, onDel) {
   sportForm(cur ? 'Sporttermin' : 'Neuer Sporttermin', cur ? structuredClone(cur) : { id: uid(), days: [], ...blank() }, 'fix', { onSave, onDel: cur ? onDel : null });
 }
-/** (a) „Schon Sport gemacht“ und (b) „anderer Sport geplant“, auch zum Bearbeiten eines einmaligen Eintrags */
+/** (a) „Was anderes gemacht“ und (b) „anderer Sport geplant“, auch zum Bearbeiten eines einmaligen Eintrags */
 export function onceSheet(done, cur, day) {
   const now = new Date(), h = String(Math.max(6, now.getHours() - 1)).padStart(2, '0');
   const { id, once, off, sick, ...data } = cur || { ...blank(), ...(done ? { time: h + ':00' } : {}), date: day || today() };
-  sportForm(cur ? 'Sport bearbeiten' : done ? 'Ich habe schon Sport gemacht' : 'Ich mache einen anderen Sport', { ...data }, done ? 'done' : 'plan', {
+  sportForm(cur ? 'Sport bearbeiten' : done ? 'Ich habe was anderes gemacht' : 'Ich mache einen anderen Sport', { ...data }, done ? 'done' : 'plan', {
     onSave: x => { saveOnce(id, { ...x, done }); toast(done ? 'Super, eingetragen' : 'Eingetragen, der Plan ist angepasst'); },
     onDel: cur ? () => { removeOnce(id); toast('Gelöscht, der Plan ist angepasst'); } : null
   });
@@ -219,9 +221,9 @@ export function occurrenceSheet(sp, day) {
     <div class="btn-row"><button class="btn" data-go>${sp.off ? 'Findet doch statt' : 'Findet nicht statt'}</button></div>`);
   s.el.querySelector('[data-go]').onclick = () => { s.close(); setSportOff(sp.id, day, !sp.off); toast('Der Plan ist angepasst'); };
 }
-/** (c) „Mir geht es nicht gut“ */
+/** (c) „Ich war heute krank“ */
 export function sickSheet() {
-  const s = sheet('Mir geht es nicht gut', `<p class="muted">Dann mach Pause. In dieser Zeit gibt es kein Training, und du musst nichts nachholen. Wie lange?</p>
+  const s = sheet('Ich war heute krank', `<p class="muted">Dann mach Pause. In dieser Zeit gibt es kein Training, und du musst nichts nachholen. Wie lange?</p>
     <div class="ft-stack">${[[1, 'Nur heute'], [3, '3 Tage'], [7, 'Eine Woche'], [0, 'Bis ich wieder fit bin']].map(([n, l]) => `<button class="btn ghost block" data-n="${n}">${l}</button>`).join('')}</div>
     <p class="small">Bei Fieber oder starken Beschwerden: kein Sport. Wird es nicht besser, geh zum Arzt.</p>`);
   s.el.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; s.close(); startSick(+b.dataset.n || null); toast('Gute Besserung! Der Plan macht Pause'); };

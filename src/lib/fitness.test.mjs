@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EX } from './fitness-exercises.js';
 import { SKILL_EX, NO_GLUTES, LADDER, prescribe } from './fitness-skills.js';
-import { dayPlan, daySlot, dayStatus, nextTraining, progress, context, versionFor, loadsFor, injuriesOf, weightTrend, weekInfo, sportsOn, shiftDay, weekday, estimateMin, standing } from './fitness.js';
+import { dayPlan, daySlot, dayStatus, nextTraining, progress, context, versionFor, loadsFor, injuriesOf, weightTrend, weekInfo, sportsOn, shiftDay, weekday, estimateMin, standing, fullSets, swapsFor, swapItem, pastOf, recordsOf, newBests } from './fitness.js';
 
 const MON = '2026-03-02'; // ein Montag
 const D = n => shiftDay(MON, n);
@@ -314,4 +314,61 @@ test('Neuer Bestwert, lange Pause, Krankheit; Vergangenes bleibt', () => {
 test('Handstand baut sich auf, Handstand-Liegestütze erst danach', () => {
   const s = gk(50, 12, { dur: 60 }, []); for (const d of trainDays(s)) assert.ok(!dayPlan(s, D(d)).training.items.some(i => ANY(i.id).hs));
   const step = n => { const x = play(gk(20, 5, {}, []), n); return Math.max(...Object.values(x.logs).map(l => l.items.at(-1).step)); }; assert.equal(step(7), 1); assert.ok(step(112) >= 3);
+});
+
+/* ---------- Keine Zeit, Kurzversion, echte Wiederholungen, Tauschen ---------- */
+const GKP = { ...HOME, gk: true, days: [0, 1, 2, 3, 4, 5, 6] }, gkState = (extra = {}, sports = []) => mk(GKP, sports, { tests: [{ date: MON, push: 22, pull: 6 }], ...extra });
+const skip = (day, on = true) => ({ id: 'fit_c_skip_' + day, skip: true, date: day, hist: [{ at: day, on, sports: [] }] });
+test('Keine Zeit: heute frei, das Training rückt weiter, zurücknehmen geht', () => {
+  const s = gkState(), first = D(trainDays(s)[0]), at = fresh({ ...s, today: first }), no = fresh({ ...at, changes: [skip(first)] });
+  assert.equal(daySlot(no, first).training, null); assert.equal(dayStatus(no, first), 'zeit');
+  assert.ok(nextTraining(no).day > first); assert.equal(sportsOn(no, first).length, 0);
+  assert.equal(trainDays(no).length, 3, 'am Montag passt alles noch in die Woche');
+  const back = fresh({ ...at, changes: [skip(first, false)] }); assert.ok(daySlot(back, first).training);
+  const later = fresh({ ...no, today: shiftDay(first, 3) }); assert.equal(dayStatus(later, first), 'zeit');
+  const sun = fresh({ ...s, today: D(6), changes: [skip(D(6))] }); assert.equal(daySlot(sun, D(6)).training, null); assert.ok(nextTraining(sun).day > D(6));
+});
+test('Keine Zeit: Angefangenes ist weg, Fertiges bleibt', () => {
+  const s = gkState(), d = D(trainDays(s)[0]), t = dayPlan(fresh({ ...s, today: d }), d).training;
+  const st = status => fresh({ ...s, today: d, changes: [skip(d)], logs: { [d]: { ...t, status } } });
+  assert.equal(daySlot(st('offen'), d).training, null); assert.equal(dayStatus(st('fertig'), d), 'fertig');
+});
+test('Kurzversion: höchstens 15 Minuten, zählt zur Woche, macht nicht schwerer', () => {
+  for (const [push, pull] of [[3, 0], [10, 2], [22, 6], [45, 14]]) for (const n of [0, 1, 2]) for (const gk of [true, false]) {
+    const s = mk({ ...GKP, gk }, [], { tests: [{ date: MON, push, pull }] }), day = D(trainDays(s)[n]), t = dayPlan(s, day, { short: true }).training;
+    assert.ok(t.short && t.est <= 16 && t.items.length >= 2 && t.items.length <= 4, `${push}/${pull} ${n} ${gk}: ${t.est} Min., ${t.items.length} Übungen`);
+    assert.ok(t.items.every(i => i.done.length === i.sets && i.sets >= 1));
+  }
+  let a = gkState(), b = a;
+  for (const n of [0, 2, 4]) { const d = D(n), t = dayPlan(fresh({ ...a, today: d }), d, { short: true }).training; const l = { ...(t || dayPlan(a, D(0), { short: true }).training), status: 'fertig', feedback: 'passt', gk: true }; l.items = l.items.map(i => ({ ...i, done: i.done.map(() => true) })); a = fresh({ ...a, logs: { ...a.logs, [d]: l } }); b = fresh({ ...b, logs: { ...b.logs, [d]: { ...l, short: undefined } } }); }
+  assert.equal(standing(fresh({ ...a, today: D(5) })).stage, 0); assert.equal(standing(fresh({ ...b, today: D(5) })).stage, 1);
+  assert.equal(weekInfo(fresh({ ...a, today: D(5) }), D(5)).done, 3);
+});
+test('Weniger geschafft als verlangt gilt nicht als ganzer Satz', () => {
+  assert.equal(fullSets({ reps: 8, done: [true, true, false], got: [8, 6, null] }), 1); assert.equal(fullSets({ reps: 8, done: [true, true] }), 2);
+  const ex = byId('kb_row') || EX.find(e => e.load === 'kb'), c = context(mk(HOME), versionFor(mk(HOME).versions, MON), MON), e = { reps: 10, sets: 3, kg: 15, done: [true, true, true] };
+  assert.notEqual(progress(ex, { ...e, got: [8, 8, 7] }, { feedback: 'passt' }, c).dir, 'up');
+  assert.doesNotMatch(progress(ex, { ...e, got: [8, 8, 7] }, { feedback: 'passt' }, c).why, /ausgelassen/);
+  assert.equal(progress(ex, { ...e, got: [null, null, null] }, { feedback: 'passt' }, c).dir, 'up');
+});
+test('Tauschen: nur passende Übungen, keine doppelt, Sätze bleiben; Gesperrtes kommt nicht mehr', () => {
+  const s = gkState();
+  for (const n of trainDays(s)) { const t = dayPlan(s, D(n)).training;
+    t.items.forEach((old, i) => { const L = swapsFor(s, D(n), t, i), ids = L.map(x => x.id);
+      assert.equal(new Set(ids).size, ids.length); assert.ok(ids.every(id => !t.items.some(x => x.id === id)), old.name);
+      assert.ok(L.every(x => x.p === old.p && x.sets === old.sets && x.done.length === old.sets && x.reps > 0 && x.name)); });
+  }
+  const day = D(trainDays(s)[0]), t = structuredClone(dayPlan(s, day).training), L = swapsFor(s, day, t, 0); assert.ok(L.length > 0);
+  const gone = t.items[0].id, partner = t.items[1].name; swapItem(t, 0, L[0]); assert.equal(t.items[0].pair, partner); assert.equal(t.items[1].pair, L[0].name);
+  assert.ok(swapsFor(s, day, t, 0).some(x => x.id === gone), 'zurücktauschen geht');
+  const no = mk({ ...GKP, no: [gone] }, [], { tests: s.tests });
+  for (const n of trainDays(no)) assert.ok(dayPlan(no, D(n)).training.items.every(x => x.id !== gone));
+});
+test('Letztes Mal, Rekorde und neue Bestwerte', () => {
+  const it = (o = {}) => ({ id: 's_pull', name: 'Klimmzüge', reps: 4, sets: 2, done: [true, true], unit: 'wdh', ...o });
+  const s = gkState({ today: D(4), logs: { [D(0)]: { status: 'fertig', items: [it()] }, [D(2)]: { status: 'fertig', items: [it({ got: [4, 3] })] } } });
+  assert.deepEqual(pastOf(s, D(4), 's_pull').last.sets, [4, 3]); assert.equal(pastOf(s, D(4), 's_pull').top.reps, 4);
+  assert.equal(recordsOf(s, D(4), { items: [it({ got: [5, 4] })] })[0].reps, 5); assert.equal(recordsOf(s, D(4), { items: [it()] }).length, 0);
+  assert.equal(recordsOf(s, D(4), { items: [it({ id: 'neu' })] }).length, 0, 'beim ersten Mal kein Rekord');
+  assert.deepEqual(newBests(s, D(4), { items: [it({ got: [7, 5] })] }), { pull: 7 }); assert.deepEqual(newBests(s, D(4), { items: [it({ got: [6, 5] })] }), {});
 });
