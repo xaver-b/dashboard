@@ -67,21 +67,30 @@
 #jr-t { min-height: 120px; margin-bottom: 14px; }
 .hc-legend { flex-wrap: wrap; }
 .jr-below { display: grid; gap: 14px; margin-top: 14px; grid-template-columns: minmax(0, 1fr); } .jr-below > .card { margin: 0; } .jr-below { align-items: start; }
-@media (min-width: 1300px) { .jr-below { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
 
-/* Mein Jahr in Pixeln */
-.jr-below > .px-card { grid-column: 1 / -1; }
-.px-nav { align-items: center; } .px-nav b { min-width: 44px; text-align: center; }
+/* Mein Jahr in Pixeln: Monate oben, Tage an der Seite */
+.px-card .card-h { flex-wrap: wrap; gap: 6px 4px; }
+.px-nav { align-items: center; gap: 2px; } .px-nav b { min-width: 40px; text-align: center; }
 .px-leg { display: inline-flex; align-items: center; gap: 3px; } .px-leg i { width: 13px; height: 13px; border-radius: 3px; } .px-leg i:first-of-type { margin-left: 4px; } .px-leg i:last-of-type { margin-right: 4px; }
-.px-g { display: grid; grid-template-columns: 34px repeat(31, minmax(0, 32px)); gap: 3px; margin-top: 10px; }
-.px { grid-row: var(--m); grid-column: var(--d); aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 22%; background: var(--surface-2); cursor: pointer; }
+.px-g { --ph: 10px; display: grid; grid-template-columns: 20px repeat(12, minmax(0, 1fr)); grid-template-rows: 14px; grid-auto-rows: var(--ph); gap: 2px; }
+.px { grid-row: var(--d); grid-column: var(--m); min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: var(--surface-2); cursor: pointer; }
 .px.has { background: var(--mc); } .px.late { opacity: .4; cursor: default; } .px.sel { box-shadow: 0 0 0 2px var(--ink); } .px:not(:disabled):hover { box-shadow: 0 0 0 2px var(--ink-2); }
-.px-m { grid-row: var(--m); grid-column: 1; align-self: center; color: var(--ink-2); font-size: 12px; } .px-m b { font-weight: 500; } .px-m b + b { display: none; }
-.px-d { grid-row: 1; grid-column: var(--d); color: var(--ink-2); font-size: 11px; text-align: center; }
-.px-i { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 6px; font-size: 14px; } .px-i .link { flex: none; min-height: 44px; }
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .px-g { grid-template-columns: 20px repeat(12, minmax(0, 1fr)); grid-auto-rows: 14px; gap: 3px; }
-  .px { grid-row: var(--d); grid-column: var(--m); aspect-ratio: auto; border-radius: 4px; }
-  .px-m { grid-row: 1; grid-column: var(--m); text-align: center; line-height: 14px; } .px-m b { display: none; } .px-m b + b { display: inline; }
-  .px-d { grid-row: var(--d); grid-column: 1; text-align: left; line-height: 14px; }
+.px-m { grid-row: 1; grid-column: var(--m); text-align: center; } .px-d { grid-row: var(--d); grid-column: 1; line-height: var(--ph); }
+.px-m, .px-d { color: var(--ink-2); font-size: 11px; } .px-m { line-height: 14px; }
+.px-i { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-top: 6px; font-size: 14px; } .px-i .link { flex: none; min-height: 44px; }
+@media (pointer: coarse), (max-width: 767px) { .px-g { --ph: 12px; } }
+/* iPad hochkant: Verlauf breit, darunter die 14 Tage und das Jahr nebeneinander */
+@media (min-width: 768px) {
+  .jr-below { grid-template-columns: minmax(0, 1fr) 312px; }
+  .hc-card { grid-area: 1 / 1 / 2 / 3; } .hb-14 { grid-area: 2 / 1; } .px-card { grid-area: 2 / 2; }
+}
+/* Breiter: Jahr direkt neben dem Verlauf, die 14 Tage füllen den Platz darunter */
+@media (min-width: 1000px) {
+  .jr-below { grid-template-rows: auto 1fr; }
+  .hc-card { grid-area: 1 / 1; } .hb-14 { grid-area: 2 / 1; } .px-card { grid-area: 1 / 2 / 3 / 3; }
+}
+/* Großer Bildschirm: alle drei nebeneinander */
+@media (min-width: 1600px) {
+  .jr-below { grid-template-columns: minmax(0, 1fr) 380px 312px; grid-template-rows: auto; }
+  .hc-card { grid-area: 1 / 1; } .hb-14 { grid-area: 1 / 2; } .px-card { grid-area: 1 / 3; }
 }

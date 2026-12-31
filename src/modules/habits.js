@@ -49,12 +49,12 @@ const MOOD = ['#c62828', '#dc4a2f', '#ec6f35', '#f4963f', '#f9bf45', '#e9d04a', 
 const moodOf = n => (Number.isInteger(n) && n >= 1 && n <= 10 ? MOOD[n - 1] : null);
 const moodVars = n => { const c = moodOf(n); return c ? `--mc:${c};--mo:${onColor(c)}` : ''; };
 const rated = () => list('journal').filter(j => moodOf(j.rating) && /^\d{4}-\d\d-\d\d$/.test(j.id));
-/** Ein Kästchen pro Tag. PC und iPad: Monate untereinander, iPhone: Monate nebeneinander (nur CSS, --m und --d) */
+/** Ein Kästchen pro Tag: Monate oben, Tage an der Seite */
 function pixelHTML(year, sel) {
   const t = today(), R = rated(), first = Math.min(+t.slice(0, 4), ...R.map(j => +j.id.slice(0, 4))), map = new Map(R.map(j => [j.id, j.rating])), mine = R.filter(j => j.id.startsWith(year + '-'));
   let px = '';
   for (let m = 0; m < 12; m++) {
-    px += `<span class="px-m" style="--m:${m + 2}" aria-hidden="true"><b>${MONTHS[m].slice(0, 3)}</b><b>${MONTHS[m][0]}</b></span>`;
+    px += `<span class="px-m" style="--m:${m + 2}" aria-hidden="true">${MONTHS[m][0]}</span>`;
     for (let d = 1, n = new Date(year, m + 1, 0).getDate(); d <= n; d++) {
       const iso = isoDate(new Date(year, m, d)), v = map.get(iso), on = iso === sel, late = iso > t;
       px += `<button class="px${v ? ' has' : ''}${on ? ' sel' : ''}${late ? ' late' : ''}" data-px="${iso}" style="--m:${m + 2};--d:${d + 1}${v ? ';' + moodVars(v) : ''}" tabindex="${on ? 0 : -1}" aria-label="${d}. ${MONTHS[m]}: ${late ? 'noch offen' : v ? v + ' von 10' : 'nicht bewertet'}"${on ? ' aria-current="date"' : ''} ${late ? 'disabled' : ''}></button>`;
@@ -106,7 +106,7 @@ function chartHTML(cyc, sel) {
   for (const v of ticks) yl += `<text class="hc-ty" x="${L - 6}" y="${(hy(v) + 3.5).toFixed(1)}" text-anchor="end">${v}</text>`;
   const draw = (P, k) => (P.length > 1 ? `<polyline class="hc-line ${k}" points="${P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/>` : '') + P.map(p => `<circle class="hc-dot ${k}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.4"/>`).join('');
   const end = addDays(start, CYCLE_LEN - 1);
-  return `<div class="card"><div class="card-h"><h2>Verlauf</h2>
+  return `<div class="card hc-card"><div class="card-h"><h2>Verlauf</h2>
       <div class="hc-nav"><button class="icon-btn" data-cyc="-1" aria-label="Voriger Zyklus" ${cyc <= 0 ? 'disabled' : ''}>‹</button>
       <button class="icon-btn" data-cyc="1" aria-label="Nächster Zyklus" ${cyc >= cur ? 'disabled' : ''}>›</button></div></div>
     <div class="hc-head"><b>Zyklus ${cyc + 1} · ${fmtShort(start)}–${fmtShort(end)}</b>
@@ -154,7 +154,7 @@ export default {
     function historyHTML() {
       const days = Array.from({ length: 30 }, (_, i) => isoDate(addDays(new Date(), i - 29)));
       const H = habitsActive(), d14 = days.slice(-14);
-      return `<div class="card"><div class="card-h"><h2>Letzte 14 Tage</h2></div>
+      return `<div class="card hb-14"><div class="card-h"><h2>Letzte 14 Tage</h2></div>
         ${H.length ? `<div class="hb-grid" style="grid-template-columns:minmax(80px,1fr) repeat(14,minmax(14px,22px))"><span></span>${d14.map(d => `<span class="hb-d">${parseDate(d).getDate()}</span>`).join('')}
         ${H.map(h => `<span class="hb-n">${esc(h.emoji || '')} ${esc(h.name)}</span>${d14.map(d => `<i class="${isDone(h.id, d) ? 'on' : ''}"></i>`).join('')}`).join('')}</div>` : ''}</div>`;
     }
