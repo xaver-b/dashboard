@@ -3,6 +3,7 @@ import { sheet, toast, confirmBox, empty } from '../lib/ui.js';
 import { list, put, remove, get, onChange } from '../lib/store.js';
 import { dictate, micButton } from '../lib/dictate.js';
 import { subjectList, subjectColor } from '../lib/subjects.js';
+import { openFocus, onFocus, focusLeft } from '../lib/focus.js';
 import { REPEAT, repeatShort, nextTodo } from '../lib/repeat.js';
 
 export const KINDS = { todo: 'Aufgabe', ha: 'Hausaufgabe' };
@@ -83,7 +84,9 @@ export const sortTodos = a => a.sort((x, y) => (x.due || '9999') < (y.due || '99
 
 export default {
   id: 'todos', title: 'To-dos & Hausaufgaben', head: 'To-dos', short: 'To-dos', icon: '✅',
-  mount(root, { params }) {
+  mount(root, { params, acts }) {
+    const focusBtn = () => { const t = focusLeft(), b = acts.querySelector('.td-fo'); if (b && b.dataset.t === (t || '')) return; acts.innerHTML = `<button class="td-fo" data-t="${t || ''}" aria-label="Fokus-Timer${t ? ` läuft, noch ${t}` : ''}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.8h5"/></svg><span class="num">${t || 'Fokus'}</span></button>`; };
+    acts.onclick = e => { if (e.target.closest('.td-fo')) openFocus(); }; const offFocus = onFocus(focusBtn); focusBtn();
     let filter = 'offen', subj = '', mic = null, later = false;
     function paint() {
       if (mic?.active()) { later = true; return; } // nicht mitten im Diktat neu zeichnen
@@ -132,6 +135,6 @@ export default {
     paint();
     if (params.get('neu')) setTimeout(() => editTodo(null), 200);
     void parseDate;
-    return () => { later = false; mic.stop(); off(); };
+    return () => { later = false; mic.stop(); off(); offFocus(); acts.onclick = null; };
   }
 };

@@ -1,0 +1,8 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { search, snippet } from './search-core.js';
+const E = [{ title: 'Mathe lernen', kind: 'To-do', date: '2026-12-20' }, { title: 'Klausur Mathe', kind: 'Klausur', date: '2027-01-15' }, { title: 'Einkauf', text: 'Äpfel, Nüsse und Mathe-Heft', kind: 'Notiz' }, { title: 'Übung für Österreich', kind: 'Notiz' }, { title: 'Kalender', kind: 'Bereich', area: true }, { title: 'Straße fegen', kind: 'To-do', done: true }];
+const f = q => search(q, E, '2026-12-31').map(x => x.title);
+test('findet in Titel und Text, Titel zuerst', () => assert.deepEqual(f('mathe'), ['Mathe lernen', 'Klausur Mathe', 'Einkauf']));
+test('mehrere Wörter, Reihenfolge und Groß/Klein egal', () => { assert.deepEqual(f('HEFT mathe'), ['Einkauf']); assert.deepEqual(f('mathe xyz'), []); assert.deepEqual(f('  '), []); });
+test('Umlaute und ß in jeder Schreibweise', () => { for (const q of ['übung', 'ubung', 'uebung', 'osterreich', 'Österreich']) assert.deepEqual(f(q), ['Übung für Österreich'], q); assert.deepEqual(f('strasse'), ['Straße fegen']); assert.deepEqual(f('nüsse'), ['Einkauf']); });
+test('Kommendes vor Vergangenem', () => assert.deepEqual(search('x', [{ title: 'x', date: '2026-01-01', n: 1 }, { title: 'x', date: '2027-03-01', n: 2 }, { title: 'x', date: '2027-01-01', n: 3 }, { title: 'x', date: '2026-05-01', n: 4 }], '2026-12-31').map(x => x.n), [3, 2, 4, 1]));
+test('Textstelle rund um den Treffer', () => { const s = snippet('a '.repeat(100) + 'Zimtschnecke ' + 'b '.repeat(100), 'zimt'); assert.ok(s.includes('Zimtschnecke') && s.startsWith('…') && s.length < 100); });

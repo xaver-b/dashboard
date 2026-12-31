@@ -6,7 +6,7 @@
 .hm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 2px 18px; }
 .hm-greet { margin: 0; font-size: 15px; color: var(--ink-2); }
 .hm-greet > span:first-child { color: var(--ink); font-weight: 500; }
-.hm-wpill { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 7px 14px 7px 10px; border-radius: var(--r-pill); background: var(--surface); box-shadow: var(--shadow); font-size: 14px; }
+.hm-wpill { border: 0; color: inherit; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 7px 14px 7px 10px; border-radius: var(--r-pill); background: var(--surface); box-shadow: var(--shadow); font-size: 14px; }
 .hm-wpill-ic { font-size: 18px; line-height: 1; }
 .hm-wpill b { font-weight: 600; letter-spacing: -.01em; }
 .hm-wpill-tx { color: var(--ink-2); }

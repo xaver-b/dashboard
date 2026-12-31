@@ -15,6 +15,8 @@ import { nextTraining, daySlot, weekInfo } from '../lib/fitness.js';
 import { MODULES } from './index.js';
 import { ICONS, NAV_LABELS, navIcon } from '../lib/nav.js';
 import { areas } from '../lib/areas.js';
+import { weatherSheet } from '../lib/weather-ui.js';
+import { openSearch, LENS } from '../lib/search-ui.js';
 import './zukunft.css'; // Fortschrittsbalken in den Widgets
 import './home.css';
 
@@ -90,16 +92,16 @@ export default {
       if (!p) return '';
       if (!weather) return `<span class="hm-wpill muted">${wErr ? 'Wetter nicht verfügbar' : 'Wetter lädt…'}</span>`;
       const c = weather.current, [ic, tx] = wmo(c.weather_code, !c.is_day);
-      return `<span class="hm-wpill" title="${esc(p.name)}"><span class="hm-wpill-ic">${ic}</span><b class="num">${Math.round(c.temperature_2m)}°</b><span class="hm-wpill-tx">${esc(tx)}</span></span>`;
+      return `<button class="hm-wpill" data-wx title="Vorhersage für ${esc(p.name)}"><span class="hm-wpill-ic">${ic}</span><b class="num">${Math.round(c.temperature_2m)}°</b><span class="hm-wpill-tx">${esc(tx)}</span></button>`;
     }
     const DOTS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
     // Oben steht nur das Datum, daneben Wetter und ⋯
     function paintTop() {
       if (!alive) return;
       setTitle(fmtDate(td, { weekday: 'long', day: 'numeric', month: 'long' }));
-      acts.innerHTML = editing ? '' : `${mode() === 'rich' ? weatherPill() : ''}<button class="icon-btn hm-more" data-wedit aria-label="Startseite anpassen" title="Startseite anpassen">${DOTS}</button>`;
+      acts.innerHTML = editing ? '' : `${mode() === 'rich' ? weatherPill() : ''}<button class="icon-btn hm-more" data-search aria-label="Suche" title="Suche">${LENS}</button><button class="icon-btn hm-more" data-wedit aria-label="Startseite anpassen" title="Startseite anpassen">${DOTS}</button>`;
     }
-    acts.onclick = e => { if (e.target.closest('[data-wedit]')) setEditing(true); };
+    acts.onclick = e => { if (e.target.closest('[data-wedit]')) setEditing(true); else if (e.target.closest('[data-search]')) openSearch(); else if (e.target.closest('[data-wx]')) weatherSheet(weather, getPlace(), getWeather); };
     function head() {
       if (editing) return `<div class="hm-head hm-edit-bar"><div><p class="hm-greet"><span>Startseite anpassen</span></p><p class="small">${mode() === 'rich' ? 'Ziehen zum Verschieben, unten rechts die Größe ändern, − zum Entfernen' : 'Ziehen zum Verschieben, − zum Entfernen'}</p></div>
         <div class="hm-edit-acts"><button class="btn ghost small" data-wreset>Zurücksetzen</button><button class="btn small" data-wdone>Fertig</button></div></div>`;

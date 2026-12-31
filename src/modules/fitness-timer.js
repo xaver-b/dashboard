@@ -6,7 +6,7 @@ export const setTimer = on => { ls.set('dash:fit:timer', on); if (!on) stopTimer
 const clock = s => s < 60 ? String(s) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 let run = null, el = null, view = null, stay = false, tick = 0, audio = null, lock = null;
 
-function sound(freq, at = 0, len = .12) {
+export function sound(freq, at = 0, len = .12) {
   try {
     const t = audio.currentTime + at, o = audio.createOscillator(), g = audio.createGain();
     o.frequency.value = freq; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
@@ -14,7 +14,7 @@ function sound(freq, at = 0, len = .12) {
   } catch {}
 }
 /** Muss beim Antippen laufen, sonst erlaubt das iPhone keinen Ton */
-function wake() {
+export function wakeSound() {
   try {
     if (navigator.audioSession) navigator.audioSession.type = 'ambient'; // Musik läuft weiter
     audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.()?.catch?.(() => {});
@@ -33,7 +33,7 @@ async function keepOn() {
 const onVis = () => { if (!document.hidden && run) { keepOn(); step(); } };
 
 function begin(phases, kind, onDone) {
-  stopTimer(); wake();
+  stopTimer(); wakeSound();
   run = { phases, i: 0, end: Date.now() + phases[0].sec * 1000, kind, onDone, beep: null };
   document.addEventListener('visibilitychange', onVis); tick = setInterval(step, 200);
   if (view) return step();

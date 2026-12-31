@@ -217,10 +217,15 @@ Unter **Einstellungen → Kalender** kannst du Ferien, Geburtstage und Formel 1 
 Farben änderst du unter der Monatsansicht oder in den Einstellungen über **Farben ändern**.
 Eine Verbindung zu Apple gibt es nicht mehr. Was am Anfang übernommen wurde, kannst du in den Einstellungen auf einmal löschen.
 
-## Lernplan
+## Startseite am iPhone
 
-Trag unter **Stundenplan → Klausuren & Termine** eine Prüfung ein und tippe auf **Lernplan erstellen**. Schreib die Themen auf (eins pro Zeile), gib an, wie gut du sie kannst und wie lange du pro Tag lernen willst. Daraus werden Hausaufgaben für jeden Lerntag.
-Hast du etwas verpasst, tippe unter der Prüfung auf den Lernplan und dann auf **Neu verteilen**. Erledigtes bleibt stehen.
+Oben stehen deine **To-dos** für heute, darunter die **Habits** zum Antippen, dann ein Ausschnitt aus dem **Kalender** von heute und alle Bereiche.
+- **Wetter antippen** (oben rechts, auch am iPad und PC): Vorhersage für 5 Tage. Dort änderst du auch den Ort.
+- **Lupe** (daneben): sucht in Notizen, To-dos, Terminen, Klausuren, Journal, Buchungen und deinen eigenen Bereichen.
+
+## Fokus-Timer
+
+Unter **To-dos** oben rechts auf die Uhr tippen, Dauer wählen, **Los**. Auf Wunsch wählst du, woran du arbeitest, und hakst es danach gleich ab. Lass die App dabei offen: Ist das iPhone gesperrt, kann sie am Ende nicht klingeln. Die Zeit läuft aber richtig weiter.
 
 ## Backup
 

@@ -4,6 +4,7 @@ import { onChange } from '../lib/store.js';
 import { FEEDBACK, dayPlan, targetText, loadText, loadsFor, versionFor, pastOf, recordsOf } from '../lib/fitness.js';
 import { fitState } from '../lib/fitness-data.js';
 import { timerOn, startRest, startHold, stopTimer, setView, stayAwake, moreRest } from './fitness-timer.js';
+import '../styles/player.css';
 
 const UNIT = { wdh: 'Wiederholungen', sec: 'Sekunden', min: 'Minuten' };
 let shut = null;
