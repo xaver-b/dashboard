@@ -23,7 +23,7 @@
   --ring: #111311;
   --on-accent-muted: rgba(255, 255, 255, .62);
   --side: #e3e5de; --a1: #111311; --a1i: #ffffff; --ai: #ffffff; --a2: #3d5f8a; --a2i: var(--ai); --a3: #8a4f2b; --a4: #4f6b3a; --a5: #8a3f4c; --a6: #5f5274;
-  --c-sleep: #2f6fd6; --c-mood: #b5541c;
+  --c-sleep: #2f6fd6;
   --r-card: 22px; --r-inner: 14px; --r-pill: 999px;
   --font-d: var(--font);
   --font: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -31,7 +31,7 @@
   color-scheme: light;
 }
 [data-theme=dark] {
-  --c-sleep: #6aa9ff; --c-mood: #ff9d5c;
+  --c-sleep: #6aa9ff;
   --bg: #000000; --surface: #161618; --surface-2: #232326; --side: #111113;
   --ink: #f5f5f7; --ink-2: #b0b0b8; --ink-3: #9a9aa3;
   --line: #2b2b2f;
@@ -47,7 +47,7 @@
 }
 /* Warm: winterlich gemütlich, warmes Kaffeebraun mit Creme und Honig (dunkles Design) */
 [data-theme=warm] {
-  --c-sleep: #9fc0ee; --c-mood: #ffa76a;
+  --c-sleep: #9fc0ee;
   --side: #281a11; --a1: #f2b85f; --a1i: #2b1a0c; --a2: #4a6d9a; --a3: #a05a2f; --a4: #5c7840; --a5: #9c4a57; --a6: #66493a;
   --bg: #332318; --surface: #432f21; --surface-2: #513a29;
   --ink: #fbeedb; --ink-2: #dcc6ab; --ink-3: #cab294;

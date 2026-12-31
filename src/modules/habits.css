@@ -5,17 +5,17 @@
 /* Streak-Chip in der Habit-Zeile: groß, fett, tnum */
 .hb-em ~ .chip { font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 
-/* Bewertung 1–10: Pills, aktiv = Akzent */
+/* Bewertung 1–10: rot bis grün. Ist eine gewählt, treten die anderen zurück */
 .rating { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
 .rating button {
   border: 0; border-radius: var(--r-pill); min-height: 40px; padding: 0;
   font-weight: 700; font-variant-numeric: tabular-nums;
-  background: var(--surface-2); color: var(--ink-2);
+  background: var(--mc); color: var(--mo);
   transition: background-color .2s var(--ease), color .2s var(--ease), transform .2s var(--ease);
 }
-.rating button:hover { color: var(--ink); }
 .rating button:active { transform: scale(.94); }
-.rating button.on { background: var(--accent); color: var(--accent-ink); }
+.rating.set button:not(.on) { background: color-mix(in srgb, var(--mc) 26%, var(--surface-2)); color: var(--ink); }
+.rating button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
 
 /* Journal-Textfelder: ruhig */
 #jr-a, #jr-t, #jr-a2 { min-height: 84px; background: var(--surface-2); border: 1px solid transparent; border-radius: var(--r-inner); line-height: 1.6; resize: vertical; }
@@ -36,8 +36,8 @@
 .hc-legend { display: flex; gap: 14px; margin-bottom: 4px; }
 .hc-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .hc-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
-.hc-sw.bar { background: var(--ink-3); }
-.hc-sw.sl { background: var(--c-sleep); border-radius: 50%; } .hc-sw.mo { background: var(--c-mood); border-radius: 50%; }
+.hc-sw.ba { background: var(--ink-3); }
+.hc-sw.sl { background: var(--c-sleep); border-radius: 50%; }
 .hc-svg { display: block; width: 100%; height: auto; }
 .hc-grid { stroke: var(--line); stroke-width: 1; }
 .hc-bar { fill: var(--ink-3); opacity: .55; }
@@ -65,7 +65,23 @@
 .jr-q { margin-bottom: 6px; appearance: none; -webkit-appearance: none; padding-right: 36px; background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 16px; font-weight: 600; text-overflow: ellipsis; }
 
 #jr-t { min-height: 120px; margin-bottom: 14px; }
-.hc-line.mo { stroke: var(--c-mood); } .hc-dot.mo { fill: var(--c-mood); }
 .hc-legend { flex-wrap: wrap; }
 .jr-below { display: grid; gap: 14px; margin-top: 14px; grid-template-columns: minmax(0, 1fr); } .jr-below > .card { margin: 0; } .jr-below { align-items: start; }
 @media (min-width: 1300px) { .jr-below { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+
+/* Mein Jahr in Pixeln */
+.jr-below > .px-card { grid-column: 1 / -1; }
+.px-nav { align-items: center; } .px-nav b { min-width: 44px; text-align: center; }
+.px-leg { display: inline-flex; align-items: center; gap: 3px; } .px-leg i { width: 13px; height: 13px; border-radius: 3px; } .px-leg i:first-of-type { margin-left: 4px; } .px-leg i:last-of-type { margin-right: 4px; }
+.px-g { display: grid; grid-template-columns: 34px repeat(31, minmax(0, 32px)); gap: 3px; margin-top: 10px; }
+.px { grid-row: var(--m); grid-column: var(--d); aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 22%; background: var(--surface-2); cursor: pointer; }
+.px.has { background: var(--mc); } .px.late { opacity: .4; cursor: default; } .px.sel { box-shadow: 0 0 0 2px var(--ink); } .px:not(:disabled):hover { box-shadow: 0 0 0 2px var(--ink-2); }
+.px-m { grid-row: var(--m); grid-column: 1; align-self: center; color: var(--ink-2); font-size: 12px; } .px-m b { font-weight: 500; } .px-m b + b { display: none; }
+.px-d { grid-row: 1; grid-column: var(--d); color: var(--ink-2); font-size: 11px; text-align: center; }
+.px-i { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 6px; font-size: 14px; } .px-i .link { flex: none; min-height: 44px; }
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  .px-g { grid-template-columns: 20px repeat(12, minmax(0, 1fr)); grid-auto-rows: 14px; gap: 3px; }
+  .px { grid-row: var(--d); grid-column: var(--m); aspect-ratio: auto; border-radius: 4px; }
+  .px-m { grid-row: 1; grid-column: var(--m); text-align: center; line-height: 14px; } .px-m b { display: none; } .px-m b + b { display: inline; }
+  .px-d { grid-row: var(--d); grid-column: 1; text-align: left; line-height: 14px; }
+}

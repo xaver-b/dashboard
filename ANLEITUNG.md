@@ -223,6 +223,10 @@ Oben stehen deine **To-dos** für heute, darunter die **Habits** zum Antippen, d
 - **Wetter antippen** (oben rechts, auch am iPad und PC): Vorhersage für 5 Tage. Dort änderst du auch den Ort.
 - **Lupe** (daneben): sucht in Notizen, To-dos, Terminen, Klausuren, Journal, Buchungen und deinen eigenen Bereichen.
 
+## Journal: Mein Jahr in Pixeln
+
+Bewerte deinen Tag von 1 (rot) bis 10 (grün). Unter dem Journal hat jeder Tag ein Kästchen in dieser Farbe, nicht bewertete Tage bleiben grau. Tippst du auf ein Kästchen, wählst du den Tag aus; **Zum Eintrag** springt nach oben. Mit den Pfeilen wechselst du das Jahr.
+
 ## Fokus-Timer
 
 Unter **To-dos** oben rechts auf die Uhr tippen, Dauer wählen, **Los**. Auf Wunsch wählst du, woran du arbeitest, und hakst es danach gleich ab. Lass die App dabei offen: Ist das iPhone gesperrt, kann sie am Ende nicht klingeln. Die Zeit läuft aber richtig weiter.
