@@ -4,9 +4,9 @@
 import { ls } from './util.js';
 
 const KEY = 'dash:crypt'; // { kid, key } auf diesem Gerät
-/** Ganze Tabellen und einzelne Dokumente. Gleiche Liste wie in supabase/migrations/005_verschluesselung.sql (Test vergleicht beide). */
-export const SECRET_TABLES = ['notes', 'journal', 'exams'];
-export const SECRET_DOCS = '^(finanzen$|journal_questions$|note_folders$|cal_|ev_|bd_|sub_|subd_|zk_)';
+/** Ganze Tabellen und einzelne Dokumente. Gleiche Liste wie in supabase/migrations/007_abi_habits.sql (Test vergleicht beide). */
+export const SECRET_TABLES = ['notes', 'journal', 'exams', 'habits', 'habit_logs'];
+export const SECRET_DOCS = '^(finanzen$|abi$|abi_summary$|journal_questions$|note_folders$|cal_|ev_|bd_|sub_|subd_|zk_)';
 const RE = new RegExp(SECRET_DOCS);
 export const isSecret = (t, id) => SECRET_TABLES.includes(t) || (t === 'docs' && RE.test(id));
 export const isEnc = d => typeof d?.enc === 'string' && typeof d?.kid === 'string';

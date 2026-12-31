@@ -158,15 +158,15 @@ Danach öffnest du einmal **Abinoten**, damit der Schnitt für die Startseite be
 
 ## Schritt 11: Verschlüsselung einschalten
 
-Verschlüsselt werden Finanzen, Journal, Notizen, Zukunft und der Kalender samt Klausuren. Auf dem Server liegt davon dann nur noch Zeichensalat, lesen kannst du es nur auf deinen Geräten.
+Verschlüsselt werden Finanzen, Abi, Journal, Habits, Notizen, Zukunft, eigene Bereiche und der Kalender samt Klausuren. Auf dem Server liegt davon dann nur noch Zeichensalat, lesen kannst du es nur auf deinen Geräten.
 
-1. Einmalig: `supabase/migrations/005_verschluesselung.sql` im SQL Editor ausführen (wie in Schritt 2).
+1. Einmalig: `supabase/migrations/005_verschluesselung.sql` und danach `007_abi_habits.sql` im SQL Editor ausführen (wie in Schritt 2).
 2. Die App auf **allen Geräten** einmal neu öffnen, damit überall die neue Version läuft.
 3. **Einstellungen → Verschlüsselung → Einschalten**, ein Passwort mit mindestens 10 Zeichen festlegen (nicht das vom Login).
 4. Den **Notfall-Code** aufschreiben. Ohne Passwort und ohne Code kann niemand die Daten zurückholen, wenn kein Gerät mehr entsperrt ist.
 5. Auf den anderen Geräten das Passwort einmal eingeben.
 
-Nicht verschlüsselt sind To-dos, Stundenplan, Abinoten, Habits, Fitness und Einstellungen. Sichtbar bleibt auch, wie viele Einträge es gibt, wann sie geändert wurden und an welchen Tagen ein Foto unter „Entwicklung“ oder ein Journaleintrag existiert.
+Nicht verschlüsselt sind To-dos, Stundenplan, Fitness und Einstellungen. Sichtbar bleibt auch, wie viele Einträge es gibt, wann sie geändert wurden und an welchen Tagen ein Foto unter „Entwicklung“ oder ein Journaleintrag existiert und an welchen Tagen du einen Habit abgehakt hast (aber nicht welchen).
 Auf dem Gerät selbst liegen die Daten lesbar, dort schützt sie deine Gerätesperre.
 
 ## Schritt 12: Diktieren

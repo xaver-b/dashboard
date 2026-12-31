@@ -9,7 +9,7 @@ registerHooks({
 });
 
 const db = {}; let clock = 0, failWrites = false, failUpdates = 0, dropAnswer = false;
-// Wie in der Datenbank (005_verschluesselung.sql): Ist die Verschlüsselung eingerichtet, kommt Privates nur noch verschlüsselt an
+// Wie in der Datenbank (007_abi_habits.sql): Ist die Verschlüsselung eingerichtet, kommt Privates nur noch verschlüsselt an
 const guard = (t, r) => { if (isSecret(t, r.id) && db.docs?.has('crypt') && !isEnc(r.data)) throw new Error('Dieser Bereich ist verschlüsselt'); };
 globalThis.fakeSb = {
   from(t) {
@@ -150,10 +150,26 @@ test('Neues Passwort und neuer Notfall-Code: die alten gelten nicht mehr', async
   const b = await device(); await b.sync(); assert.equal(await b.unlock(PW), false); assert.equal(await b.unlock(CODE, true), false); assert.equal(await b.unlock('ganz anderes Wort'), true); await b.again(); await b.sync(); assert.equal(b.get('notes', 'n').html, 'GEHEIM-Notiz');
   const c = await device(); await c.sync(); assert.equal(await c.unlock(code, true), true);
 });
+test('Abi und Habits kommen später dazu: wird nachträglich verschlüsselt, nichts geht verloren', async () => {
+  const a = await filled(), b = await device(); await a.start(PW, CODE); await b.sync(); await b.unlock(PW); await b.again(); await b.sync();
+  // So liegt es heute auf dem Server: Verschlüsselung an, Abi und Habits noch lesbar, beide Geräte halten das Umwandeln für erledigt
+  const plain = (t, id, data, deleted = false) => (db[t] ||= new Map()).set(id, { id, data, deleted, updated_at: String(++clock).padStart(9, '0') });
+  plain('docs', 'abi', { value: { v: 1, subs: ['GEHEIM-Fach'] } }); plain('docs', 'abi_summary', { value: { note: 'GEHEIM-2,1' } }); plain('habits', 'h1', { name: 'GEHEIM-Habit' }); plain('habits', 'h2', { name: 'GEHEIM-weg' }, true);
+  for (let i = 0; i < 25; i++) plain('habit_logs', `h1|${i}`, { habit: 'h1', date: 'GEHEIM' + i, done: true });
+  await a.sync(); await b.sync(); assert.match(onServer(), /GEHEIM/); // Haken von früher: es wird nichts mehr umgewandelt
+  for (const d of [a, b]) { d.store.removeItem('dash:crypt:list'); assert.equal(d.store.getItem('dash:crypt:done'), 'true'); }
+  await b.put('habits', 'h1', { name: 'GEHEIM-Habit', emoji: 'x' }); await b.remove('habit_logs', 'h1|3'); await b.persist(); // wartet noch, während a umwandelt
+  const a2 = await device(a.store), b2 = await device(b.store); // beide öffnen die neue Version
+  await a2.sync(); assert.doesNotMatch(onServer(), /GEHEIM/); assert.equal(a2.status.state, 'ok');
+  await b2.sync(); await a2.sync(); assert.doesNotMatch(onServer(), /GEHEIM/); assert.equal(b2.pending(), 0);
+  for (const d of [a2, b2]) { assert.deepEqual(d.get('docs', 'abi').value.subs, ['GEHEIM-Fach']); assert.equal(d.get('docs', 'abi_summary').value.note, 'GEHEIM-2,1'); assert.equal(d.get('habits', 'h1').emoji, 'x'); assert.equal(d.get('habits', 'h2'), null); assert.equal(d.list('habit_logs').length, 24); }
+  const c = await device(); await c.sync(); assert.ok(await c.locked()); assert.equal(c.get('docs', 'abi'), null); await c.unlock(PW); await c.again(); await c.sync(); assert.equal(c.list('habit_logs').length, 24); assert.deepEqual(c.get('docs', 'abi').value.subs, ['GEHEIM-Fach']);
+});
 test('App und Datenbank schützen dieselben Einträge', () => {
-  const sql = readFileSync(new URL('../../supabase/migrations/005_verschluesselung.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/007_abi_habits.sql', import.meta.url), 'utf8');
   assert.ok(sql.includes(`!~ '${SECRET_DOCS}'`)); assert.ok(sql.includes(`array['docs', ${SECRET_TABLES.map(t => `'${t}'`).join(', ')}]`));
-  for (const id of ['settings', 'schedule_times', 'vertretungen', 'vertretung_kurse', 'push_prefs', 'fit_v_1', 'abi', 'crypt', 'home_layout']) assert.ok(!isSecret('docs', id), id);
+  for (const id of ['settings', 'schedule_times', 'vertretungen', 'vertretung_kurse', 'push_prefs', 'fit_v_1', 'abi_x', 'crypt', 'home_layout']) assert.ok(!isSecret('docs', id), id);
+  for (const id of ['abi', 'abi_summary', 'zk_x_1']) assert.ok(isSecret('docs', id), id);
 });
 test.after(() => { globalThis.setInterval = realInterval; });
 test('Backup zurückholen ergänzt nur, was fehlt', async () => {

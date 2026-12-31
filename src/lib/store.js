@@ -38,7 +38,7 @@ export function initStore({ demo = false, user = null } = {}) {
     // Fertig gelöschte Einträge braucht das Gerät nicht mehr (auf dem Server bleiben sie als gelöscht markiert)
     rows[t] = new Map(arr.filter(r => !r.deleted || outbox[t + '|' + r.id]).map(r => [r.id, r]));
   }
-  dropUnread();
+  dropUnread(); if (!demo) newList();
   status.last = ls.get('dash:lastsync', null);
   // Beim Verlassen speichern: Was andere Bereiche erst danach ablegen (z. B. eine offene Notiz), schreibt queue() sofort
   const leave = () => { leaving = true; persistNow(); }, back = () => { leaving = false; };
@@ -68,7 +68,14 @@ export function clearStore() {
 
 // ---------- Verschlüsselung (crypt.js) ----------
 // Auf dem Gerät liegen die Einträge lesbar, auf dem Server verschlüsselt. Ver- und entschlüsselt wird nur beim Hoch- und Herunterladen.
-const DONE = 'dash:crypt:done'; // dieses Gerät hat geprüft, dass auf dem Server nichts Lesbares mehr liegt
+// DONE: Dieses Gerät hat geprüft, dass auf dem Server nichts Lesbares mehr liegt. Kommt ein Bereich zur Verschlüsselung dazu, LIST erhöhen:
+// Dann prüft jedes Gerät noch einmal und holt alles Verschlüsselte einmal neu (die alte Version hat davon vielleicht etwas übersprungen).
+const DONE = 'dash:crypt:done', LISTV = 'dash:crypt:list', LIST = 2;
+function newList() {
+  if (ls.get(LISTV) === LIST) return;
+  ls.del(DONE); if (cryptMeta()) reload(['docs', ...SECRET_TABLES]);
+  ls.set(LISTV, LIST);
+}
 export const cryptMeta = () => getDoc('crypt');
 /** Verschlüsselung ist eingerichtet, aber dieses Gerät kennt den Schlüssel (noch) nicht */
 export const isLocked = () => { const m = cryptMeta(); return !!m && deviceKid() !== m.kid; };
