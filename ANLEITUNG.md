@@ -198,6 +198,8 @@ Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `su
 ## Training
 
 - **Training starten:** zeigt immer nur eine Übung. Mit − und + trägst du ein, wie viele du wirklich geschafft hast, dann **Satz geschafft**. Die Pause läuft von selbst.
+- **Fertig:** Bist du mit allen Übungen durch, ist das Training sofort gespeichert und zählt als Einheit der Woche. Die Punkte zeigen, wie viele Einheiten du schon hast.
+- **Bewerten:** *Leicht* macht das nächste Training etwas schwerer, *Schwer* etwas leichter. Bei *Perfekt* geht es weiter wie geplant, bei *Mittel* bleibt es gleich. Das geht auch später, mit „Training bewerten“ oder „Ändern“.
 - **Nur 15 Minuten Zeit:** macht daraus eine kurze Fassung. Sie zählt für die Woche, macht den Plan aber nicht schwerer.
 - **Tauschen:** solange noch kein Satz abgehakt ist. Auf Wunsch kommt die Übung nie wieder; zurückholen unter Fitness → Einstellungen.
 - **Ich war heute krank / keine Zeit / was anderes gemacht:** Der Plan passt sich an. Bei „keine Zeit“ rückt das Training auf einen anderen Tag, wenn es in die Woche passt.

@@ -372,3 +372,36 @@ test('Letztes Mal, Rekorde und neue Bestwerte', () => {
   assert.equal(recordsOf(s, D(4), { items: [it({ id: 'neu' })] }).length, 0, 'beim ersten Mal kein Rekord');
   assert.deepEqual(newBests(s, D(4), { items: [it({ got: [7, 5] })] }), { pull: 7 }); assert.deepEqual(newBests(s, D(4), { items: [it({ got: [6, 5] })] }), {});
 });
+
+/* ---------- Bewertung am Ende: leicht, perfekt, mittel, schwer ---------- */
+test('Bewertung wirkt schon beim nächsten Training: leicht mehr, schwer weniger, perfekt und mittel wie geplant', () => {
+  for (const [push, pull] of [[3, 0], [12, 2], [22, 6], [45, 14]]) {
+    const s0 = gkState({ tests: [{ date: MON, push, pull }] }), next = f => { const s = finish(s0, D(trainDays(s0)[0]), f); return dayPlan(s, nextTraining(fresh({ ...s, today: D(trainDays(s0)[0] + 1) })).day).training; };
+    const [l, p, m, h] = ['leicht', 'passt', 'mittel', 'schwer'].map(next), sum = t => t.items.reduce((a, i) => a + i.reps * i.sets, 0);
+    for (const t of [l, m, h]) assert.deepEqual(t.items.map(i => [i.id, i.sets]), p.items.map(i => [i.id, i.sets]), 'gleiche Übungen und Sätze');
+    assert.ok(sum(l) > sum(p) && sum(p) > sum(h) && sum(m) <= sum(p), `${push}/${pull}: ${[l, p, m, h].map(sum)}`);
+    assert.ok(l.notes.some(x => /leicht/.test(x)) && h.notes.some(x => /schwer/.test(x)) && !m.notes.some(x => /mittel|leicht|schwer/.test(x)));
+    l.items.forEach((i, k) => assert.ok(i.reps - p.items[k].reps <= (i.unit === 'sec' ? 10 : 2) && i.reps >= p.items[k].reps, i.name)); h.items.forEach((i, k) => assert.ok(i.reps >= 1 && i.reps <= p.items[k].reps, i.name));
+  }
+});
+test('Bewertung: schaukelt sich nicht auf, auch nicht über viele Wochen', () => {
+  const s0 = gkState(), vol = s => dayPlan(s, nextTraining(s).day).training.items.reduce((a, i) => a + i.reps * i.sets, 0), start = vol(s0);
+  const all = f => play(s0, 42, () => f), L = all('leicht'), P = all('passt'), M = all('mittel'), H = all('schwer');
+  assert.ok(standing(L).stage > standing(P).stage && standing(P).stage > standing(M).stage); assert.equal(standing(M).stage, 0, 'mittel hält den Stand');
+  assert.ok(vol(H) < start && vol(H) > start * 0.3, 'schwer: leichter, aber nie nichts');
+  for (const s of [L, P, M, H]) for (const t of Object.values(s.logs)) for (const i of t.items) assert.ok(i.reps >= 1 && i.sets >= 1 && i.reps <= 90 && Number.isInteger(i.reps), `${i.name}: ${i.reps}`);
+  const back = play(fresh({ ...H, today: D(42) }), 0); let b = back; for (let d = 42; d < 70; d++) { b = fresh({ ...b, today: D(d) }); if (daySlot(b, D(d)).training) b = finish(b, D(d), 'passt'); }
+  assert.ok(vol(fresh({ ...b, today: D(70) })) > vol(H), 'danach geht es wieder aufwärts');
+});
+test('Bewertung: mittel zählt nicht zur nächsten Steigerung; ohne Bewertung wie perfekt; Kurzversion macht nichts schwerer', () => {
+  const s0 = gk(20, 5, {}, []); let n = 0;
+  assert.equal(standing(play(s0, 7, () => (n++ ? 'passt' : 'mittel'))).open, 2); assert.equal(standing(play(s0, 7, () => 'mittel')).open, 0);
+  const first = D(trainDays(s0)[0]), strip = (s, o) => fresh({ ...s, logs: { [first]: { ...s.logs[first], ...o } } }), plan = s => JSON.stringify(dayPlan(fresh({ ...s, today: D(trainDays(s0)[0] + 2) }), D(trainDays(s0)[0] + 2)));
+  const p = finish(s0, first, 'passt'); assert.equal(plan(strip(p, { feedback: undefined })), plan(p));
+  const e = finish(s0, first, 'leicht'); assert.equal(plan(strip(e, { short: true })), plan(strip(p, { short: true }))); assert.equal(plan(strip(e, { pain: true })), plan(strip(p, { pain: true })));
+  assert.equal(weekInfo(fresh({ ...strip(p, { feedback: undefined }), today: first }), first).done, 1, 'zählt auch ohne Bewertung als Einheit');
+});
+test('Bewertung bei gleicher Übung: schwer weniger, mittel gleich', () => {
+  const c = context(mk(HOME), versionFor(mk(HOME).versions, MON), MON), ex = EX.find(e => e.load === 'kb'), e = { reps: 11, sets: 3, kg: 15, done: [true, true, true] }, F = f => progress(ex, e, { feedback: f }, c);
+  assert.equal(F('schwer').reps, 10); assert.equal(F('schwer').dir, 'down'); assert.equal(F('mittel').reps, 11); assert.ok(F('passt').reps === 12 && F('leicht').reps > 12);
+});

@@ -55,6 +55,6 @@ export function fitnessEvents(day, atTime) {
   const s = daySlot(fitState(), day);
   const ev = (id, title, color, time, dur) => { const a = atTime(day, time || '17:00'); return { id, kind: 'fitness', day, title, color, start: a.toISOString(), end: new Date(+a + (dur || 60) * 60e3).toISOString(), allDay: false, location: '', notes: '' }; };
   const out = s.sports.filter(x => !x.off).map(x => ev(`fit-${day}-${x.id}`, x.name, pickColor('fit_sport', FIT_COLORS.fit_sport), x.time, x.dur));
-  if (s.training) out.push(ev(`fit-${day}`, 'Training: ' + s.training.title, pickColor('fit_training', FIT_COLORS.fit_training), s.training.time, s.training.dur));
+  if (s.training) out.push(ev(`fit-${day}`, `${fitState().logs[day]?.status === 'fertig' ? '✓ ' : ''}Training: ${s.training.title}`, pickColor('fit_training', FIT_COLORS.fit_training), s.training.time, s.training.dur));
   return out;
 }

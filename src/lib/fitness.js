@@ -18,7 +18,9 @@ export const EQUIP = {
 export const BANDS = { 1: 'leicht', 2: 'mittel', 3: 'stark' };
 export const INJURIES = { knie: 'Knie', schulter: 'Schulter', ruecken: 'Rücken', handgelenk: 'Handgelenk', ellenbogen: 'Ellenbogen', huefte: 'Hüfte', knoechel: 'Fuß / Knöchel', nacken: 'Nacken' };
 export const INTENSITY = { 1: 'locker', 2: 'normal', 3: 'anstrengend' };
-export const FEEDBACK = { leicht: 'Leicht', passt: 'Passt', schwer: 'Schwer' };
+/** Bewertung am Ende: Name und was der Plan daraus macht („passt“ hieß früher auch auf dem Knopf so) */
+export const FEEDBACK = { leicht: 'Leicht', passt: 'Perfekt', mittel: 'Mittel', schwer: 'Schwer' };
+export const EFFECT = { leicht: 'wird schwerer', passt: 'weiter wie geplant', mittel: 'bleibt gleich', schwer: 'wird leichter' };
 export const DEFAULT_PROFILE = { age: null, ageAt: '', height: null, sex: '', goals: ['fit'], level: 0, perWeek: 3, days: [0, 1, 2, 3, 4, 5, 6], time: '17:00', dur: 30, inj: [], injText: '', eq: [], eqd: {} };
 const PAUSE_DAYS = 18; // ab dieser Lücke wird eine Übung etwas leichter wieder aufgenommen
 
@@ -351,7 +353,7 @@ export function progress(ex, entry, { feedback, pain, gentle, gap = 0 }, c, hiMi
   const wide = u === 'wdh' && loads && (!next || ex.load === 'band' || next / kg > 1.25), lim = wide ? Math.min(Math.max(hi, 20), hi + 4) : hi;
   let reps = clamp((entry.reps || lo) - (entry.adj || 0), lo, lim);
   const done = entry.done || [], total = done.length || entry.sets || 1, ok = fullSets(entry), ratio = ok / total;
-  if (ok === total && feedback !== 'schwer' && done.every((_, i) => entry.got?.[i] >= entry.reps + 2 * inc)) feedback = 'leicht'; // deutlich mehr geschafft als verlangt
+  if (ok === total && feedback !== 'schwer' && feedback !== 'mittel' && done.every((_, i) => entry.got?.[i] >= entry.reps + 2 * inc)) feedback = 'leicht'; // deutlich mehr geschafft als verlangt
   const out = (dir, why) => ({ step, kg, reps, bonus, tier, dir, why });
   const mid = r => Math.max(r.lo, Math.round((r.lo + r.hi) / 2 / INC[r.u]) * INC[r.u]);
   const down = why => {
@@ -369,7 +371,11 @@ export function progress(ex, entry, { feedback, pain, gentle, gap = 0 }, c, hiMi
   if (pain) return out('hold', 'Bleibt gleich, weil dir letztes Mal etwas wehgetan hat.');
   if (gentle) return out('hold', 'Bleibt gleich, weil du gerade erst wieder fit bist.');
   if (ratio < 1) return out('hold', `Bleibt gleich, bis du alle Sätze schaffst (${ok} von ${total}).`);
-  if (feedback === 'schwer') return out('hold', 'Bleibt gleich, weil es letztes Mal schwer war.');
+  if (feedback === 'schwer') {
+    if (reps > lo) { reps = Math.max(lo, reps - inc); return out('down', 'Etwas weniger, weil es letztes Mal schwer war.'); }
+    return out('hold', 'Bleibt gleich, weil es letztes Mal schwer war.');
+  }
+  if (feedback === 'mittel') return out('hold', 'Bleibt gleich, weil es letztes Mal mittel war.');
   const good = feedback === 'leicht' ? 'letztes Mal war es leicht' : 'letztes Mal alles geschafft';
   if (bonus < 0) { bonus = 0; return out('up', `Wieder ein Satz mehr, ${good}.`); }
   if (reps < lim) { const old = reps; reps = Math.min(lim, reps + inc * (feedback === 'leicht' ? 2 : 1)); return out('up', `+${reps - old} ${(reps - old === 1 ? ONE : MANY)[u]}, ${good}.`); }
@@ -419,6 +425,20 @@ function buildTraining(state, c, slot, o = {}) {
   if (gentle) { less = 1; notes.unshift('Du hattest eine Pause, weil es dir nicht gut ging. Darum fängst du sanft wieder an: weniger Sätze, keine Sprünge. Trainiere erst, wenn du dich wieder ganz gesund fühlst.'); }
   if (logs[0] && logs[0].pain) notes.push('Letztes Mal hat dir etwas wehgetan. Es wird nichts gesteigert. Tut es noch weh, mach Pause und trag die Stelle in den Einstellungen ein.');
 
+  // Bewertung vom letzten Training: gilt gleich für das nächste, auch wenn andere Übungen dran sind. Die Kurzversion macht nichts schwerer.
+  const was = logs[0], fresh = was && !less && !o.short && diffDays(was.date, known) <= 10;
+  const nudge = fresh && was.feedback === 'leicht' && !was.short && !was.pain ? 1 : fresh && was.feedback === 'schwer' ? -1 : 0;
+  if (nudge) notes.push(nudge > 0 ? 'Dein letztes Training war leicht. Darum ist es heute etwas schwerer.' : 'Dein letztes Training war schwer. Darum ist es heute etwas leichter.');
+  const memo = new Map(), keep = (it, L, max = Infinity) => { memo.set(it, [L, max]); return it; };
+  /** Schwer, aber alles geschafft: erst einmal gleich lassen, weniger wird es am Ende über nudged */
+  const rated = L => nudge < 0 && L.l === was && fullSets(L.e) === (L.e.done || []).length ? 'mittel' : L.l.feedback;
+  const nudged = it => { // erst ganz am Ende, damit die Zahl der Sätze gleich bleibt
+    const [L, max] = memo.get(it) || []; if (!nudge || L && L.l === was && (nudge < 0 ? it.dir === 'down' : !S)) return it; // diese Übung ist schon über ihre eigene Steigerung angepasst
+    const by = nudge * (it.unit === 'sec' ? (it.reps >= 15 ? 5 : 2) : 1), reps = it.reps + by;
+    if (reps < (it.unit === 'min' ? 5 : 1) || reps > max) return it;
+    return { ...it, reps, adj: it.adj + by, ...(it.dir === 'down' || it.dir === 'up' && nudge > 0 ? {} : { dir: nudge > 0 ? 'up' : 'down', why: `Ein bisschen ${nudge > 0 ? 'mehr' : 'weniger'} als geplant, weil dein letztes Training ${nudge > 0 ? 'leicht' : 'schwer'} war.` }) };
+  };
+
   // Ganzkörper nach Können: Stand aus Bestwerten und wirklich gemachten Krafttrainings
   const S = p.gk ? strength(state.tests, [...logs].reverse(), day, needFor(p.perWeek), diffDays, bests(state, p, day)) : null;
   if (S && S.push.date && diffDays(S.push.date < S.pull.date ? S.push.date : S.pull.date, day) >= 28) notes.push('Dein letzter Test ist über 4 Wochen her. Trag unter „Veränderungen“ neue Bestwerte ein, dann passt der Plan wieder genau.');
@@ -429,7 +449,7 @@ function buildTraining(state, c, slot, o = {}) {
     used.add(ex.id);
     const L = last(keyOf(ex.id)); let st;
     if (L) {
-      const how = { feedback: L.l.feedback, pain: L.l.pain, gentle, gap: diffDays(L.l.date, known) };
+      const how = { feedback: rated(L), pain: L.l.pain, gentle, gap: diffDays(L.l.date, known) };
       st = progress(ex, L.e, how, cc, hiMin);
       if (S && st.dir === 'up' && S.stage <= (L.e.stage ?? -99)) st = { ...progress(ex, L.e, { ...how, gentle: true }, cc, hiMin), dir: '', why: '' }; // schwerer erst mit der nächsten Stufe
     }
@@ -442,8 +462,8 @@ function buildTraining(state, c, slot, o = {}) {
     const sets = pattern === 'cardio' || pattern === 'mob' ? 1 : cut ? 1 + (st.tier ? 1 : 0) : 2 + (st.tier ? 1 : 0);
     const eq = [...(ex.eq || []), ...(V.eq || [])], per = eq.includes('kh2') ? 'je Hantel' : eq.includes('kb2') ? 'je Kettlebell' : ex.load === 'lh' ? 'mit Stange' : '';
     const tempo = u !== 'wdh' ? '' : st.tier >= 3 ? '3 Sekunden ablassen, 2 Sekunden halten.' : st.tier === 2 ? '3 Sekunden ablassen.' : '';
-    return { key: keyOf(ex.id), id: ex.id, p: pattern, name: V.n || ex.n, hint: V.h || ex.h || '', tempo, sets, reps, unit: u, uni: !!(V.uni ?? ex.uni), kg: st.kg, load: ex.load || '', per,
-      ...(S ? { stage: S.stage } : {}), step: st.step, tier: st.tier, bonus: st.bonus, adj: reps - st.reps, rest: Math.round((REST[pattern] ?? 60) * (st.tier >= 4 ? 0.65 : 1)), dir: st.dir, why: st.why, cut };
+    return keep({ key: keyOf(ex.id), id: ex.id, p: pattern, name: V.n || ex.n, hint: V.h || ex.h || '', tempo, sets, reps, unit: u, uni: !!(V.uni ?? ex.uni), kg: st.kg, load: ex.load || '', per,
+      ...(S ? { stage: S.stage } : {}), step: st.step, tier: st.tier, bonus: st.bonus, adj: reps - st.reps, rest: Math.round((REST[pattern] ?? 60) * (st.tier >= 4 ? 0.65 : 1)), dir: st.dir, why: st.why, cut }, L);
   };
   /** Liegestütze, Klimmzüge, Überkopf, Dips: Vorgabe direkt aus dem Bestwert */
   const makeMax = (kind, type, only) => {
@@ -454,16 +474,17 @@ function buildTraining(state, c, slot, o = {}) {
     used.add(q.id);
     const L = last(q.id), name = kind === 'pull' ? 'Klimmzüge' : 'Liegestütze'; let { reps, sets } = q, dir = '', why = base.date ? `Berechnet aus deinem Bestwert: ${base.best} ${name} am Stück.` : '';
     if (L && L.l.date >= base.date) {
-      const n = (L.e.done || []).length || 1, ok = fullSets(L.e), hard = L.l.feedback === 'schwer'; why = '';
-      if ((L.e.done || []).some(Boolean) && ok < n && (hard || ok / n < 0.5)) { const r = Math.min(reps, Math.max(1, Math.floor(L.e.reps * 0.85))); if (r >= L.e.reps) sets = Math.max(2, L.e.sets - 1); reps = r; dir = 'down'; why = `Letztes Mal ${ok} von ${n} Sätzen geschafft: etwas weniger.`; }
-      else if (ok < n || hard || L.l.pain) { if (reps >= L.e.reps) { reps = L.e.reps; sets = Math.min(sets, Math.max(2, L.e.sets)); } dir = 'hold'; why = L.l.pain ? 'Bleibt gleich, weil dir letztes Mal etwas wehgetan hat.' : hard ? 'Bleibt gleich, weil es letztes Mal schwer war.' : 'Bleibt gleich, bis du alle Sätze schaffst.'; }
-      else { reps = Math.min(reps, L.e.reps + (kind === 'push' ? 2 : 1)); if (S.stage > (L.e.stage ?? -99) && reps * sets > L.e.reps * L.e.sets) { dir = 'up'; why = 'Etwas mehr als letztes Mal, weil du deine Krafttrainings gemacht hast.'; } }
+      const n = (L.e.done || []).length || 1, ok = fullSets(L.e), hard = rated(L) === 'schwer', so = rated(L) === 'mittel', had = L.e.reps - (L.e.adj || 0); why = '';
+      if ((L.e.done || []).some(Boolean) && ok < n && (hard || ok / n < 0.5)) { const r = Math.min(reps, Math.max(1, Math.floor(had * 0.85))); if (r >= had) sets = Math.max(2, L.e.sets - 1); reps = r; dir = 'down'; why = `Letztes Mal ${ok} von ${n} Sätzen geschafft: etwas weniger.`; }
+      else if (hard && ok === n && !L.l.pain) { if (had > 1) reps = Math.min(reps, had - 1); else sets = Math.min(sets, Math.max(2, L.e.sets - 1)); dir = 'down'; why = 'Etwas weniger, weil es letztes Mal schwer war.'; }
+      else if (ok < n || hard || so || L.l.pain) { if (reps >= had) { reps = had; sets = Math.min(sets, Math.max(2, L.e.sets)); } dir = 'hold'; why = L.l.pain ? 'Bleibt gleich, weil dir letztes Mal etwas wehgetan hat.' : hard ? 'Bleibt gleich, weil es letztes Mal schwer war.' : ok === n ? 'Bleibt gleich, weil es letztes Mal mittel war.' : 'Bleibt gleich, bis du alle Sätze schaffst.'; }
+      else { reps = Math.min(reps, had + (kind === 'push' ? 2 : 1)); if (S.stage > (L.e.stage ?? -99) && reps * sets > had * L.e.sets) { dir = 'up'; why = 'Etwas mehr als letztes Mal, weil du deine Krafttrainings gemacht hast.'; } }
     }
     if (less || o.short) sets = Math.min(sets, 2);
-    return { key: q.id, id: q.id, p: kind, name: q.n, hint: q.h, tempo: '', sets, reps, unit: 'wdh', uni: !!q.uni, kg: null, load: '', per: '', stage: S.stage, step: 0, tier: 0, bonus: 0, adj: 0, rest: q.rest, dir, why, cut: !!less, fix: true };
+    return keep({ key: q.id, id: q.id, p: kind, name: q.n, hint: q.h, tempo: '', sets, reps, unit: 'wdh', uni: !!q.uni, kg: null, load: '', per: '', stage: S.stage, step: 0, tier: 0, bonus: 0, adj: 0, rest: q.rest, dir, why, cut: !!less, fix: true }, L, 0.9 * (q.a + q.f * base.now));
   };
   if (o.swap) {
-    const cur = o.swap.items, old = cur[o.swap.i], out = [], add = it => { if (it) out.push({ ...it, p: old.p, sets: old.sets, done: Array(old.sets).fill(false) }); };
+    const cur = o.swap.items, old = cur[o.swap.i], out = [], add = it => { if (it) out.push({ ...nudged(it), p: old.p, sets: old.sets, done: Array(old.sets).fill(false) }); };
     for (const it of cur) used.add(it.id);
     const type = (FULL[slot.variant % FULL.length].split(' ').map(x => x.split(':')).find(x => x[0] === old.p) || [])[1];
     if (S && LADDER[old.p]) for (const x of LADDER[old.p]) { let it = null; for (const t of [type, 'M', 'V', 'S']) if (!it && DAY_TYPE[t]) it = makeMax(old.p, t, x.id); add(it); }
@@ -500,7 +521,7 @@ function buildTraining(state, c, slot, o = {}) {
   if (finisher) items.push(finisher);
   if (hand) items.push(hand);
   if (S && items[1] && items[0].fix && items[1].fix) { items[0].pair = items[1].name; items[1].pair = items[0].name; } // abwechselnd: spart Pausen
-  for (const it of items) it.done = Array(it.sets).fill(false);
+  items.forEach((it, i) => { items[i] = { ...nudged(it), done: Array(it.sets).fill(false) }; });
   const names = (src, n) => src.filter(x => okArea(x, c.areas)).slice(0, n).map(x => x.n);
   const warm = names(WARM, o.short ? 1 : S ? 3 : 4), first = items.find(i => i.load && i.load !== 'band' && i.unit === 'wdh');
   if (S) { if (!c.areas.has('handgelenk')) warm.push('1 Minute Handgelenke kreisen und vorsichtig dehnen'); if (items[0] && items[0].fix) warm.push(`2 bis 3 lockere Wiederholungen „${items[0].name}“ oder eine leichtere Form davon`); }

@@ -9,10 +9,13 @@
 .fp-big { min-width: 2ch; font-size: clamp(92px, 30vw, 150px); font-weight: 700; letter-spacing: -.05em; line-height: 1.05; } .fp-n { display: flex; align-items: center; justify-content: center; gap: clamp(14px, 6vw, 34px); margin-top: 10px; } .fp-n .icon-btn { width: 56px; height: 56px; font-size: 26px; }
 .fp-kg { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; font-size: 18px; } .fp-kg .icon-btn { width: 44px; height: 44px; font-size: 20px; } .fp .icon-btn:disabled { opacity: .3; }
 .fp-rest .fp-bar { flex: none; width: min(280px, 80%); margin: 4px auto 34px; }
-.fp ul { display: inline-block; margin: 14px 0 0; padding-left: 20px; text-align: left; line-height: 1.7; } .fp-pain { margin: 20px 0 14px; }
+.fp ul { display: inline-block; margin: 14px 0 0; padding-left: 20px; text-align: left; line-height: 1.7; } .fp-q { margin: 0; text-align: center; }
 .fp-rec { display: grid; gap: 4px; margin: 16px 0; padding: 14px 16px; border-radius: var(--r-inner); background: var(--surface-2); }
 .fp-foot { flex: none; } .fp-go { width: 100%; min-height: 66px; font-size: 19px; font-weight: 600; } .fp-a { display: flex; justify-content: center; gap: 6px; margin-top: 8px; min-height: 44px; } .fp-a .link { min-height: 44px; padding: 0 14px; font-size: 15px; }
-.fp-fb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .fp-fb .btn { min-height: 62px; }
+.fp-pain { display: flex; justify-content: center; margin: 10px 0 12px; }
+.fp-fb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .fp-fb .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; height: auto; padding: 8px; } .fp-fb b { font-size: 17px; font-weight: 600; } .fp-fb span { font-size: 13px; font-weight: 400; }
+.ft-units { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--ink-2); font-size: 15px; } .ft-units b { color: var(--ink); font-weight: 600; } .ft-units span { display: inline-flex; gap: 5px; margin-right: 4px; } .ft-units i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-3); } .ft-units i.on { background: var(--accent); box-shadow: none; } .fp .ft-units { justify-content: center; margin: 12px 0 18px; }
+.ft-sets-edit { display: block; min-height: 44px; margin: 8px auto 0; }
 @media (max-height: 700px) { .fp-big { font-size: 84px; } .fp-go { min-height: 56px; } }
 body:has(> .fp) #toast { top: calc(64px + env(safe-area-inset-top)); bottom: auto; } /* sonst läge die Meldung auf dem großen Knopf */
 .fo-t { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 420px; margin: 28px auto 0; } .fo-t button { display: grid; gap: 2px; padding: 14px 4px; border: 0; border-radius: var(--r-inner); background: var(--surface-2); color: var(--ink-2); font-size: 13px; } .fo-t b { color: var(--ink); font-size: 26px; font-weight: 600; } .fo-t .on { background: var(--accent); color: var(--accent-ink); } .fo-t .on b { color: inherit; }

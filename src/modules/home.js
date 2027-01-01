@@ -208,7 +208,7 @@ export default {
       const day = daySlot(s, td), w = weekInfo(s, td), n = nextTraining(s), sport = day.sports.filter(x => !x.off);
       const when = d => d === td ? 'Heute' : d === tomorrow ? 'Morgen' : fmtDate(d, { weekday: 'long' });
       const body = day.sick ? row('Pause', 'Gute Besserung. Kein Training, bis du wieder fit bist.')
-        : (sport.length ? `<div class="hm-fit-s">${sport.map(x => `Heute ${esc(x.time)} · ${esc(x.name)}`).join('<br>')}</div>` : '')
+        : (s.logs[td]?.status === 'fertig' ? '<div class="hm-fit-s">✓ Training für heute geschafft</div>' : '') + (sport.length ? `<div class="hm-fit-s">${sport.map(x => `Heute ${esc(x.time)} · ${esc(x.name)}`).join('<br>')}</div>` : '')
           + (n ? row(n.training.title, `${when(n.day)} um ${esc(n.training.time)} · ${n.training.dur} Min.`) : row('Kein Training geplant', 'Einstellungen ansehen'));
       return box(`${w.done} von ${w.target} diese Woche`, `${body}<div class="zk-bar" style="margin:12px 0 2px"><i style="width:${w.target ? Math.min(100, Math.round(w.done / w.target * 100)) : 0}%"></i></div>`);
     }

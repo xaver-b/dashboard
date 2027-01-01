@@ -8,7 +8,7 @@ import { ICONS } from '../lib/nav.js';
 import { fitState, saveLog, removeLog, saveWeight, removeWeight, saveBest, removeBest, saveVersion, currentVersion, endSick, removeSick, setSkip } from '../lib/fitness-data.js';
 import { setupView, onceSheet, occurrenceSheet, sickSheet, num, bestFields, readBest } from './fitness-setup.js';
 import { timerOn, setTimer, startRest, stopTimer, leaveTimer } from './fitness-timer.js';
-import { openPlayer, closePlayer, recordText } from './fitness-player.js';
+import { openPlayer, closePlayer, recordText, unitsHTML, rateHTML, effectOf } from './fitness-player.js';
 import './zukunft.css'; // Fortschrittsbalken
 import './fitness.css';
 
@@ -68,7 +68,7 @@ export default {
       const li = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
       return `<div class="card ft-train"><div class="ft-hero"><div><span class="small">${esc(t.time)} Uhr · etwa ${t.est} Min.</span><h2>${esc(t.title)}${t.short ? ', kurz' : ''}</h2></div>${n || fertig ? `<b class="num ft-count">${n}<small> / ${m}</small></b>` : ''}</div>
         ${n ? `<div class="zk-bar"><i style="width:${m ? n / m * 100 : 0}%"></i></div>` : ''}
-        ${fertig ? `<p class="ft-done"><b>Training geschafft</b>${t.feedback ? ` · ${esc(FEEDBACK[t.feedback] || '')}` : ''}${canEdit(d) ? ' <button class="link" data-reopen>Ändern</button>' : ''}</p>` : ''}
+        ${fertig ? `<p class="ft-done"><b>Training geschafft</b>${t.feedback ? ` · ${esc(FEEDBACK[t.feedback] || '')}` : ''}${canEdit(d) && t.feedback ? ' <button class="link" data-rate>Ändern</button>' : ''}</p>${unitsHTML(d)}${canEdit(d) && !t.feedback ? '<button class="btn block" data-rate>Training bewerten</button>' : ''}` : ''}
         ${rec.length ? `<div class="ft-notes"><p><b>Neuer Rekord</b></p>${rec.map(r => `<p class="num">${esc(recordText(r))}</p>`).join('')}</div>` : ''}
         ${now && t.items.length ? `<button class="btn block ft-start" data-start>${n ? 'Weiter trainieren' : 'Training starten'}</button>${n ? '' : `<button class="btn ghost block ft-short" data-short>${t.short ? 'Doch das ganze Training' : 'Nur 15 Minuten Zeit'}</button>`}` : ''}
         ${(t.notes || []).length && !fertig ? `<div class="ft-notes">${t.notes.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
@@ -97,7 +97,7 @@ export default {
           ${sp || x.sick ? `<div class="ft-day-a">${sp}${x.sick ? `<button class="btn ghost small" data-unsick="${d}">Pause entfernen</button>` : ''}</div>` : ''}</div>`;
       }).join('');
       return `<div class="ft-weeknav"><button class="icon-btn" data-week="-7" aria-label="Vorherige Woche">‹</button><b>${esc(fmtDate(mon, { day: 'numeric', month: 'short' }))} bis ${esc(fmtDate(shiftDay(mon, 6), { day: 'numeric', month: 'short' }))}</b><button class="icon-btn" data-week="7" aria-label="Nächste Woche">›</button></div>
-        <div class="card"><div class="card-h"><h2>Wochenplan</h2><span class="small num">${info.done} von ${info.target} geschafft</span></div>
+        <div class="card"><div class="card-h"><h2>Wochenplan</h2></div>${unitsHTML(mon)}
           ${info.hints.map(h => `<div class="ft-notes"><p>${esc(h)}</p></div>`).join('')}<div>${rows}</div>
           <div class="btn-row"><button class="btn ghost" data-once="done">Sport nachtragen</button><button class="btn ghost" data-once="plan">Sport planen</button></div></div>`;
     }
@@ -162,30 +162,40 @@ export default {
     function tick(d, i, n) {
       let on = false;
       editLog(d, log => { on = log.items[i].done[n] = !log.items[i].done[n]; if (log.items[i].got) log.items[i].got[n] = null; });
+      if (on && !dayPlan(fitState(), d).training.items.some(x => x.done.includes(false))) return finish(d); // letzter Satz: fertig
       if (d !== today() || !timerOn()) return;
       const t = dayPlan(fitState(), d).training, it = t?.items[i];
       if (!on || !it || done(t) === all(t)) return stopTimer();
       const left = x => !x.done.every(Boolean), pair = t.items.find(x => x.name === it.pair && left(x)), next = pair || (left(it) ? it : t.items.slice(i + 1).find(left) || t.items.find(left));
       startRest(it.rest || 60, next?.name);
     }
+    /** Training abschließen: zählt sofort als Einheit der Woche, die Bewertung kommt danach */
     function finish(d) {
       const t = dayPlan(fitState(), d).training; if (!t) return;
       if (!done(t)) return toast('Hake zuerst mindestens einen Satz ab');
-      const open = all(t) - done(t);
-      const s = sheet('Wie war das Training?', `${open ? `<p class="muted">${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch offen. Das ist okay, der Plan passt sich an.</p>` : ''}
-        <label class="check"><input type="checkbox" data-pain> Mir hat dabei etwas wehgetan</label>
-        <div class="btn-row">${Object.entries(FEEDBACK).map(([k, l]) => `<button class="btn ghost" data-fb="${k}">${l}</button>`).join('')}</div>`);
-      s.el.onclick = e => {
-        const b = e.target.closest('[data-fb]'); if (!b) return;
-        const pain = s.el.querySelector('[data-pain]').checked; s.close(); complete(d, b.dataset.fb, pain);
-      };
+      if (markDone(d)) toast('Stark! Dein Bestwert ist jetzt höher');
+      rateSheet(d);
     }
-    function complete(d, feedback, pain) {
+    function markDone(d) {
       const s = fitState(), t = dayPlan(s, d).training; if (!t) return;
       const best = newBests(s, d, t);
-      editLog(d, log => { log.status = 'fertig'; log.feedback = feedback; log.pain = pain; }); stopTimer();
-      if (Object.keys(best).length) saveBest(best, d); // mehr am Stück als der eingetragene Bestwert
-      toast(pain ? 'Gespeichert. Schone die Stelle, und geh zum Arzt, wenn es nicht besser wird' : Object.keys(best).length ? 'Stark! Dein Bestwert ist jetzt höher' : 'Stark! Training gespeichert');
+      editLog(d, log => { log.status = 'fertig'; }); stopTimer();
+      if (!Object.keys(best).length) return false;
+      saveBest(best, d); return true; // mehr am Stück als der eingetragene Bestwert
+    }
+    function rate(d, feedback) {
+      editLog(d, log => { log.feedback = feedback; });
+      const t = dayPlan(fitState(), d).training, now = effectOf(feedback, t);
+      toast(t.pain ? 'Gespeichert. Schone die Stelle, und geh zum Arzt, wenn es nicht besser wird' : feedback === 'passt' ? 'Gespeichert. Es geht weiter wie geplant' : `Gespeichert. Dein Training ${now}`);
+    }
+    function rateSheet(d) {
+      const T = () => dayPlan(fitState(), d).training, t = T(); if (!t) return; const open = all(t) - done(t);
+      const s = sheet('Wie war das Training?', `${open ? `<p class="muted">${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch offen. Das ist okay, der Plan passt sich an.</p>` : ''}${unitsHTML(d)}<div data-r>${rateHTML(t)}</div><button class="link ft-sets-edit" data-reopen>Sätze ändern</button>`);
+      s.el.addEventListener('change', e => { if (!e.target.matches('[data-pain]')) return; editLog(d, log => { log.pain = e.target.checked; }); s.el.querySelector('[data-r]').innerHTML = rateHTML(T()); s.el.querySelector('[data-pain]').focus(); });
+      s.el.addEventListener('click', e => {
+        const b = e.target.closest('[data-p="fb"],[data-reopen]'); if (!b) return; s.close();
+        if (b.dataset.v) rate(d, b.dataset.v); else editLog(d, log => { log.status = 'offen'; log.touched = true; });
+      });
     }
     /** Übung tauschen: für heute, auf Wunsch auch für immer */
     function swapSheet(d, i, after) {
@@ -212,14 +222,14 @@ export default {
       else if (x.week) { week = shiftDay(week || mondayOf(today()), +x.week); paint(); }
       else if (x.set) { const [i, n] = x.set.split(':').map(Number); tick(d, i, n); root.querySelector(`[data-set="${x.set}"]`)?.focus({ preventScroll: true }); }
       else if (x.open) { const i = +x.open; open.has(i) ? open.delete(i) : open.add(i); paint(); root.querySelector(`[data-open="${i}"]`)?.focus({ preventScroll: true }); }
-      else if (b.hasAttribute('data-start')) openPlayer({ day: d, edit: fn => editLog(d, fn), complete: (f, pain) => complete(d, f, pain), swap: (i, after) => swapSheet(d, i, after) });
+      else if (b.hasAttribute('data-start')) openPlayer({ day: d, edit: fn => editLog(d, fn), finish: () => markDone(d), rate: f => rate(d, f), swap: (i, after) => swapSheet(d, i, after) });
       else if (b.hasAttribute('data-short')) { const t = dayPlan(s, d).training; if (!t) return; open.clear(); if (t.short) removeLog(d); else { removeLog(d); saveLog(d, { status: 'offen', ...dayPlan(fitState(), d, { short: true }).training, touched: true }); } }
       else if (x.swap) swapSheet(d, +x.swap);
       else if (b.hasAttribute('data-skip')) { const on = !skipOn(s, d); setSkip(d, on); const n = nextTraining(fitState()); toast(!on ? 'Der Plan ist angepasst' : n ? `Nächstes Training: ${n.day === shiftDay(d, 1) ? 'morgen' : fmtDate(n.day, { weekday: 'long' })}` : 'Der Plan ist angepasst'); }
       else if (b.hasAttribute('data-timer')) { setTimer(!timerOn()); paint(); }
       else if (x.kg) editLog(d, log => { log.items[+x.kg].kg = +x.to; log.touched = true; });
       else if (b.hasAttribute('data-finish')) finish(d);
-      else if (b.hasAttribute('data-reopen')) editLog(d, log => { log.status = 'offen'; log.touched = true; });
+      else if (b.hasAttribute('data-rate')) rateSheet(d);
       else if (x.once) onceSheet(x.once === 'done');
       else if (x.sport) { const sp = daySlot(s, x.day).sports.find(q => q.id === x.sport); if (sp) sp.once ? onceSheet(sp.date < today() || !!sp.done, sp) : occurrenceSheet(sp, x.day); }
       else if (b.hasAttribute('data-sick')) sickSheet();

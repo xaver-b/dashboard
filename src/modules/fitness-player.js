@@ -1,7 +1,7 @@
 // Training Schritt für Schritt: immer nur eine Übung, groß, mit einem Knopf. Die Pause läuft von selbst.
 import { esc } from '../lib/util.js';
 import { onChange } from '../lib/store.js';
-import { FEEDBACK, dayPlan, targetText, loadText, loadsFor, versionFor, pastOf, recordsOf } from '../lib/fitness.js';
+import { FEEDBACK, EFFECT, weekInfo, dayPlan, targetText, loadText, loadsFor, versionFor, pastOf, recordsOf } from '../lib/fitness.js';
 import { fitState } from '../lib/fitness-data.js';
 import { timerOn, startRest, startHold, stopTimer, setView, stayAwake, moreRest } from './fitness-timer.js';
 import '../styles/player.css';
@@ -11,13 +11,24 @@ let shut = null;
 export const closePlayer = () => shut?.();
 export const recordText = r => `${r.name}: ${r.reps}${r.unit === 'sec' ? ' Sek.' : r.unit === 'min' ? ' Min.' : ''}${r.kg ? ` mit ${loadText(r.load, r.kg)}` : ''} (vorher ${r.was.reps}${r.was.kg && r.was.kg !== r.kg ? ` mit ${loadText(r.load, r.was.kg)}` : ''})`;
 
-/** edit(fn) ändert das Training, complete(rückmeldung, schmerz) schließt es ab, swap(i, danach) öffnet das Tauschen */
-export function openPlayer({ day, edit, complete, swap }) {
+/** Einheiten der Woche als Punkte mit Text */
+export function unitsHTML(day) {
+  const { done, target } = weekInfo(fitState(), day), n = Math.max(done, target);
+  return `<p class="ft-units"><span aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i${i < done ? ' class="on"' : ''}></i>`).join('')}</span><b class="num">${done > target ? `${done} ${done === 1 ? 'Einheit' : 'Einheiten'}` : `${done} von ${target} Einheiten`}</b> in dieser Woche</p>`;
+}
+/** Was die Bewertung bewirkt; mit Schmerzen und nach der Kurzversion wird nichts schwerer */
+export const effectOf = (k, t) => (t.pain || t.short) && (k === 'leicht' || k === 'passt') ? EFFECT.mittel : EFFECT[k];
+/** Bewertung: vier Knöpfe und die Frage nach Schmerzen */
+export const rateHTML = t => `<label class="check fp-pain"><input type="checkbox" data-pain ${t.pain ? 'checked' : ''}> Mir hat dabei etwas wehgetan</label>
+  <div class="fp-fb">${Object.entries(FEEDBACK).map(([k, l]) => `<button class="btn ${t.feedback === k ? '' : 'ghost'}" data-p="fb" data-v="${k}"><b>${l}</b><span>${effectOf(k, t)}</span></button>`).join('')}</div>`;
+
+/** edit(fn) ändert das Training, finish() speichert es als fertig (true = neuer Bestwert), rate(bewertung) trägt die Bewertung ein, swap(i, danach) öffnet das Tauschen */
+export function openPlayer({ day, edit, finish, rate, swap }) {
   closePlayer();
   const T = () => dayPlan(fitState(), day).training, left = x => !x.done.every(Boolean), skipped = new Set();
   const start = T(); if (!start) return;
   const began = start.items.some(i => i.done.some(Boolean));
-  let at = Math.max(0, start.items.findIndex(left)), phase = start.items.some(left) ? (began || !start.warm?.length ? 'set' : 'warm') : 'end', reps = null, last = null, clock = null, busy = false;
+  let at = Math.max(0, start.items.findIndex(left)), phase = start.items.some(left) ? (began || !start.warm?.length ? 'set' : 'warm') : 'end', reps = null, last = null, clock = null, busy = false, best = false;
   const el = document.createElement('div'); el.className = 'fp'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Training');
   document.body.appendChild(el); document.body.classList.add('noscroll'); stayAwake(true);
 
@@ -52,16 +63,16 @@ export function openPlayer({ day, edit, complete, swap }) {
       if (!any) return { mid: '<h2>Noch nichts geschafft</h2><p class="fp-h">Du hast alle Übungen übersprungen.</p>', foot: '<button class="btn fp-go" data-p="offen">Zurück zu den Übungen</button>' };
       return { mid: `<h2>${open ? 'Fast alles geschafft' : 'Geschafft!'}</h2>${open ? `<p class="fp-h">${open} ${open === 1 ? 'Satz ist' : 'Sätze sind'} noch offen. Das ist okay, der Plan passt sich an.</p>` : ''}
           ${rec.length ? `<div class="fp-rec"><b>Neuer Rekord</b>${rec.map(r => `<span class="num">${esc(recordText(r))}</span>`).join('')}</div>` : ''}
-          ${t.cool?.length ? `<p class="fp-s">Zum Schluss</p>${list(t.cool)}` : ''}<label class="check fp-pain"><input type="checkbox" data-pain> Mir hat dabei etwas wehgetan</label><p class="fp-s">Wie war das Training?</p>`,
-        foot: `<div class="fp-fb">${Object.entries(FEEDBACK).map(([k, l]) => `<button class="btn" data-p="fb" data-v="${k}">${l}</button>`).join('')}</div>${open ? '<div class="fp-a"><button class="link" data-p="offen">Zurück zu den offenen Sätzen</button></div>' : ''}` };
+          ${best ? '<p class="fp-h">Stark, dein Bestwert ist jetzt höher.</p>' : ''}${unitsHTML(day)}${t.cool?.length ? `<p class="fp-s">Zum Schluss</p>${list(t.cool)}` : ''}`,
+        foot: `<h3 class="fp-q">Wie war das Training?</h3>${rateHTML(t)}${open ? '<div class="fp-a"><button class="link" data-p="offen">Zurück zu den offenen Sätzen</button></div>' : ''}` };
     }
   };
   function paint() {
-    const t = T(); if (!t || t.status === 'fertig') return close();
+    let t = T(); if (!t || t.status === 'fertig' && phase !== 'end') return close();
     if (phase === 'set' && !left(t.items[at] || { done: [true] })) { const n = t.items.findIndex((x, k) => left(x) && !skipped.has(k)); if (n < 0) phase = 'end'; else at = n; }
-    const n = t.items.reduce((a, i) => a + i.done.filter(Boolean).length, 0), m = t.items.reduce((a, i) => a + i.done.length, 0), v = VIEW[phase](t), f = el.contains(document.activeElement) ? document.activeElement.dataset.p : null, pain = el.querySelector('[data-pain]')?.checked;
+    if (phase === 'end' && t.status !== 'fertig' && t.items.some(i => i.done.some(Boolean))) { busy = true; best = finish() || best; busy = false; t = T(); } // durch = fertig, auch ohne Bewertung
+    const n = t.items.reduce((a, i) => a + i.done.filter(Boolean).length, 0), m = t.items.reduce((a, i) => a + i.done.length, 0), v = VIEW[phase](t), f = el.contains(document.activeElement) ? document.activeElement.dataset.p : null;
     el.innerHTML = `<div class="fp-top"><button class="icon-btn" data-p="zu" aria-label="Training verlassen">✕</button><div class="fp-bar"><i style="width:${m ? n / m * 100 : 0}%"></i></div><span class="num">${n} / ${m}</span></div><div class="fp-mid fp-${phase}"><div>${v.mid}</div></div><div class="fp-foot">${v.foot}</div>`;
-    if (pain && el.querySelector('[data-pain]')) el.querySelector('[data-pain]').checked = true;
     (f && el.querySelector(`[data-p="${f}"]:not(:disabled)`) || el.querySelector('.fp-go'))?.focus({ preventScroll: true });
   }
   /** Nur die Zahl austauschen, sonst ginge jede Sekunde ein Tipp verloren */
@@ -92,9 +103,10 @@ export function openPlayer({ day, edit, complete, swap }) {
     else if (a === 'undo' && last) { const { i, n } = last; busy = true; edit(log => { log.items[i].done[n] = false; if (log.items[i].got) log.items[i].got[n] = null; log.touched = true; }); busy = false; go(i); }
     else if (a === 'skip') { skipped.add(at); go(after(t, at)); }
     else if (a === 'swap') swap(at, () => { reps = null; paint(); });
-    else if (a === 'offen') { skipped.clear(); go(t.items.findIndex(left)); }
-    else if (a === 'fb') { const pain = !!el.querySelector('[data-pain]')?.checked; close(); complete(b.dataset.v, pain); }
+    else if (a === 'offen') { skipped.clear(); if (t.status === 'fertig') { busy = true; edit(log => { log.status = 'offen'; log.touched = true; }); busy = false; } go(t.items.findIndex(left)); }
+    else if (a === 'fb') { close(); rate(b.dataset.v); }
   });
+  el.addEventListener('change', e => { if (e.target.matches('[data-pain]')) { busy = true; edit(log => { log.pain = e.target.checked; }); busy = false; paint(); el.querySelector('[data-pain]')?.focus({ preventScroll: true }); } });
   const key = e => { if (e.key === 'Escape' && !document.querySelector('.sheet-bg')) close(); };
   const seen = () => { if (!document.hidden) stayAwake(true); };
   document.addEventListener('keydown', key); document.addEventListener('visibilitychange', seen);

@@ -123,7 +123,7 @@ const WINDOW = 14, BREAK = 18; // Tage: so eng müssen die Trainings liegen; ab 
 /**
  * Trainingsstand vor einem Tag. logs = fertige Trainings davor (älteste zuerst), diff = Tage zwischen zwei Daten.
  * Stufe +1, sobald `need` Krafttrainings innerhalb von zwei Wochen ordentlich gemacht sind (+2, wenn alle leicht waren).
- * Sport wie Volleyball, ausgelassene oder abgebrochene Trainings zählen nicht. Lange Pause oder zweimal gescheitert: Stufe -1.
+ * Mit „mittel“ bewertete Trainings halten den Stand. Sport wie Volleyball, ausgelassene oder abgebrochene Trainings zählen nicht. Lange Pause oder zweimal gescheitert: Stufe -1.
  */
 export function strength(tests, logs, day, need, diff, fallback) {
   let stage = 0, run = [], fails = 0, prev = null; const at = [];
@@ -134,7 +134,7 @@ export function strength(tests, logs, day, need, diff, fallback) {
     if (l.short) continue; // Kurzversion: hält den Stand, macht den Plan aber nicht schwerer
     const sets = (l.items || []).flatMap(i => i.done || []), ratio = sets.length ? sets.filter(Boolean).length / sets.length : 0;
     run = run.filter(r => diff(r.date, l.date) < WINDOW);
-    if (ratio >= 0.75 && !l.pain) { run.push(l); fails = 0; }
+    if (ratio >= 0.75 && !l.pain) { if (l.feedback !== 'mittel') run.push(l); fails = 0; }
     else if (l.feedback === 'schwer' && ++fails >= 2) { stage--; fails = 0; run = []; }
     if (run.length >= need) {
       const n = f => run.filter(r => r.feedback === f).length;
