@@ -1,7 +1,7 @@
 // Training Schritt für Schritt: immer nur eine Übung, groß, mit einem Knopf. Die Pause läuft von selbst.
 import { esc } from '../lib/util.js';
 import { onChange } from '../lib/store.js';
-import { FEEDBACK, EFFECT, weekInfo, dayPlan, targetText, loadText, loadsFor, versionFor, pastOf, recordsOf } from '../lib/fitness.js';
+import { FEEDBACK, EFFECT, weekInfo, dayPlan, targetText, loadText, loadsFor, versionFor, pastOf, recordsOf, setSec } from '../lib/fitness.js';
 import { fitState } from '../lib/fitness-data.js';
 import { timerOn, startRest, startHold, stopTimer, setView, stayAwake, changeRest } from './fitness-timer.js';
 import '../styles/player.css';
@@ -42,6 +42,25 @@ export function openPlayer({ day, edit, finish, rate, swap }) {
   const list = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const what = it => `${it.reps} ${it.unit === 'wdh' ? 'Wdh.' : it.unit === 'sec' ? 'Sek.' : 'Min.'}${it.uni ? ' je Seite' : ''}${it.load ? ', ' + loadText(it.load, it.kg) : ''}`;
 
+  /** Ablauf unter der Uhr: was schon geschafft ist, was gerade läuft und wann der Rest ungefähr drankommt */
+  function planHTML(t) {
+    const sim = { items: t.items.map(x => ({ ...x, done: [...x.done] })) }, starts = new Map(), now = phase === 'warm' ? -1 : at;
+    let sec = phase === 'warm' ? (t.short ? 120 : 300) : phase === 'rest' ? t.items[last?.i ?? at].rest || 60 : 0;
+    for (let i = at, n = 0; i >= 0 && n < 200; n++) { const x = sim.items[i], k = x.done.indexOf(false); if (k < 0) break; if (!starts.has(i)) starts.set(i, sec); sec += setSec(x); x.done[k] = true; i = after(sim, i); }
+    const min = s => `in ${Math.max(1, Math.round(s / 60))} Min.`, amount = x => `${x.reps} ${x.unit === 'wdh' ? 'Wdh.' : x.unit === 'sec' ? 'Sek.' : 'Min.'}`;
+    const row = (cls, mark, name, sub, time) => `<li class="${cls}"${cls === 'now' ? ' aria-current="step"' : ''}><i aria-hidden="true">${mark}</i><div><b>${esc(name)}</b><span>${esc(sub)}</span></div><em class="num">${time}</em></li>`;
+    const rows = t.items.map((x, i) => {
+      const n = x.done.filter(Boolean).length, m = x.done.length, sets = m === 1 ? '1 Satz' : `${m} Sätze`;
+      if (n === m) return row('ok', '✓', x.name, `${sets} geschafft`, '');
+      if (i === now) return row('now', i + 1, x.name, `Satz ${n + 1} von ${m}, ${amount(x)}`, phase === 'rest' ? 'Gleich' : 'Jetzt');
+      if (skipped.has(i)) return row('skip', '–', x.name, 'Übersprungen', '');
+      return row('', i + 1, x.name, n ? `${n} von ${m} Sätzen geschafft` : `${sets}, ${amount(x)}`, starts.has(i) ? min(starts.get(i)) : '');
+    });
+    if (t.warm?.length) rows.unshift(row(phase === 'warm' ? 'now' : 'ok', phase === 'warm' ? '•' : '✓', 'Aufwärmen', t.short ? 'Etwa 2 Minuten' : 'Etwa 5 Minuten', phase === 'warm' ? 'Jetzt' : ''));
+    if (t.cool?.length) rows.push(row('', '•', 'Ausklang', 'Dehnen und ruhig atmen', min(sec)));
+    return `<section class="fp-plan" aria-label="Ablauf"><div class="fp-plan-h"><h3>Ablauf</h3><span class="num">noch etwa ${Math.max(1, Math.round(sec / 60))} Min.</span></div><ol tabindex="0">${rows.join('')}</ol></section>`;
+  }
+
   const VIEW = {
     warm: t => ({ mid: `<h2>Aufwärmen</h2><p class="fp-s">${t.short ? 'Etwa 2 Minuten' : 'Etwa 5 Minuten'}</p>${list(t.warm)}`, foot: '<button class="btn fp-go" data-p="los">Los geht’s</button>' }),
     set: t => {
@@ -72,7 +91,8 @@ export function openPlayer({ day, edit, finish, rate, swap }) {
     if (phase === 'set' && !left(t.items[at] || { done: [true] })) { const n = t.items.findIndex((x, k) => left(x) && !skipped.has(k)); if (n < 0) phase = 'end'; else at = n; }
     if (phase === 'end' && t.status !== 'fertig' && t.items.some(i => i.done.some(Boolean))) { busy = true; best = finish() || best; busy = false; t = T(); } // durch = fertig, auch ohne Bewertung
     const n = t.items.reduce((a, i) => a + i.done.filter(Boolean).length, 0), m = t.items.reduce((a, i) => a + i.done.length, 0), v = VIEW[phase](t), f = el.contains(document.activeElement) ? document.activeElement.dataset.p : null;
-    el.innerHTML = `<div class="fp-top"><button class="icon-btn" data-p="zu" aria-label="Training verlassen">✕</button><div class="fp-bar"><i style="width:${m ? n / m * 100 : 0}%"></i></div><span class="num">${n} / ${m}</span></div><div class="fp-mid fp-${phase}"><div>${v.mid}</div></div><div class="fp-foot">${v.foot}</div>`;
+    el.innerHTML = `<div class="fp-top"><button class="icon-btn" data-p="zu" aria-label="Training verlassen">✕</button><div class="fp-bar"><i style="width:${m ? n / m * 100 : 0}%"></i></div><span class="num">${n} / ${m}</span></div><div class="fp-mid fp-${phase}"><div>${v.mid}</div></div>${phase === 'end' ? '' : planHTML(t)}<div class="fp-foot">${v.foot}</div>`;
+    const ol = el.querySelector('.fp-plan ol'), cur = ol?.querySelector('.now'); if (cur) { const before = cur.previousElementSibling?.offsetHeight || 0; ol.scrollTop = cur.offsetTop - (before + cur.offsetHeight <= ol.clientHeight ? before : 0); } // das Letzte davor bleibt sichtbar, wenn Platz ist
     (f && el.querySelector(`[data-p="${f}"]:not(:disabled)`) || el.querySelector('.fp-go'))?.focus({ preventScroll: true });
   }
   /** Nur die Zahl austauschen, sonst ginge jede Sekunde ein Tipp verloren */

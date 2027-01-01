@@ -431,7 +431,8 @@ const SLOTS = {
 const LEGS = ['knie', 'huefte', 'waden', 'cardio', 'intervall'];
 const REST = { skill: 45, mob: 15, intervall: 30, core: 40, cardio: 60 };
 const WARM_SEC = 300, COOL_SEC = 180;
-function setSec(it) {
+/** Geschätzte Dauer eines Satzes mit Pause, in Sekunden */
+export function setSec(it) {
   const work = it.unit === 'min' ? it.reps * 60 : it.unit === 'sec' ? it.reps : it.reps * (it.tier >= 2 ? 5 : 3);
   return work * (it.uni ? 2 : 1) + it.rest;
 }
