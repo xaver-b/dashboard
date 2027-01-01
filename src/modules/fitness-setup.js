@@ -1,7 +1,7 @@
 // Fitness: Einrichtung/Einstellungen zum Anklicken und die Eingabe-Blätter (Sport eintragen, krank melden).
 import { esc, uid, ls, today, fmtDate, WD, WD_LONG } from '../lib/util.js';
 import { sheet, toast } from '../lib/ui.js';
-import { GOALS, EQUIP, BANDS, INJURIES, INTENSITY, DEFAULT_PROFILE, ageOn, weightOn, exerciseName, injuriesOf, sportsOn, mondayOf, shiftDay } from '../lib/fitness.js';
+import { MUSCLES, FOCUS, exerciseList, GOALS, EQUIP, BANDS, INJURIES, INTENSITY, DEFAULT_PROFILE, ageOn, weightOn, exerciseName, injuriesOf, sportsOn, mondayOf, shiftDay } from '../lib/fitness.js';
 import { fitState, currentVersion, saveVersion, saveWeight, saveBest, setSportOff, saveOnce, removeOnce, startSick } from '../lib/fitness-data.js';
 
 export const num = v => String(v ?? '').replace('.', ',');
@@ -36,6 +36,35 @@ function newDraft() {
     age: num(ageOn(p, today())), height: num(p.height), weight: num(weightOn(st.weights, today())), push: lastBest('push'), pull: lastBest('pull'), sports: structuredClone(v ? v.sports : []), step: 0 };
 }
 
+/** Übungsliste zum Auswählen. p = Einstellungen im Entwurf, save() nach jedem Tipp */
+const GROUPS = { ...MUSCLES, koennen: 'Handstand und Co.', ausdauer: 'Ausdauer' };
+function librarySheet(p, save, onClose) {
+  const all = exerciseList(fitState(), p), state = { g: 'alle', q: '', only: true }, open = new Set(); p.fav ||= []; p.no ||= [];
+  const s = sheet('Übungen auswählen', `<div class="ft-lib"><p class="muted">Mit + suchst du dir Übungen aus. Sie kommen dann bevorzugt dran und wechseln sich ab. Den Rest füllt der Plan selbst.</p>
+    <div class="ft-lib-top"><input type="search" placeholder="Übung suchen" aria-label="Übung suchen" autocomplete="off"><div class="ft-lib-g"></div></div>
+    <label class="check"><input type="checkbox" data-only checked> Nur was ich gerade machen kann</label><div data-list></div></div>`, { onClose }), $ = q => s.el.querySelector(q);
+  const row = x => { const on = p.fav.includes(x.id), no = p.no.includes(x.id), o = open.has(x.id);
+    return `<div class="ft-li ${no ? 'no' : ''}" data-id="${x.id}"><div class="ft-li-h"><button type="button" class="ft-li-m" data-info aria-expanded="${o}"><b>${esc(x.name)}</b><span>${esc(no ? 'Wird nie vorgeschlagen' : x.why || (x.eq.length ? x.eq.join(', ') : 'Ohne Geräte'))}</span></button>
+      <button type="button" class="icon-btn ${on ? 'on' : ''}" data-pick aria-pressed="${on}" aria-label="${esc(x.name)} auswählen">${on ? '✓' : '+'}</button></div>
+      ${o ? `<div class="ft-li-b"><p>${esc(x.hint)}</p>${x.steps.length > 1 ? `<p class="small">Wird mit der Zeit schwerer: ${esc(x.steps.join(', dann '))}</p>` : ''}${x.why ? `<p class="small">${esc(x.why)}. Auswählen kannst du sie trotzdem, sie kommt dran, sobald es passt.</p>` : ''}<button type="button" class="btn ghost small" data-no>${no ? 'Wieder erlauben' : 'Nie vorschlagen'}</button></div>` : ''}</div>`; };
+  const chipsRow = () => { const at = $('.ft-lib-g').scrollLeft; $('.ft-lib-g').innerHTML = [['alle', 'Alle'], ['fav', `Ausgewählt (${p.fav.length})`], ...Object.entries(GROUPS)].map(([k, l]) => chip('g', k, l, state.g === k)).join(''); $('.ft-lib-g').scrollLeft = at; };
+  function list() {
+    const q = state.q.toLowerCase().split(/\s+/).filter(Boolean), hit = all.filter(x => (state.g === 'alle' || (state.g === 'fav' ? p.fav.includes(x.id) : x.m === state.g)) && (state.g === 'fav' || !state.only || !x.why) && q.every(w => `${x.name} ${x.steps.join(' ')} ${GROUPS[x.m]} ${x.eq.join(' ')}`.toLowerCase().includes(w)));
+    $('[data-list]').innerHTML = Object.entries(GROUPS).map(([k, l]) => { const L = hit.filter(x => x.m === k); return L.length ? `<h3>${l} (${L.length})</h3>${L.map(row).join('')}` : ''; }).join('') || `<p class="muted">${state.g === 'fav' ? 'Noch nichts ausgewählt. Der Plan sucht gerade alles selbst aus.' : 'Keine Übung gefunden.'}</p>`;
+  }
+  s.el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.act === 'g') { state.g = b.dataset.v; chipsRow(); list(); return; }
+    const li = b.closest('.ft-li'), id = li?.dataset.id; if (!id) return;
+    if (b.hasAttribute('data-info')) open.has(id) ? open.delete(id) : open.add(id);
+    else if (b.hasAttribute('data-pick')) { p.fav = toggleIn(p.fav, id); p.no = p.no.filter(x => x !== id); save(); chipsRow(); }
+    else { p.no = toggleIn(p.no, id); p.fav = p.fav.filter(x => x !== id); save(); chipsRow(); }
+    const sel = ['data-info', 'data-pick', 'data-no'].find(a => b.hasAttribute(a)); li.outerHTML = row(all.find(x => x.id === id)); $(`[data-id="${id}"] [${sel}]`)?.focus({ preventScroll: true });
+  });
+  s.el.addEventListener('input', e => { if (e.target.type === 'search') { state.q = e.target.value; list(); } else { state.only = e.target.checked; list(); } });
+  chipsRow(); list();
+}
+
 /** Einrichtung (Schritt für Schritt) bzw. Einstellungen (alles auf einer Seite). done() nach dem Speichern. */
 export function setupView(root, { done }) {
   const d = newDraft(), first = !currentVersion(); let touched = false;
@@ -47,9 +76,16 @@ export function setupView(root, { done }) {
       ${!first ? '' : field('Gewicht (kg)', input('weight', d.weight, 'inputmode="decimal" maxlength="5" placeholder="kg" aria-label="Gewicht in Kilogramm"'))}</div>
     ${field('Geschlecht (freiwillig)', chips('sex', [['m', 'Männlich'], ['w', 'Weiblich'], ['d', 'Divers']], v => d.p.sex === v), 'Wird nur für vorsichtige Startgewichte benutzt.')}`;
   const goal = () => `${field('Was willst du erreichen? (mehrere möglich)', chips('goal', Object.entries(GOALS), v => d.p.goals.includes(v)))}
-    ${(d.p.no || []).length ? field('Nicht mehr vorschlagen', chips('no', d.p.no.map(id => [id, exerciseName(id) + ' ✕']), () => false), 'Antippen, damit die Übung wieder vorkommen darf.') : ''}
     ${field('Was schaffst du gerade?', bestFields(d.push, d.pull))}
     <p class="small">Dein Plan ist immer Ganzkörper: Oberkörper, Beine und Bauch, dazu Calisthenics und Handstand. Schwerer wird es nur, wenn du die Krafttrainings wirklich machst.</p>`;
+  /** Regler und Übungen speichern sich gleich, ohne die übrigen Änderungen auf der Seite */
+  const saveOwn = () => { const v = currentVersion(), { focus = {}, fav = [], no = [] } = d.p; saveVersion({ ...v.profile, focus, fav, no }, v.sports); };
+  const focus = () => `<p class="small">Normal heißt: so wie bisher. Dein Training dauert gleich lang. Mehr für einen Bereich heißt also etwas weniger für die anderen.</p>
+    <div class="ft-focus">${Object.entries(MUSCLES).map(([k, l]) => { const v = d.p.focus?.[k] ?? 2; return `<label class="${v === 2 ? '' : 'set'}"><span>${l}</span><input type="range" min="0" max="4" step="1" value="${v}" data-focus="${k}" aria-valuetext="${FOCUS[v]}"><output>${FOCUS[v]}</output></label>`; }).join('')}</div>
+    ${Object.keys(d.p.focus || {}).length ? '<button type="button" class="link" data-act="focus0" data-v="">Alle auf Normal</button>' : ''}`;
+  const library = () => `<p>${(d.p.fav || []).length ? `Du hast ${d.p.fav.length} ${d.p.fav.length === 1 ? 'Übung' : 'Übungen'} ausgewählt. Sie kommen bevorzugt dran.` : 'Der Plan sucht gerade alle Übungen selbst aus.'}</p>
+    <button type="button" class="btn block" data-act="lib" data-v="">Übungen auswählen</button>
+    ${(d.p.no || []).length ? field('Nie vorschlagen', chips('no', d.p.no.map(id => [id, exerciseName(id) + ' ✕']), () => false), 'Antippen, damit die Übung wieder vorkommen darf.') : ''}`;
   const when = () => `${field('Wie oft pro Woche willst du dich insgesamt bewegen?', chips('per', [[2, '2-mal'], [3, '3-mal'], [4, '4-mal'], [5, '5-mal'], [6, '6-mal']], v => d.p.perWeek === v), 'Sporttermine wie Volleyball zählen dabei mit. Fällt einer aus, bekommst du dafür ein Training.')}
     ${field('An welchen Tagen kannst du trainieren?', chips('day', WD.map((w, i) => [i, w]), v => d.p.days.includes(v)))}
     <div class="ft-3">${field('Uhrzeit', input('time', d.p.time, 'type="time" aria-label="Uhrzeit"'))}</div>
@@ -77,7 +113,7 @@ export function setupView(root, { done }) {
     if (first) root.innerHTML = `<div class="card ft-setup"><div class="card-h"><h2>${STEPS[d.step][0]}</h2><span class="small">Schritt ${d.step + 1} von ${STEPS.length}</span></div>
       <div class="zk-bar"><i style="width:${(d.step + 1) / STEPS.length * 100}%"></i></div>${STEPS[d.step][1]()}<p class="err hidden" data-err role="alert"></p>
       <div class="btn-row">${d.step ? '<button type="button" class="btn ghost" data-act="back">Zurück</button>' : ''}<button type="button" class="btn" data-act="next">${d.step < STEPS.length - 1 ? 'Weiter' : 'Plan erstellen'}</button></div></div>`;
-    else root.innerHTML = `<div class="ft-setup">${STEPS.map(([t, f]) => `<div class="card"><div class="card-h"><h2>${t}</h2></div>${f()}</div>`).join('')}
+    else root.innerHTML = `<div class="ft-setup">${[...STEPS.slice(0, 2), ...(currentVersion().profile.gk ? [['Muskelgruppen', focus], ['Übungen', library]] : []), ...STEPS.slice(2)].map(([t, f]) => `<div class="card"><div class="card-h"><h2>${t}</h2></div>${f()}</div>`).join('')}
       <div class="ft-save"><p class="err hidden" data-err role="alert"></p><button type="button" class="btn block" data-act="save">Speichern</button><p class="small">Gilt ab heute. Vergangene Trainings bleiben, wie sie waren.</p></div></div>`;
   }
   /** Prüft einen Schritt; Text = Fehler */
@@ -122,6 +158,8 @@ export function setupView(root, { done }) {
     if (act === 'next') { const m = check(d.step); if (m) return fail(m); if (d.step === STEPS.length - 1) return save(); d.step++; keep(); paint(); window.scrollTo(0, 0); return; }
     if (act === 'back') { d.step--; keep(); paint(); window.scrollTo(0, 0); return; }
     if (act === 'save') return save();
+    if (act === 'lib') return librarySheet(p, saveOwn, paint);
+    if (act === 'focus0') { p.focus = {}; saveOwn(); paint(); return toast('Alle Muskelgruppen sind wieder normal'); }
     if (act === 'sport') {
       const cur = d.sports.find(s => s.id === v);
       const store = list => { d.sports = list; keep(); if (!first) { const ver = currentVersion(); saveVersion(ver.profile, list); toast('Gespeichert, der Plan ist angepasst'); } paint(); };
@@ -133,7 +171,7 @@ export function setupView(root, { done }) {
     else if (act === 'day') p.days = toggleIn(p.days, n).sort((a, b) => a - b);
     else if (act === 'dur') p.dur = n;
     else if (act === 'eq') p.eq = toggleIn(p.eq, v);
-    else if (act === 'no') p.no = (p.no || []).filter(x => x !== v);
+    else if (act === 'no') { p.no = (p.no || []).filter(x => x !== v); if (!first) { saveOwn(); return paint(); } }
     else if (act === 'inj') p.inj = toggleIn(p.inj, v);
     else if (act === 'w-kh' || act === 'w-kb') q[act.slice(2)] = toggleIn(q[act.slice(2)], n).sort((a, b) => a - b);
     else if (act === 'other') { const w = toNum(root.querySelector(`[data-other="${v}"]`).value); if (!between(w, 0.5, 200)) return toast('Bitte ein Gewicht in kg eingeben'); q[v] = [...new Set([...q[v], w])].sort((a, b) => a - b); }
@@ -145,6 +183,7 @@ export function setupView(root, { done }) {
     keep(); paint(); root.querySelector(sel)?.focus({ preventScroll: true });
   };
   const onInput = e => {
+    const r = e.target.dataset.focus; if (r) { const n = +e.target.value, l = e.target.closest('label'); l.querySelector('output').textContent = FOCUS[n]; e.target.setAttribute('aria-valuetext', FOCUS[n]); l.classList.toggle('set', n !== 2); return; }
     const k = e.target.dataset.in; if (!k) return;
     const v = e.target.value;
     if (['age', 'height', 'weight', 'push', 'pull'].includes(k)) d[k] = v;
@@ -154,7 +193,13 @@ export function setupView(root, { done }) {
     if (k === 'injText') root.querySelector('[data-unknown]').innerHTML = unknownHint();
     keep();
   };
-  root.addEventListener('click', onClick); root.addEventListener('input', onInput);
+  const onChangeFocus = e => {
+    const k = e.target.dataset.focus; if (!k) return;
+    const next = { ...d.p.focus, [k]: +e.target.value }; if (next[k] === 2) delete next[k];
+    if (Object.keys(MUSCLES).filter(m => (next[m] ?? 2) > 0).length < 3) { paint(); return toast('Mindestens drei Bereiche müssen an bleiben'); }
+    d.p.focus = next; saveOwn(); paint(); root.querySelector(`[data-focus="${k}"]`)?.focus({ preventScroll: true });
+  };
+  root.addEventListener('change', onChangeFocus); root.addEventListener('click', onClick); root.addEventListener('input', onInput);
   paint();
   return { touched: () => touched };
 }

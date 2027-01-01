@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EX } from './fitness-exercises.js';
+import { MORE_EX, MORE_LADDER } from './fitness-library.js';
 import { SKILL_EX, NO_GLUTES, LADDER, prescribe } from './fitness-skills.js';
-import { dayPlan, daySlot, dayStatus, nextTraining, progress, context, versionFor, loadsFor, injuriesOf, weightTrend, weekInfo, sportsOn, shiftDay, weekday, estimateMin, standing, fullSets, swapsFor, swapItem, pastOf, recordsOf, newBests } from './fitness.js';
+import { dayPlan, daySlot, dayStatus, nextTraining, progress, context, versionFor, loadsFor, injuriesOf, weightTrend, weekInfo, sportsOn, shiftDay, weekday, estimateMin, standing, fullSets, swapsFor, swapItem, pastOf, recordsOf, newBests, exerciseList, muscleById, focusOf, MUSCLES } from './fitness.js';
 
 const MON = '2026-03-02'; // ein Montag
 const D = n => shiftDay(MON, n);
@@ -404,4 +405,51 @@ test('Bewertung: mittel zählt nicht zur nächsten Steigerung; ohne Bewertung wi
 test('Bewertung bei gleicher Übung: schwer weniger, mittel gleich', () => {
   const c = context(mk(HOME), versionFor(mk(HOME).versions, MON), MON), ex = EX.find(e => e.load === 'kb'), e = { reps: 11, sets: 3, kg: 15, done: [true, true, true] }, F = f => progress(ex, e, { feedback: f }, c);
   assert.equal(F('schwer').reps, 10); assert.equal(F('schwer').dir, 'down'); assert.equal(F('mittel').reps, 11); assert.ok(F('passt').reps === 12 && F('leicht').reps > 12);
+});
+
+/* ---------- Muskelgruppen-Regler und ausgewählte Übungen ---------- */
+const sets = (s, from = 0) => { const c = {}; for (const d of trainDays(s, from)) for (const it of dayPlan(s, D(d)).training.items) { const m = muscleById(it.id); c[m] = (c[m] || 0) + it.sets; } return c; };
+const KITS = [HOME, { eq: [], eqd: {} }, { eq: ['kh', 'dips', 'klimm'], eqd: { kh: [4, 8, 12] } }];
+test('Übungsliste: über 200, eindeutig, vollständig, ohne Po-Übungen, Hinweise stimmen', () => {
+  const s = gk(22, 6), all = exerciseList(s, s.versions[0].profile); assert.ok(all.length > 200, all.length); assert.ok(all.filter(x => !x.why).length > 100);
+  assert.equal(new Set(all.map(x => x.id)).size, all.length); assert.equal(new Set(all.map(x => x.name)).size, all.length);
+  const keys = ['kh', 'kb', 'lh', 'sch', 'bank', 'klimm', 'dips', 'band', 'seil', 'kabel', 'kh2', 'kb2', 'rack'], joints = ['knie', 'schulter', 'ruecken', 'handgelenk', 'ellenbogen', 'huefte', 'knoechel', 'nacken'];
+  for (const x of [...MORE_EX, ...Object.values(MORE_LADDER).flat()]) {
+    assert.match(x.id, /^x_/); assert.ok((x.eq || []).every(k => keys.includes(k)), x.id); assert.ok(x.st.every(k => joints.includes(k)), x.id); assert.ok(muscleById(x.id), x.id);
+    for (const v of x.steps || [x]) { assert.ok(v.n && v.h, x.id); assert.ok(!/\bPo\b|Hüftheben|Kreuzheben|Ausfallschritt|Gesäß/.test(v.n + v.h), v.n); } if (x.load && x.load !== 'band') assert.ok(x.f > 0, x.id);
+  }
+  const why = id => all.find(x => x.id === id).why; assert.equal(why('s_push'), ''); assert.match(why('x_clap'), /28 Liegestützen/); assert.match(why('kh_curl'), /Dir fehlt: Kurzhanteln/);
+  assert.match(exerciseList(s, { ...s.versions[0].profile, inj: ['knie'] }).find(x => x.id === 'x_narrow').why, /Knie/);
+});
+test('Regler: alle gleich ändert nichts, mehr gibt mehr, aus lässt weg, Zeit und Equipment passen', () => {
+  for (const kit of KITS) for (const dur of [20, 30, 45, 60]) for (const [push, pull] of [[3, 0], [22, 6], [60, 18]]) {
+    const at = (focus, x = {}) => gk(push, pull, { ...kit, dur, focus, ...x }, []), plain = sets(at({}));
+    assert.deepEqual(sets(at(Object.fromEntries(Object.keys(MUSCLES).map(k => [k, 4])))), plain); assert.deepEqual(sets(at(Object.fromEntries(Object.keys(MUSCLES).map(k => [k, 0])))), plain);
+    for (const g of Object.keys(MUSCLES)) {
+      const v = [0, 1, 2, 3, 4].map(n => sets(at({ [g]: n }))[g] || 0), t = `${kit.eq} ${dur} ${push} ${g}: ${v}`;
+      assert.equal(v[0], 0, t); assert.ok(v[1] <= v[2], t); assert.ok(v[3] >= v[2] - 1 && v[3] > 0, t); assert.ok(v[4] >= v[3] - 1 && v[4] > v[2], t); assert.ok(v[4] <= 36, t);
+    }
+  }
+  let seed = 7; const rnd = n => (seed = (seed * 16807) % 2147483647) % n;
+  for (let i = 0; i < 150; i++) {
+    const kit = KITS[rnd(3)], dur = [20, 30, 45, 60][rnd(4)], inj = [[], ['knie'], ['schulter'], ['handgelenk']][rnd(4)], focus = Object.fromEntries(Object.keys(MUSCLES).map(k => [k, rnd(5)])), p = { ...kit, dur, inj, focus }, s0 = gk(5 + rnd(50), rnd(15), p, []), s = { ...s0 };
+    p.fav = exerciseList(s, s.versions[0].profile).filter(() => !rnd(12)).map(x => x.id); s.versions[0].profile.fav = p.fav;
+    for (const d of trainDays(s)) for (const o of [undefined, { short: true }]) {
+      const t = dayPlan(s, D(d), o).training, m = JSON.stringify({ dur, inj, focus, eq: kit.eq }); assert.ok(t.est <= (o ? 17 : dur * 1.25 + 2), t.est + m); assert.equal(new Set(t.items.map(x => x.key)).size, t.items.length);
+      for (const it of t.items) { const x = [...MORE_EX, ...Object.values(MORE_LADDER).flat()].find(e => e.id === it.id) || ANY(it.id); assert.ok(it.sets >= 1 && it.sets <= 6 && it.done.length === it.sets && it.reps >= 1, it.name);
+        assert.ok(!x.st.some(a => inj.includes(a)), it.name); for (const k of x.eq || []) assert.ok(kit.eq.includes(k.replace('2', '')), it.name); if (focusOf(p)) assert.notEqual(focus[muscleById(it.id)], 0, it.name + m); }
+    }
+  }
+});
+test('Ausgewählte Übungen kommen alle dran und wechseln sich ab; zu schwere warten; Gesperrtes nie', () => {
+  const fav = ['x_wide', 'x_dia', 'x_tempo', 'x_close', 'x_bdface', 'x_kbhalf', 'x_bdham', 'x_sissy', 'x_nordic', 'x_calfbent', 'x_vsit', 'x_russ', 'x_lean', 'x_fast', 'x_clap', 'kh_curl'], s = play(gk(22, 6, { fav, no: ['g_hang'] }, []), 42), ids = Object.values(s.logs).flatMap(l => l.items.map(i => i.id));
+  for (const id of fav.slice(0, 14)) assert.ok(ids.filter(x => x === id).length >= 2, id); assert.ok(!ids.includes('kh_curl')); assert.ok(!ids.includes('g_hang'));
+  assert.ok(Object.values(s.logs).every(l => l.items.at(-1).id === 'g_hs'), 'Handstand bleibt am Schluss');
+  const a = gk(22, 6, { fav: ['x_wide', 'x_tempo', 'x_pause'] }, []), days = trainDays(a).map(d => dayPlan(a, D(d)).training.items.find(i => i.p === 'push').id); assert.equal(new Set(days).size, 3, 'auch in der Vorschau verschieden: ' + days);
+  const run = play(a, 7), real = Object.values(run.logs).map(l => l.items.find(i => i.p === 'push').id); assert.deepEqual(real, days, 'Vorschau trifft zu');
+  assert.ok(play(gk(22, 6, { fav }, []), 42).logs, 'kein Absturz'); assert.ok(standing(play(gk(22, 6, { fav }, []), 28)).stage >= 3, 'Steigerung läuft weiter');
+});
+test('Tauschen bietet auch die neuen Übungen an, ausgewählte zuerst', () => {
+  const s = gk(22, 6, { fav: ['x_vsit'] }, []), d = D(trainDays(s)[0]), t = dayPlan(s, d).training, i = t.items.findIndex(x => x.p === 'core' && x.id !== 'x_vsit'), L = swapsFor(s, d, t, i >= 0 ? i : t.items.findIndex(x => x.p === 'core'));
+  assert.ok(L.length > 15, L.length); assert.ok(L.some(x => x.id.startsWith('x_')));
 });

@@ -6,8 +6,10 @@
 //   logs:     { 'JJJJ-MM-TT': Training }  Momentaufnahme eines begonnenen/fertigen Trainings
 //   weights:  [{ date, kg }]    tests: [{ date, push?, pull? }] Bestwerte am Stück    today: 'JJJJ-MM-TT'
 // profile.gk = immer Ganzkörper, gesteuert durch die Bestwerte (fitness-skills.js). Ältere Einstellungen ohne gk rechnen wie früher.
+// profile.focus = Regler { brust: 0 bis 4 } (2 = normal, fehlt dann), profile.fav = ausgewählte Übungen, profile.no = nie vorschlagen.
 // Jeder vergangene Tag wird nur mit dem Wissen von damals berechnet (from/at <= Tag), darum ändert sich nichts rückwirkend.
 import { EX, WARM, COOL } from './fitness-exercises.js';
+import { MORE_EX, MORE_LADDER } from './fitness-library.js';
 import { SKILL_EX, NO_GLUTES, LADDER, FULL, DAY_TYPE, prescribe, strength, needFor, bestOn, levelOf } from './fitness-skills.js';
 
 export const GOALS = { muskeln: 'Muskeln aufbauen', abnehmen: 'Abnehmen', zunehmen: 'Zunehmen', ausdauer: 'Ausdauer', fit: 'Fit bleiben' };
@@ -305,13 +307,45 @@ function startLoad(ex, loads, c) {
   const kg = [...loads].reverse().find(x => x <= target) ?? loads[0];
   return { kg, heavy: ex.load !== 'band' && kg > target * 1.7, tiny: ex.load !== 'band' && loads[loads.length - 1] < target * 0.4 };
 }
-const poolOf = p => p.gk ? [...SKILL_EX, ...EX.filter(x => !NO_GLUTES.has(x.id))] : EX;
-export const exerciseName = id => { const x = [...SKILL_EX, ...EX, ...Object.values(LADDER).flat()].find(e => e.id === id); return x ? x.n || x.steps?.[0].n || id : id; };
+const GK_POOL = [...SKILL_EX, ...EX.filter(x => !NO_GLUTES.has(x.id))], MORE = new Set(MORE_EX.map(x => x.id));
+const poolOf = (p, more) => !p.gk ? EX : more ? [...GK_POOL, ...MORE_EX] : GK_POOL;
+
+/* ---------- Muskelgruppen: Regler und Übungsliste ---------- */
+export const MUSCLES = { brust: 'Brust', ruecken: 'Rücken', schulter: 'Schultern', bizeps: 'Bizeps', trizeps: 'Trizeps', bauch: 'Bauch', beine: 'Beine', waden: 'Waden' };
+export const FOCUS = ['Aus', 'Wenig', 'Normal', 'Mehr', 'Viel'];
+const BY_P = { knie: 'beine', huefte: 'beine', waden: 'waden', core: 'bauch', druckH: 'brust', push: 'brust', dips: 'brust', zugH: 'ruecken', zugV: 'ruecken', pull: 'ruecken', druckV: 'schulter', kopf: 'schulter', skill: 'koennen', intervall: 'ausdauer' };
+const muscleOf = x => x.m || (x.p === 'arme' ? (x.fam === 'tri' ? 'trizeps' : 'bizeps') : BY_P[x.p]);
+/** Alle auswählbaren Übungen. ladder = Vorgabe kommt aus dem Bestwert. Ohne das, was im Ganzkörper-Plan doppelt wäre, und ohne Dehnen und Ausdauer am Stück. */
+const TWICE = new Set(['bw_push', 'pull', 'dips', 'bw_pike', 'kb_swing']);
+const CATALOG = new Map([...['push', 'pull', 'kopf', 'dips'].flatMap(k => [...LADDER[k], ...MORE_LADDER[k]].map(x => ({ ...x, p: k, ladder: true }))),
+  ...poolOf({ gk: true }, true).filter(x => !TWICE.has(x.id) && x.p !== 'mob' && x.p !== 'cardio')].map(x => [x.id, { x, m: muscleOf(x) }]));
+const M_BY_ID = new Map([...SKILL_EX, ...EX].map(x => [x.id, muscleOf(x)]));
+export const muscleById = id => CATALOG.get(id)?.m || M_BY_ID.get(id) || '';
+/** Regler-Stellungen; null = alles gleich, der Plan bleibt wie ohne Regler */
+export function focusOf(p) {
+  const w = Object.fromEntries(Object.keys(MUSCLES).map(k => [k, clamp(Math.round(p.focus?.[k] ?? 2), 0, 4)]));
+  return new Set(Object.values(w)).size > 1 ? w : null;
+}
+/** Liste für die Einstellungen: [{ id, name, hint, steps, m, eq, why }], why = warum sie gerade nicht geht ('' = geht) */
+export function exerciseList(state, profile, day = state.today) {
+  const c = context(state, { profile: { ...DEFAULT_PROFILE, ...profile, gk: true }, sports: [] }, day), st = standing(state, day), b = bests(state, c.p, day), best = { push: st ? st.push.now : b.push, pull: st ? st.pull.now : b.pull };
+  const LONG = { kh2: 'zwei Kurzhanteln', kb2: 'zwei Kettlebells', rack: 'Ablage' }, need = x => [...new Set([...(x.eq || []), ...(x.steps?.[0].eq || [])])].filter((k, _, a) => !a.includes(k + '2')), nameOf = k => LONG[k] || EQUIP[k];
+  return [...CATALOG.values()].map(({ x, m }) => {
+    const lack = need(x).filter(k => !c.eq.has(k)), hurt = (x.st || []).find(a => c.areas.has(a)), n = x.p === 'pull' ? best.pull : best.push, unit = x.p === 'pull' ? 'Klimmzügen' : 'Liegestützen';
+    let why = lack.length || x.ladder && x.p === 'pull' && !c.eq.has('klimm') ? `Dir fehlt: ${(lack.length ? lack : ['klimm']).map(nameOf).join(', ')}` : hurt ? `Belastet: ${INJURIES[hurt]}` : '';
+    if (!why && x.ladder) why = n < (x.min ?? 0) ? `Ab etwa ${Math.ceil(x.min)} ${unit} am Stück` : n >= (x.max ?? Infinity) ? 'Für dich schon zu leicht' : x.hs && !handstandOk(state, day) ? 'Erst, wenn der Handstand an der Wand sitzt' : '';
+    else if (!why) why = (x.lv || 0) > c.level ? 'Noch zu schwer' : (x.mp || 0) > best.pull ? `Ab etwa ${x.mp} Klimmzügen am Stück` : x.load && startLoad(x, loadsFor(x.load, c.p), c).heavy ? 'Deine Gewichte sind dafür zu schwer' : '';
+    return { id: x.id, name: x.n || x.steps[0].n, hint: x.h || x.steps?.[0].h || '', steps: (x.steps || []).map(s => s.n), m, eq: need(x).map(nameOf), why };
+  });
+}
+const handstandOk = (state, day) => (doneBefore(state, day).flatMap(l => l.items || []).find(e => e.id === 'g_hs')?.step || 0) >= 3;
+export const exerciseName = id => { const x = CATALOG.get(id)?.x || [...SKILL_EX, ...EX].find(e => e.id === id); return x ? x.n || x.steps?.[0].n || id : id; };
 /** Übungen, die man nicht mehr vorgeschlagen haben will (profile.no) */
 const banned = (p, id) => (p.no || []).includes(id);
-function pickExercise(pattern, variant, c, used, known, indoor, only) {
-  const pool = poolOf(c.p);
-  const base = pool.filter(x => x.p === pattern && (only ? x.id === only : !banned(c.p, x.id)) && (x.mp || 0) <= (c.pull || 0) && !used.has(x.id) && (x.lv || 0) <= c.level && okArea(x, c.areas) && !(x.jump && c.noJump) && !(x.out && indoor)
+/** only = genau diese Übung, m = nur diese Muskelgruppe, more = auch die Übungen zum Auswählen */
+function pickExercise(pattern, variant, c, used, known, indoor, { only, m, more } = {}) {
+  const pool = poolOf(c.p, more || only);
+  const base = pool.filter(x => x.p === pattern && (only ? x.id === only : !banned(c.p, x.id)) && (!m || muscleOf(x) === m) && (x.mp || 0) <= (c.pull || 0) && !used.has(x.id) && (x.lv || 0) <= c.level && okArea(x, c.areas) && !(x.jump && c.noJump) && !(x.out && indoor)
     && (x.eq || []).every(k => c.eq.has(k)) && !(x.load === 'lh' && c.age != null && c.age < 14));
   const fits = strict => base.filter(x => {
     if (!x.load) return true;
@@ -407,6 +441,32 @@ export const estimateMin = (items, extra = WARM_SEC + COOL_SEC) => Math.round((e
 /** Fertige Trainings vor dem Tag, neueste zuerst */
 const doneBefore = (state, day) => Object.keys(state.logs || {}).filter(d => d < day && state.logs[d].status === 'fertig').sort().reverse().map(d => ({ ...state.logs[d], date: d }));
 
+/**
+ * Plätze eines Trainingstages nach Reglern und ausgewählten Übungen ordnen: [{ pat, variant, i, w, m, any }], Wichtigstes zuerst.
+ * i = Platz in der üblichen Reihenfolge (negativ = nur, wenn eine ausgewählte Übung passt), w = Regler, m = feste Muskelgruppe, any = jede ausgewählte Übung dieser Gruppe passt
+ */
+const MOST_SETS = { brust: 8, ruecken: 12, beine: 10, bauch: 10 };
+const EXTRA = { brust: 'push:V', ruecken: 'zugH:1', schulter: 'kopf:V', bizeps: 'arme:0', trizeps: 'arme:1', bauch: 'core:2', beine: 'knie:1', waden: 'waden:1' };
+const SERVES = { push: ['push', 'dips', 'druckH'], dips: ['push', 'dips', 'druckH'], pull: ['pull', 'zugV'], kopf: ['kopf', 'druckV'] };
+/** Passt die ausgewählte Übung auf diesen Platz? */
+const serves = (f, x) => x.m || x.any ? f.m === (x.m || x.any) : (SERVES[x.pat] || [x.pat]).includes(f.x.p);
+function weigh(plain, W, favs, age) {
+  const w = m => W && W[m] != null ? W[m] : 2, arm = v => v === '1' ? 'trizeps' : 'bizeps';
+  let L = plain.map(([pat, variant], i) => { const m = pat === 'arme' ? arm(variant) : BY_P[pat]; return { pat, variant, i, g: m, w: w(m), ...(W && pat === 'arme' ? { m } : {}) }; }).filter(x => x.w > 0);
+  if (W) for (const g of Object.keys(MUSCLES)) {
+    const own = L.filter(x => x.g === g);
+    if (W[g] === 1) { L = L.filter(x => x.g !== g || x === own[0]); if (own[0]) own[0].any = g; } // wenig: höchstens eine Übung
+    const [pat, variant] = EXTRA[g].split(':');
+    for (let n = own.length; n < W[g] - 2; n++) L.push({ pat, variant, i: own.length ? own[own.length - 1].i + 0.5 : 5.5, g, w: W[g], ...(pat === 'arme' ? { m: g } : {}) });
+  }
+  // Ausgewählte Übungen, für die es heute keinen Platz gäbe
+  const has = f => L.some(x => serves(f, x));
+  for (const f of favs) if (w(f.m) > 0 && !has(f)) L.push({ pat: f.x.p, variant: f.x.ladder ? 'M' : '0', i: -6.5, g: f.m, w: w(f.m), ...(f.m in MUSCLES ? { m: f.m } : {}) });
+  const mine = x => Math.max(0, ...favs.filter(f => serves(f, x)).map(f => 4 + age(f))); // wer lange nicht dran war, rückt vor
+  const first = x => x.w > 2 && L.find(y => y.g === x.g) === x; // mehr und viel: mindestens eine Übung kommt sicher dran
+  return L.map(x => ({ ...x, score: Math.min(Math.abs(x.i) - (x.w > 2 ? (x.w - 2) * 3 : 0) - mine(x), first(x) ? 1.5 : 99) })).sort((a, b) => a.score - b.score || Math.abs(a.i) - Math.abs(b.i));
+}
+
 /** o.short = Kurzversion mit 15 Minuten, o.swap = { items, i }: liefert statt des Trainings die Übungen, gegen die man items[i] tauschen kann */
 function buildTraining(state, c, slot, o = {}) {
   const { day, p } = c, logs = doneBefore(state, day), known = day < state.today ? day : state.today, notes = [...c.notes];
@@ -443,9 +503,9 @@ function buildTraining(state, c, slot, o = {}) {
   const S = p.gk ? strength(state.tests, [...logs].reverse(), day, needFor(p.perWeek), diffDays, bests(state, p, day)) : null;
   if (S && S.push.date && diffDays(S.push.date < S.pull.date ? S.push.date : S.pull.date, day) >= 28) notes.push('Dein letzter Test ist über 4 Wochen her. Trag unter „Veränderungen“ neue Bestwerte ein, dann passt der Plan wieder genau.');
   const cc = { ...c, pull: S ? S.pull.now : 0, noJump: c.noJump || near.length > 0 || gentle, cardio: gentle ? Math.min(c.cardio, -5) : c.cardio }, used = new Set(), items = [];
-  const make = (pattern, variant, { fin = false, hiMin, only } = {}) => {
+  const make = (pattern, variant, { fin = false, hiMin, only, m, more } = {}) => {
     const keyOf = id => fin ? id + ':fin' : id;
-    const ex = pickExercise(pattern, variant, cc, used, id => last(keyOf(id)), fin, only); if (!ex) return null;
+    const ex = pickExercise(pattern, variant, cc, used, id => last(keyOf(id)), fin, { only, m, more }); if (!ex) return null;
     used.add(ex.id);
     const L = last(keyOf(ex.id)); let st;
     if (L) {
@@ -466,10 +526,10 @@ function buildTraining(state, c, slot, o = {}) {
       ...(S ? { stage: S.stage } : {}), step: st.step, tier: st.tier, bonus: st.bonus, adj: reps - st.reps, rest: Math.round((REST[pattern] ?? 60) * (st.tier >= 4 ? 0.65 : 1)), dir: st.dir, why: st.why, cut }, L);
   };
   /** Liegestütze, Klimmzüge, Überkopf, Dips: Vorgabe direkt aus dem Bestwert */
-  const makeMax = (kind, type, only) => {
+  const makeMax = (kind, type, only, back = true) => {
     const base = kind === 'pull' ? S.pull : S.push, q = kind === 'pull' && !c.eq.has('klimm') ? null
-      : prescribe(kind, c.age != null && c.age < 16 && type === 'S' ? 'M' : type, base.now * (gentle ? 0.8 : 1), x => !used.has(x.id) && (only ? x.id === only : !banned(p, x.id)) && okArea(x, c.areas) && (!x.hs || (last('g_hs')?.e.step || 0) >= 3) && (x.eq || []).every(k => c.eq.has(k)));
-    if (!q && only) return null;
+      : prescribe(kind, c.age != null && c.age < 16 && type === 'S' ? 'M' : type, base.now * (gentle ? 0.8 : 1), x => !used.has(x.id) && (only ? x.id === only : !banned(p, x.id)) && okArea(x, c.areas) && (!x.hs || (last('g_hs')?.e.step || 0) >= 3) && (x.eq || []).every(k => c.eq.has(k)), !!only);
+    if (!q && (only || !back)) return null;
     if (!q) return kind === 'dips' ? null : make({ push: 'druckH', pull: 'zugV', kopf: 'druckV' }[kind], 0);
     used.add(q.id);
     const L = last(q.id), name = kind === 'pull' ? 'Klimmzüge' : 'Liegestütze'; let { reps, sets } = q, dir = '', why = base.date ? `Berechnet aus deinem Bestwert: ${base.best} ${name} am Stück.` : '';
@@ -487,10 +547,11 @@ function buildTraining(state, c, slot, o = {}) {
     const cur = o.swap.items, old = cur[o.swap.i], out = [], add = it => { if (it) out.push({ ...nudged(it), p: old.p, sets: old.sets, done: Array(old.sets).fill(false) }); };
     for (const it of cur) used.add(it.id);
     const type = (FULL[slot.variant % FULL.length].split(' ').map(x => x.split(':')).find(x => x[0] === old.p) || [])[1];
-    if (S && LADDER[old.p]) for (const x of LADDER[old.p]) { let it = null; for (const t of [type, 'M', 'V', 'S']) if (!it && DAY_TYPE[t]) it = makeMax(old.p, t, x.id); add(it); }
+    if (S && LADDER[old.p]) for (const x of [...LADDER[old.p], ...MORE_LADDER[old.p]]) { let it = null; for (const t of [type, 'M', 'V', 'S']) if (!it && DAY_TYPE[t]) it = makeMax(old.p, t, x.id); add(it); }
     const pat = { push: 'druckH', dips: 'druckH', pull: 'zugV', kopf: 'druckV' }[old.p] || old.p, fin = /:fin$/.test(old.key);
-    for (const x of poolOf(p)) if (x.p === pat) add(make(pat, 0, { only: x.id, fin, ...(old.unit === 'min' ? { hiMin: old.reps } : {}) }));
-    return out;
+    for (const x of poolOf(p, true)) if (x.p === pat) add(make(pat, 0, { only: x.id, fin, ...(old.unit === 'min' ? { hiMin: old.reps } : {}) }));
+    const like = it => (p.fav || []).includes(it.id) ? 0 : MORE.has(it.id) || /^x_/.test(it.id) ? 2 : 1;
+    return out.sort((a, b) => like(a) - like(b)); // ausgewählte zuerst
   }
   const total = () => extra + items.reduce((a, i) => a + itemSec(i), 0);
 
@@ -498,11 +559,29 @@ function buildTraining(state, c, slot, o = {}) {
   let finisher = null;
   if (['GK', 'OK', 'UK'].includes(slot.kind) && isCardioGoal(c.goals) && cc.cardio >= 0 && dur >= (S ? 60 : 30)) finisher = make('cardio', 0, { fin: true, hiMin: dur >= 45 ? 8 : 5 });
   const hand = S && !o.short ? make('skill', 0) : null; if (hand) hand.sets = hand.cut || dur < 30 ? 2 : 3;
-  const room = budget - (finisher ? itemSec(finisher) : 0) - (hand ? itemSec(hand) : 0), list = (S ? FULL[slot.variant % FULL.length].split(' ') : SLOTS[slot.kind][slot.variant % SLOTS[slot.kind].length].split(' ')).map(s => s.split(':'));
+  const room = budget - (finisher ? itemSec(finisher) : 0) - (hand ? itemSec(hand) : 0), plain = (S ? FULL[slot.variant % FULL.length].split(' ') : SLOTS[slot.kind][slot.variant % SLOTS[slot.kind].length].split(' ')).map(s => s.split(':'));
+  // Ausgewählte Übungen: pro Platz die, die am längsten nicht dran war. Tage im Voraus sind so gerechnet, als liefe alles nach Plan.
+  const favs = S ? (p.fav || []).map(id => CATALOG.get(id)).filter(f => f && !banned(p, f.x.id)) : [], W = S ? focusOf(p) : null, w = m => W && W[m] != null ? W[m] : 2;
+  const seen = new Map(favs.map(f => [f, logs.find(l => (l.items || []).some(e => e.id === f.x.id))?.date || '']));
+  let ahead = 0; if (favs.length) for (let d = state.today, i = 0; d < day && i < 14; d = shiftDay(d, 1), i++) if (state.logs?.[d]?.status !== 'fertig' && daySlot(state, d).training) ahead++;
+  const mine = (pat, type, m, any) => {
+    const L = favs.filter(f => !used.has(f.x.id) && w(f.m) > 0 && serves(f, { pat, m, any })).sort((a, b) => (seen.get(a) < seen.get(b) ? -1 : seen.get(a) > seen.get(b) ? 1 : 0));
+    for (let i = 0; i < L.length; i++) {
+      const { x } = L[(i + ahead) % L.length]; let it = null;
+      if (x.ladder) { for (const t of [type, 'M', 'V', 'S']) if (!it && DAY_TYPE[t]) it = makeMax(x.p, t, x.id); } else it = make(x.p, 0, { only: x.id });
+      if (it) return it;
+    }
+    return null;
+  };
+  /** Mehr und Viel: so viele Sätze dieser Muskelgruppe passen heute noch, damit es nicht zu viel wird */
+  const spare = (it, mu) => Math.ceil((MOST_SETS[muscleById(it.id)] || 7) * (mu === 3 ? 0.7 : 1)) - items.reduce((a, x) => a + (x !== it && muscleById(x.id) === muscleById(it.id) ? x.sets : 0), 0);
+  const list = S && (W || favs.length) ? weigh(plain, W, favs, f => Math.min(6, logs.filter(l => l.date > seen.get(f)).length)) : plain.map(([pat, variant], i) => ({ pat, variant, i, w: 2 })), place = new Map();
   const most = o.short ? 4 : !S ? 99 : dur < 40 ? 5 : dur < 55 ? 7 : 10; // lieber weniger Übungen mit genug Sätzen
-  for (const [pat, variant] of list) {
+  for (const { pat, variant, i: at, w: much, m, any } of list) {
     if (items.length >= most) break;
-    const it = DAY_TYPE[variant] ? makeMax(pat, variant) : make(pat, +variant, pat === 'cardio' ? { hiMin: clamp(Math.round((dur - 8) * 0.6), 5, 30) } : {}); if (!it) continue;
+    const it = (favs.length && mine(pat, variant, m, any)) || (at < 0 ? null : m ? make(pat, 0, { m }) || (much > 2 ? make(pat, 0, { m, more: true }) : null) : DAY_TYPE[variant] ? makeMax(pat, variant) : make(pat, +variant, pat === 'cardio' ? { hiMin: clamp(Math.round((dur - 8) * 0.6), 5, 30) } : {})); if (!it) continue;
+    place.set(it, { at: Math.abs(at), much });
+    if (much > 2 && !it.cut && !o.short) { it.sets = Math.min(it.sets + 1, 5, spare(it, much)); if (it.sets < 2) { used.delete(it.id); continue; } } else if (much < 2 && it.fix) it.sets = Math.max(2, it.sets - 1);
     while (it.fix && it.sets > 2 && total() + itemSec(it) > room) it.sets--;
     if (S && !it.fix && total() + itemSec(it) > room) { if (items.length >= 5) continue; it.sets = 1; }
     else if (total() + itemSec(it) > room) {
@@ -511,10 +590,12 @@ function buildTraining(state, c, slot, o = {}) {
     }
     items.push(it);
   }
+  const much = it => place.get(it)?.much ?? 2;
+  if (W || favs.length) items.sort((a, b) => place.get(a).at - place.get(b).at); // wieder in der üblichen Reihenfolge
   // Rest der Zeit: zusätzliche Sätze (3, Fortgeschrittene 4; eine Stufe „Satz mehr“ kommt oben drauf)
-  const force = items.filter(i => i.p !== 'cardio' && i.p !== 'mob' && !i.fix);
+  const force = items.filter(i => i.p !== 'cardio' && i.p !== 'mob' && !i.fix).sort((a, b) => much(b) - much(a));
   for (let round = o.short ? 2 : 0; round < 2; round++) for (const it of force) {
-    if (it.cut || it.sets >= (c.level === 2 ? 4 : 3) + (it.tier ? 1 : 0)) continue;
+    if (it.cut || it.sets >= (c.level === 2 ? 4 : 3) + (it.tier ? 1 : 0) + much(it) - 2 || much(it) > 2 && it.sets >= spare(it, much(it))) continue;
     if (total() + setSec(it) <= room) it.sets++;
   }
   if (c.vol && !o.short) for (const it of force.filter(i => i.p !== 'core' && !i.cut).slice(0, 2)) it.sets = Math.min(5, it.sets + 1);

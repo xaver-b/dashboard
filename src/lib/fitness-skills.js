@@ -2,6 +2,8 @@
 // Grundlage sind die eingetragenen Bestwerte (Liegestütze und Klimmzüge am Stück). Daraus entstehen Variante, Wiederholungen und Sätze.
 // Schwerer wird es nur über die „Stufe“: Sie steigt, wenn genug Krafttrainings wirklich gemacht wurden (siehe strength).
 
+import { MORE_LADDER } from './fitness-library.js';
+
 /* ---------- Übungen für Beine, Rumpf und Calisthenics (Felder wie in fitness-exercises.js) ---------- */
 // Bewusst ohne Po-Übungen: Beine über die Vorderseite (Fersen erhöht, Oberkörper aufrecht), Rückseite über das Kniebeugen im Liegen.
 export const SKILL_EX = [
@@ -92,15 +94,15 @@ const LIGHT = { S: { lo: 5, hi: 9, pct: 0.75, sets: 4, rest: 90 }, M: { lo: 8, h
 const HARD = { S: { lo: 3, hi: 6, pct: 0.75, sets: 4, rest: 90 }, M: { lo: 4, hi: 8, pct: 0.65, sets: 3, rest: 90 }, V: { lo: 6, hi: 12, pct: 0.55, sets: 4, rest: 75 } };
 export const DAY_TYPE = { S: 'schwer', M: 'mittel', V: 'viele Wiederholungen' };
 
-/** Vorgabe für heute aus dem (hochgerechneten) Bestwert. ok(x) prüft Equipment, Verletzungen und schon benutzte Übungen. */
-export function prescribe(kind, type, best, ok) {
+/** Vorgabe für heute aus dem (hochgerechneten) Bestwert. ok(x) prüft Equipment, Verletzungen und schon benutzte Übungen; more = auch die Übungen zum Auswählen. */
+export function prescribe(kind, type, best, ok, more) {
   const T = (kind === 'push' ? LIGHT : HARD)[type];
-  const list = LADDER[kind].filter(x => x.t.includes(type) && best >= (x.min ?? 0) && best < (x.max ?? Infinity) && ok(x)).map(x => ({ x, v: T.pct * (x.a + x.f * best) }));
+  const list = (more ? [...LADDER[kind], ...MORE_LADDER[kind]] : LADDER[kind]).filter(x => x.t.includes(type) && best >= (x.min ?? 0) && best < (x.max ?? Infinity) && ok(x)).map(x => ({ x, v: T.pct * (x.a + x.f * best) }));
   if (!list.length) return null;
   const miss = v => v < T.lo ? T.lo - v : v > T.hi ? v - T.hi : 0;
   const win = list.reduce((a, b) => (miss(b.v) <= miss(a.v) ? b : a)); // bei Gleichstand die schwerere Variante
-  const reps = Math.min(T.hi, Math.max(1, Math.floor(win.v + 1e-6))), more = win.v < T.hi && win.v - Math.floor(win.v + 1e-6) >= 0.5;
-  return { ...win.x, reps, sets: Math.max(reps <= 2 ? 5 : 0, T.sets + (more ? 1 : 0)), rest: T.rest };
+  const reps = Math.min(T.hi, Math.max(1, Math.floor(win.v + 1e-6))), plus = win.v < T.hi && win.v - Math.floor(win.v + 1e-6) >= 0.5;
+  return { ...win.x, reps, sets: Math.max(reps <= 2 ? 5 : 0, T.sets + (plus ? 1 : 0)), rest: T.rest };
 }
 
 /* ---------- Trainingstage: Wichtigstes zuerst, der Rest füllt die Zeit. Handstand kommt immer am Ende dazu. ---------- */

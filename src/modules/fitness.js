@@ -57,11 +57,12 @@ export default {
       const btn = (n, sign, label) => `<button class="icon-btn" data-kg="${i}" data-to="${L[n] ?? ''}" ${L[n] == null ? 'disabled' : ''} aria-label="${label}">${sign}</button>`;
       const past = on ? pastOf(fitState(), d, it.id) : null;
       return `<div class="ft-ex ${full ? 'done' : ''}"><button class="ft-ex-h" data-open="${i}" aria-expanded="${on}"><span class="ft-ex-c num">${full ? '✓' : n ? `${n}/${it.done.length}` : i + 1}</span><b>${esc(it.name)}</b><span class="ft-target num">${esc(targetText(it))}</span></button>
+        <div class="ft-sets">${it.done.map((x, n) => `<button class="ft-set num ${x ? 'on' : ''}" data-set="${i}:${n}" ${edit ? '' : 'disabled'} aria-pressed="${x}" aria-label="${esc(it.name)}, Satz ${n + 1}">${x ? it.got?.[n] ?? '✓' : n + 1}</button>`).join('')}</div>
         ${on ? `<div class="ft-ex-b">${it.load ? `<div class="ft-load">${move ? btn(k - 1, '−', 'Weniger Gewicht') : ''}<span class="num">${esc(loadText(it.load, it.kg))}${it.per ? ' ' + esc(it.per) : ''}</span>${move ? btn(k + 1, '+', 'Mehr Gewicht') : ''}</div>` : ''}
         <p class="small">${esc(it.hint)}${it.tempo ? ` <b>Tempo: ${esc(it.tempo)}</b>` : ''}</p>
         ${past.last ? `<p class="small num">Letztes Mal ${past.last.sets.join(', ')}${past.top.reps > past.last.reps ? `, Rekord ${past.top.reps}` : ''}</p>` : ''}
         ${it.why ? `<p class="ft-why ${esc(it.dir)}">${it.dir === 'up' ? '↑ ' : it.dir === 'down' ? '↓ ' : it.dir === 'hold' ? '= ' : ''}${esc(it.why)}</p>` : ''}
-        <div class="ft-sets">${it.done.map((x, n) => `<button class="ft-set num ${x ? 'on' : ''}" data-set="${i}:${n}" ${edit ? '' : 'disabled'} aria-pressed="${x}" aria-label="${esc(it.name)}, Satz ${n + 1}">${x ? it.got?.[n] ?? '✓' : n + 1}</button>`).join('')}${edit && live && !n ? `<button class="btn ghost small ft-hold" data-swap="${i}">Tauschen</button>` : ''}</div></div>` : ''}</div>`;
+        ${edit && live && !n ? `<button class="btn ghost small ft-hold" data-swap="${i}">Übung tauschen</button>` : ''}</div>` : ''}</div>`;
     }
     function trainingCard(t, d) {
       const n = done(t), m = all(t), fertig = t.status === 'fertig', edit = canEdit(d) && !fertig, now = edit && d === today(), s = fitState(), prof = versionFor(s.versions, d < today() ? d : today())?.profile || {}, rec = fertig ? recordsOf(s, d, t) : [];
@@ -201,12 +202,11 @@ export default {
     function swapSheet(d, i, after) {
       const t = dayPlan(fitState(), d).training, old = t?.items[i]; if (!old) return;
       const L = swapsFor(fitState(), d, t, i);
-      const sh = sheet('Übung tauschen', L.length ? `<p class="muted">Statt „${esc(old.name)}“:</p><div class="list">${L.map((x, k) => `<button class="item" data-k="${k}"><span class="main"><span class="t">${esc(x.name)}</span><span class="s">${esc(targetText(x))}${x.load ? ', ' + esc(loadText(x.load, x.kg)) : ''}</span></span></button>`).join('')}</div>
-        <label class="check ft-check"><input type="checkbox" data-never> „${esc(old.name)}“ nicht mehr vorschlagen</label>` : `<p class="muted">Für „${esc(old.name)}“ gibt es mit deinem Equipment gerade keine andere passende Übung. Du kannst sie überspringen.</p>`);
+      const sh = sheet('Übung tauschen', L.length ? `<p class="muted">Statt „${esc(old.name)}“:</p><label class="check ft-check"><input type="checkbox" data-never> „${esc(old.name)}“ nicht mehr vorschlagen</label><div class="list">${L.map((x, k) => `<button class="item" data-k="${k}"><span class="main"><span class="t">${esc(x.name)}</span><span class="s">${esc(targetText(x))}${x.load ? ', ' + esc(loadText(x.load, x.kg)) : ''}</span></span></button>`).join('')}</div>` : `<p class="muted">Für „${esc(old.name)}“ gibt es mit deinem Equipment gerade keine andere passende Übung. Du kannst sie überspringen.</p>`);
       sh.el.onclick = e => {
         const b = e.target.closest('[data-k]'); if (!b) return; const never = sh.el.querySelector('[data-never]').checked; sh.close();
         editLog(d, log => { swapItem(log, i, structuredClone(L[+b.dataset.k])); log.touched = true; });
-        if (never) { const v = currentVersion(); saveVersion({ ...v.profile, no: [...new Set([...(v.profile.no || []), old.id])] }, v.sports); }
+        if (never) { const v = currentVersion(); saveVersion({ ...v.profile, no: [...new Set([...(v.profile.no || []), old.id])], fav: (v.profile.fav || []).filter(x => x !== old.id) }, v.sports); }
         toast('Getauscht'); after?.();
       };
     }
