@@ -35,8 +35,7 @@
 .ft-exs { margin-top: 14px; border-bottom: 1px solid var(--line); }
 .ft-ex-h { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 0; border: 0; background: none; color: inherit; font-size: 16px; text-align: left; } .ft-ex-h b { flex: 1; min-width: 0; font-weight: 600; }
 .ft-ex-c { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font-size: 13px; font-weight: 600; } .ft-ex.done .ft-ex-c { background: var(--accent); color: var(--accent-ink); }
-.ft-ex > .ft-sets { margin: 0; padding: 0 0 12px 46px; }
-.ft-ex-b { padding: 2px 0 16px 46px; } .ft-ex-b > :first-child { margin-top: 0; }
+.ft-ex-b { padding: 0 0 16px 46px; } .ft-ex-b > :first-child { margin-top: 0; }
 .ft-start { margin-top: 18px; min-height: 58px !important; font-size: 18px; } .ft-train > .ft-short { margin-top: 8px; }
 .ft-ex.done .ft-ex-h b { color: var(--ink-2); }
 .ft-target { flex: none; max-width: 40%; color: var(--ink-2); font-size: 14px; text-align: right; } .ft-seg svg { display: block; width: 20px; height: 20px; }
@@ -45,8 +44,8 @@
 .ft-load .icon-btn:disabled { opacity: .35; }
 .ft .ft-why { font-size: 13px; font-weight: 500; color: var(--ink-2); }
 .ft .ft-why.up { color: var(--good); } .ft .ft-why.down { color: var(--warn); }
-.ft-sets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.ft-set { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--ink-3); background: none; font-size: 17px; font-weight: 600; padding: 0; }
+.ft-sets { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.ft-set { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--ink-3); background: none; font-size: 17px; font-weight: 600; padding: 0; }
 .ft-set.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .ft-set:disabled { cursor: default; } .ft-set:disabled:not(.on) { opacity: .5; }
 
@@ -112,7 +111,7 @@ label.ft-field, label.ft-field .ft-label { display: block; }
 .ft-li-b { padding: 0 0 14px; } .ft-li-b p { margin: 0 0 8px; } .ft-li-b .btn { min-height: 44px; }
 
 /* Pausen- und Haltezeit-Uhr */
-.ft-hold { margin-top: 12px; min-height: 44px; }
+.ft-hold { align-self: center; min-height: 40px; }
 .ft-train .ft-timer-sw { margin-top: 14px; font-size: 14px; min-height: 32px; }
 .ft-timer { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 40; transform: translateX(-50%); width: min(460px, calc(100vw - 24px)); display: flex; align-items: center; gap: 8px; padding: 12px 14px 15px; border-radius: var(--r-inner); background: var(--surface); color: var(--ink); box-shadow: 0 10px 34px rgba(0, 0, 0, .3), 0 0 0 1px var(--line); overflow: hidden; }
 .ft-timer-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }

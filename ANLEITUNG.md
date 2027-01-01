@@ -198,7 +198,6 @@ Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `su
 ## Training
 
 - **Training starten:** zeigt immer nur eine Übung. Mit − und + trägst du ein, wie viele du wirklich geschafft hast, dann **Satz geschafft**. Die Pause läuft von selbst, mit **−15** und **+15** machst du sie kürzer oder länger.
-- **Alle Sätze:** Unter jeder Übung siehst du alle Sätze und kannst sie direkt abhaken. Tippst du auf den Namen, kommen Erklärung, Gewicht und Tauschen.
 - **Muskelgruppen:** In den Fitness-Einstellungen stellst du mit Reglern ein, was mehr oder weniger drankommt (Aus, Wenig, Normal, Mehr, Viel). Das Training bleibt gleich lang.
 - **Übungen auswählen:** Auch in den Fitness-Einstellungen. Über 250 Übungen mit Suche. Mit **+** ausgewählte Übungen kommen bevorzugt dran und wechseln sich ab. Tippst du auf den Namen, siehst du die Erklärung und kannst sie mit „Nie vorschlagen“ sperren.
 - **Fertig:** Bist du mit allen Übungen durch, ist das Training sofort gespeichert und zählt als Einheit der Woche. Die Punkte zeigen, wie viele Einheiten du schon hast.

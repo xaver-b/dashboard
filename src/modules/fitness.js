@@ -57,12 +57,11 @@ export default {
       const btn = (n, sign, label) => `<button class="icon-btn" data-kg="${i}" data-to="${L[n] ?? ''}" ${L[n] == null ? 'disabled' : ''} aria-label="${label}">${sign}</button>`;
       const past = on ? pastOf(fitState(), d, it.id) : null;
       return `<div class="ft-ex ${full ? 'done' : ''}"><button class="ft-ex-h" data-open="${i}" aria-expanded="${on}"><span class="ft-ex-c num">${full ? '✓' : n ? `${n}/${it.done.length}` : i + 1}</span><b>${esc(it.name)}</b><span class="ft-target num">${esc(targetText(it))}</span></button>
-        <div class="ft-sets">${it.done.map((x, n) => `<button class="ft-set num ${x ? 'on' : ''}" data-set="${i}:${n}" ${edit ? '' : 'disabled'} aria-pressed="${x}" aria-label="${esc(it.name)}, Satz ${n + 1}">${x ? it.got?.[n] ?? '✓' : n + 1}</button>`).join('')}</div>
         ${on ? `<div class="ft-ex-b">${it.load ? `<div class="ft-load">${move ? btn(k - 1, '−', 'Weniger Gewicht') : ''}<span class="num">${esc(loadText(it.load, it.kg))}${it.per ? ' ' + esc(it.per) : ''}</span>${move ? btn(k + 1, '+', 'Mehr Gewicht') : ''}</div>` : ''}
         <p class="small">${esc(it.hint)}${it.tempo ? ` <b>Tempo: ${esc(it.tempo)}</b>` : ''}</p>
         ${past.last ? `<p class="small num">Letztes Mal ${past.last.sets.join(', ')}${past.top.reps > past.last.reps ? `, Rekord ${past.top.reps}` : ''}</p>` : ''}
         ${it.why ? `<p class="ft-why ${esc(it.dir)}">${it.dir === 'up' ? '↑ ' : it.dir === 'down' ? '↓ ' : it.dir === 'hold' ? '= ' : ''}${esc(it.why)}</p>` : ''}
-        ${edit && live && !n ? `<button class="btn ghost small ft-hold" data-swap="${i}">Übung tauschen</button>` : ''}</div>` : ''}</div>`;
+        <div class="ft-sets">${it.done.map((x, n) => `<button class="ft-set num ${x ? 'on' : ''}" data-set="${i}:${n}" ${edit ? '' : 'disabled'} aria-pressed="${x}" aria-label="${esc(it.name)}, Satz ${n + 1}">${x ? it.got?.[n] ?? '✓' : n + 1}</button>`).join('')}${edit && live && !n ? `<button class="btn ghost small ft-hold" data-swap="${i}">Tauschen</button>` : ''}</div></div>` : ''}</div>`;
     }
     function trainingCard(t, d) {
       const n = done(t), m = all(t), fertig = t.status === 'fertig', edit = canEdit(d) && !fertig, now = edit && d === today(), s = fitState(), prof = versionFor(s.versions, d < today() ? d : today())?.profile || {}, rec = fertig ? recordsOf(s, d, t) : [];

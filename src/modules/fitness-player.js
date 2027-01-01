@@ -42,15 +42,12 @@ export function openPlayer({ day, edit, finish, rate, swap }) {
   const list = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const what = it => `${it.reps} ${it.unit === 'wdh' ? 'Wdh.' : it.unit === 'sec' ? 'Sek.' : 'Min.'}${it.uni ? ' je Seite' : ''}${it.load ? ', ' + loadText(it.load, it.kg) : ''}`;
 
-  /** Alle Sätze einer Übung auf einen Blick: geschaffte mit ihrer Zahl, der nächste hervorgehoben */
-  const setsRow = it => { const n = it.done.indexOf(false); return `<div class="fp-sets num" role="img" aria-label="${it.done.filter(Boolean).length} von ${it.done.length} Sätzen geschafft">${it.done.map((d, k) => `<span class="${d ? 'on' : k === n ? 'now' : ''}">${d ? it.got?.[k] ?? it.reps : it.reps}</span>`).join('')}</div>`; };
-
   const VIEW = {
     warm: t => ({ mid: `<h2>Aufwärmen</h2><p class="fp-s">${t.short ? 'Etwa 2 Minuten' : 'Etwa 5 Minuten'}</p>${list(t.warm)}`, foot: '<button class="btn fp-go" data-p="los">Los geht’s</button>' }),
     set: t => {
       const it = t.items[at], n = it.done.indexOf(false), s = fitState(), past = pastOf(s, day, it.id), L = it.load ? loadsFor(it.load, versionFor(s.versions, day)?.profile || {}) : [], k = L.indexOf(it.kg), w = it.unit === 'wdh', r = reps ?? it.reps;
       const kg = (to, sign, label) => L.length > 1 ? `<button class="icon-btn" data-p="kg" data-v="${to ?? ''}" ${to == null ? 'disabled' : ''} aria-label="${label}">${sign}</button>` : '';
-      return { mid: `<p class="fp-s">Satz ${n + 1} von ${it.done.length}</p><h2>${esc(it.name)}</h2>${setsRow(it)}
+      return { mid: `<p class="fp-s">Satz ${n + 1} von ${it.done.length}</p><h2>${esc(it.name)}</h2>
           ${clock ? `<div class="fp-big num" role="timer">${clock.left}</div><p class="fp-s">${esc(clock.label)}</p>` : `<div class="fp-n">${w ? `<button class="icon-btn" data-p="less" aria-label="Weniger geschafft" ${r ? '' : 'disabled'}>−</button>` : ''}<div class="fp-big num">${r}</div>${w ? '<button class="icon-btn" data-p="more" aria-label="Mehr geschafft">+</button>' : ''}</div>
           <p class="fp-s">${UNIT[it.unit]}${it.uni ? ' je Seite' : ''}${w && r !== it.reps ? `, geplant ${it.reps}` : ''}</p>`}
           ${it.load ? `<div class="fp-kg">${kg(L[k - 1], '−', 'Weniger Gewicht')}<b class="num">${esc(loadText(it.load, it.kg))}${it.per ? ' ' + esc(it.per) : ''}</b>${kg(L[k + 1], '+', 'Mehr Gewicht')}</div>` : ''}
@@ -59,7 +56,7 @@ export function openPlayer({ day, edit, finish, rate, swap }) {
         foot: clock ? '<button class="btn ghost fp-go" data-p="halt">Abbrechen</button>' : `<button class="btn fp-go" data-p="${w ? 'ok' : 'hold'}">${w ? 'Satz geschafft' : `${it.reps} ${it.unit === 'sec' ? 'Sekunden' : 'Minuten'} starten`}</button>
           <div class="fp-a">${w ? '' : '<button class="link" data-p="ok">Ohne Uhr geschafft</button>'}${it.done.some(Boolean) ? '' : '<button class="link" data-p="swap">Tauschen</button>'}<button class="link" data-p="skip">Überspringen</button></div>` };
     },
-    rest: t => { const it = t.items[at]; return { mid: `<p class="fp-s">Pause</p><div class="fp-big num" role="timer">${clock?.left ?? ''}</div><div class="fp-bar"><i style="width:${(clock?.share ?? 1) * 100}%"></i></div><div class="fp-pm"><button class="btn ghost" data-p="minus" ${clock && !clock.less ? 'disabled' : ''} aria-label="15 Sekunden weniger Pause">−15 Sek.</button><button class="btn ghost" data-p="plus" aria-label="15 Sekunden mehr Pause">+15 Sek.</button></div><p class="fp-s">Danach</p><h3>${esc(it.name)}</h3><p class="fp-h num">Satz ${it.done.indexOf(false) + 1} von ${it.done.length}, ${esc(what(it))}</p>${setsRow(it)}`,
+    rest: t => { const it = t.items[at]; return { mid: `<p class="fp-s">Pause</p><div class="fp-big num" role="timer">${clock?.left ?? ''}</div><div class="fp-bar"><i style="width:${(clock?.share ?? 1) * 100}%"></i></div><div class="fp-pm"><button class="btn ghost" data-p="minus" ${clock && !clock.less ? 'disabled' : ''} aria-label="15 Sekunden weniger Pause">−15 Sek.</button><button class="btn ghost" data-p="plus" aria-label="15 Sekunden mehr Pause">+15 Sek.</button></div><p class="fp-s">Danach</p><h3>${esc(it.name)}</h3><p class="fp-h num">${esc(what(it))}</p>`,
       foot: `<button class="btn fp-go" data-p="weiter">Weiter</button><div class="fp-a"><button class="link" data-p="undo">Letzten Satz ändern</button></div>` }; },
     end: t => {
       const open = t.items.reduce((a, i) => a + i.done.filter(x => !x).length, 0), any = t.items.some(i => i.done.some(Boolean)), rec = recordsOf(fitState(), day, t);
