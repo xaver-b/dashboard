@@ -21,7 +21,7 @@ export function wakeSound() {
   } catch {}
   keepOn();
 }
-/** Die Trainingsansicht zeigt die Uhr selbst groß an: fn({ label, left, share, kind }) */
+/** Die Trainingsansicht zeigt die Uhr selbst groß an: fn({ label, left, share, kind, less }) */
 export const setView = fn => { view = fn; };
 /** Bildschirm auch zwischen den Pausen anlassen, solange trainiert wird */
 export function stayAwake(on) { stay = on; if (on) keepOn(); else if (!run) { lock?.release?.().catch?.(() => {}); lock = null; } }
@@ -38,8 +38,8 @@ function begin(phases, kind, onDone) {
   document.addEventListener('visibilitychange', onVis); tick = setInterval(step, 200);
   if (view) return step();
   el = document.createElement('div'); el.className = 'ft-timer'; el.setAttribute('role', 'timer');
-  el.innerHTML = `<div class="ft-timer-t"><span></span><b class="num"></b></div>${kind === 'rest' ? '<button class="btn ghost small" data-more>+15 Sek.</button>' : ''}<button class="btn small" data-stop>${kind === 'rest' ? 'Weiter' : 'Abbrechen'}</button><i></i>`;
-  el.onclick = e => { if (e.target.closest('[data-stop]')) stopTimer(); else if (e.target.closest('[data-more]') && run) { run.end += 15000; run.phases[run.i].sec += 15; run.beep = null; step(); } };
+  el.innerHTML = `<div class="ft-timer-t"><span></span><b class="num"></b></div>${kind === 'rest' ? '<button class="btn ghost small" data-rest="-15" aria-label="15 Sekunden weniger Pause">−15</button><button class="btn ghost small" data-rest="15" aria-label="15 Sekunden mehr Pause">+15</button>' : ''}<button class="btn small" data-stop>${kind === 'rest' ? 'Weiter' : 'Abbrechen'}</button><i></i>`;
+  el.onclick = e => { if (e.target.closest('[data-stop]')) stopTimer(); else { const b = e.target.closest('[data-rest]'); if (b) changeRest(+b.dataset.rest); } };
   document.body.appendChild(el); step();
 }
 function step() {
@@ -53,15 +53,22 @@ function step() {
   }
   const p = run.phases[run.i], left = Math.ceil((run.end - Date.now()) / 1000);
   if (left <= 3 && run.beep !== left) { run.beep = left; sound(600, 0, .08); }
-  if (view) return view({ label: p.label, left: clock(left), share: Math.max(0, Math.min(1, (run.end - Date.now()) / p.sec / 1000)), kind: run.kind });
+  if (view) return view({ label: p.label, left: clock(left), share: Math.max(0, Math.min(1, (run.end - Date.now()) / p.sec / 1000)), kind: run.kind, less: canLess() });
   el.querySelector('span').textContent = p.label; el.querySelector('b').textContent = clock(left);
+  const m = el.querySelector('[data-rest="-15"]'); if (m) m.disabled = !canLess();
   el.querySelector('i').style.width = Math.max(0, Math.min(100, (run.end - Date.now()) / p.sec / 10)) + '%';
 }
 export function stopTimer() {
   clearInterval(tick); el?.remove(); el = null; run = null;
   document.removeEventListener('visibilitychange', onVis); if (!stay) { lock?.release?.().catch?.(() => {}); lock = null; }
 }
-export const moreRest = () => { if (run) { run.end += 15000; run.phases[run.i].sec += 15; run.beep = null; step(); } };
+/** Kürzer geht nur, solange mehr als 15 Sekunden übrig sind; sonst reicht „Weiter“ */
+const canLess = () => !!run && run.end - Date.now() > 15000;
+/** Laufende Pause um sec Sekunden länger oder (negativ) kürzer machen */
+export function changeRest(sec) {
+  if (run?.kind !== 'rest' || sec < 0 && !canLess()) return;
+  run.end += sec * 1000; run.phases[run.i].sec += sec; run.beep = null; step();
+}
 /** Beim Verlassen von Fitness: Pause läuft sichtbar weiter, eine Halteübung wird abgebrochen */
 export const leaveTimer = () => { if (run?.kind === 'hold') stopTimer(); };
 export const startRest = (sec, next, onDone) => { if (sec > 0) begin([{ label: next ? `Pause, dann ${next}` : 'Pause', sec }], 'rest', onDone); };

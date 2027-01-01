@@ -3,7 +3,7 @@ import { esc } from '../lib/util.js';
 import { onChange } from '../lib/store.js';
 import { FEEDBACK, EFFECT, weekInfo, dayPlan, targetText, loadText, loadsFor, versionFor, pastOf, recordsOf } from '../lib/fitness.js';
 import { fitState } from '../lib/fitness-data.js';
-import { timerOn, startRest, startHold, stopTimer, setView, stayAwake, moreRest } from './fitness-timer.js';
+import { timerOn, startRest, startHold, stopTimer, setView, stayAwake, changeRest } from './fitness-timer.js';
 import '../styles/player.css';
 
 const UNIT = { wdh: 'Wiederholungen', sec: 'Sekunden', min: 'Minuten' };
@@ -56,8 +56,8 @@ export function openPlayer({ day, edit, finish, rate, swap }) {
         foot: clock ? '<button class="btn ghost fp-go" data-p="halt">Abbrechen</button>' : `<button class="btn fp-go" data-p="${w ? 'ok' : 'hold'}">${w ? 'Satz geschafft' : `${it.reps} ${it.unit === 'sec' ? 'Sekunden' : 'Minuten'} starten`}</button>
           <div class="fp-a">${w ? '' : '<button class="link" data-p="ok">Ohne Uhr geschafft</button>'}${it.done.some(Boolean) ? '' : '<button class="link" data-p="swap">Tauschen</button>'}<button class="link" data-p="skip">Überspringen</button></div>` };
     },
-    rest: t => { const it = t.items[at]; return { mid: `<p class="fp-s">Pause</p><div class="fp-big num" role="timer">${clock?.left ?? ''}</div><div class="fp-bar"><i style="width:${(clock?.share ?? 1) * 100}%"></i></div><p class="fp-s">Danach</p><h3>${esc(it.name)}</h3><p class="fp-h num">${esc(what(it))}</p>`,
-      foot: `<button class="btn fp-go" data-p="weiter">Weiter</button><div class="fp-a"><button class="link" data-p="plus">+15 Sekunden</button><button class="link" data-p="undo">Letzten Satz ändern</button></div>` }; },
+    rest: t => { const it = t.items[at]; return { mid: `<p class="fp-s">Pause</p><div class="fp-big num" role="timer">${clock?.left ?? ''}</div><div class="fp-bar"><i style="width:${(clock?.share ?? 1) * 100}%"></i></div><div class="fp-pm"><button class="btn ghost" data-p="minus" ${clock && !clock.less ? 'disabled' : ''} aria-label="15 Sekunden weniger Pause">−15 Sek.</button><button class="btn ghost" data-p="plus" aria-label="15 Sekunden mehr Pause">+15 Sek.</button></div><p class="fp-s">Danach</p><h3>${esc(it.name)}</h3><p class="fp-h num">${esc(what(it))}</p>`,
+      foot: `<button class="btn fp-go" data-p="weiter">Weiter</button><div class="fp-a"><button class="link" data-p="undo">Letzten Satz ändern</button></div>` }; },
     end: t => {
       const open = t.items.reduce((a, i) => a + i.done.filter(x => !x).length, 0), any = t.items.some(i => i.done.some(Boolean)), rec = recordsOf(fitState(), day, t);
       if (!any) return { mid: '<h2>Noch nichts geschafft</h2><p class="fp-h">Du hast alle Übungen übersprungen.</p>', foot: '<button class="btn fp-go" data-p="offen">Zurück zu den Übungen</button>' };
@@ -80,6 +80,7 @@ export function openPlayer({ day, edit, finish, rate, swap }) {
     const fresh = !clock; clock = c; if (fresh) return paint();
     const b = el.querySelector('.fp-mid .fp-big'); if (!b) return; if (b.textContent !== c.left) b.textContent = c.left;
     const i = el.querySelector('.fp-mid .fp-bar i'); if (i) i.style.width = c.share * 100 + '%';
+    const m = el.querySelector('[data-p=minus]'); if (m) m.disabled = !c.less;
     if (phase === 'set') { const l = b.nextElementSibling; if (l.textContent !== c.label) l.textContent = c.label; }
   });
   function ok() {
@@ -98,7 +99,7 @@ export function openPlayer({ day, edit, finish, rate, swap }) {
     else if (a === 'ok') ok();
     else if (a === 'hold') { clock = null; startHold(it.unit === 'min' ? it.reps * 60 : it.reps, it.uni, () => { clock = null; ok(); }); }
     else if (a === 'halt') go(at);
-    else if (a === 'plus') moreRest();
+    else if (a === 'plus' || a === 'minus') changeRest(a === 'plus' ? 15 : -15);
     else if (a === 'weiter') go(at);
     else if (a === 'undo' && last) { const { i, n } = last; busy = true; edit(log => { log.items[i].done[n] = false; if (log.items[i].got) log.items[i].got[n] = null; log.touched = true; }); busy = false; go(i); }
     else if (a === 'skip') { skipped.add(at); go(after(t, at)); }

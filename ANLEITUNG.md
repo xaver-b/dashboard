@@ -197,7 +197,7 @@ Auf dem Server gehören dazu die Funktion `push` (mit `--no-verify-jwt`) und `su
 
 ## Training
 
-- **Training starten:** zeigt immer nur eine Übung. Mit − und + trägst du ein, wie viele du wirklich geschafft hast, dann **Satz geschafft**. Die Pause läuft von selbst.
+- **Training starten:** zeigt immer nur eine Übung. Mit − und + trägst du ein, wie viele du wirklich geschafft hast, dann **Satz geschafft**. Die Pause läuft von selbst, mit **−15** und **+15** machst du sie kürzer oder länger.
 - **Fertig:** Bist du mit allen Übungen durch, ist das Training sofort gespeichert und zählt als Einheit der Woche. Die Punkte zeigen, wie viele Einheiten du schon hast.
 - **Bewerten:** *Leicht* macht das nächste Training etwas schwerer, *Schwer* etwas leichter. Bei *Perfekt* geht es weiter wie geplant, bei *Mittel* bleibt es gleich. Das geht auch später, mit „Training bewerten“ oder „Ändern“.
 - **Nur 15 Minuten Zeit:** macht daraus eine kurze Fassung. Sie zählt für die Woche, macht den Plan aber nicht schwerer.

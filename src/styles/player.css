@@ -8,7 +8,7 @@
 .fp-s { color: var(--ink-2); font-size: 15px; } .fp-h { max-width: 34em; margin-inline: auto !important; padding-top: 10px; font-size: 16px; line-height: 1.45; } .fp-l { padding-top: 10px; color: var(--ink-2); font-size: 15px; }
 .fp-big { min-width: 2ch; font-size: clamp(92px, 30vw, 150px); font-weight: 700; letter-spacing: -.05em; line-height: 1.05; } .fp-n { display: flex; align-items: center; justify-content: center; gap: clamp(14px, 6vw, 34px); margin-top: 10px; } .fp-n .icon-btn { width: 56px; height: 56px; font-size: 26px; }
 .fp-kg { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; font-size: 18px; } .fp-kg .icon-btn { width: 44px; height: 44px; font-size: 20px; } .fp .icon-btn:disabled { opacity: .3; }
-.fp-rest .fp-bar { flex: none; width: min(280px, 80%); margin: 4px auto 34px; }
+.fp-rest .fp-bar { flex: none; width: min(280px, 80%); margin: 4px auto 18px; } .fp-pm { display: flex; justify-content: center; gap: 10px; margin-bottom: 26px; } .fp-pm .btn { min-width: 112px; min-height: 48px; } .fp-pm .btn:disabled { opacity: .35; }
 .fp ul { display: inline-block; margin: 14px 0 0; padding-left: 20px; text-align: left; line-height: 1.7; } .fp-q { margin: 0; text-align: center; }
 .fp-rec { display: grid; gap: 4px; margin: 16px 0; padding: 14px 16px; border-radius: var(--r-inner); background: var(--surface-2); }
 .fp-foot { flex: none; } .fp-go { width: 100%; min-height: 66px; font-size: 19px; font-weight: 600; } .fp-a { display: flex; justify-content: center; gap: 6px; margin-top: 8px; min-height: 44px; } .fp-a .link { min-height: 44px; padding: 0 14px; font-size: 15px; }
